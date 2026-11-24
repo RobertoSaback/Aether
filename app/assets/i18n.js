@@ -116,7 +116,7 @@ const en = {
   'opp.empty': 'No searches. Create the first one above.', 'opp.prefs': 'WORK PREFERENCES →',
   'opp.run': 'SEARCH NOW', 'opp.rerun': 'SEARCH AGAIN', 'opp.running': 'SEARCHING…',
   'opp.axis': 'OPPORTUNITIES<br>BY FIT',
-  'opp.foot': '<b>Source: {source}.</b> The agent only reaches postings on public pages and cannot always open them; whatever it could not confirm is flagged. With Upwork and Gmail connected, this same screen gains those sources.',
+  'opp.foot': '<b>Source: {source}.</b> The agent only reaches postings on public pages and cannot always open them; whatever it could not confirm is flagged. It never opens Upwork: postings there come only as links for you to open.',
   'opp.tag.new': 'NEW', 'opp.tag.saved': 'SAVED', 'opp.tag.process': 'NOW A PROCESS', 'opp.nopay': 'PAY NOT GIVEN',
   'opp.none.ran.title': 'NOTHING FOUND THIS TIME', 'opp.none.ran': 'The agent found no public postings that match. Try broader criteria or run it again another day.',
   'opp.none.new.title': 'THIS SEARCH HAS NOT RUN YET', 'opp.none.new': 'Click “Search now”. It usually takes one to two minutes and uses part of your plan.',
@@ -261,7 +261,6 @@ const en = {
   'conn.gmail.name': 'Gmail', 'conn.gmail.for': 'Interview invitations and the LinkedIn and Google Flights alerts.', 'conn.gmail.needs': 'Connect it on claude.ai and turn on the alerts in each service.',
   'conn.serpapi.name': 'SerpApi', 'conn.serpapi.for': 'Live fares, typical range, history, a date calendar and hotel prices for the trip cost.', 'conn.serpapi.needs': 'One key; free up to 250 queries a month.',
   'conn.numbeo.name': 'Numbeo', 'conn.numbeo.for': 'Cost of living by city, for the day-to-day part of a trip cost.', 'conn.numbeo.needs': 'One key (paid).',
-  'conn.upwork.name': 'Upwork', 'conn.upwork.for': 'Freelance search with your profile, read-only.', 'conn.upwork.needs': 'One sign-in in the browser.',
   'conn.firecrawl.name': 'Firecrawl', 'conn.firecrawl.for': 'Reading pages the built-in search cannot open.', 'conn.firecrawl.needs': 'One key.',
 
   // phase 1 demo
@@ -376,7 +375,7 @@ const pt = {
   'opp.empty': 'Nenhuma busca. Crie a primeira acima.', 'opp.prefs': 'PREFERÊNCIAS DE TRABALHO →',
   'opp.run': 'BUSCAR AGORA', 'opp.rerun': 'BUSCAR DE NOVO', 'opp.running': 'BUSCANDO…',
   'opp.axis': 'OPORTUNIDADES<br>POR ADERÊNCIA',
-  'opp.foot': '<b>Fonte: {source}.</b> O agente só alcança anúncios em páginas públicas e nem sempre consegue abri-los; o que ele não confirmou aparece marcado. Com o Upwork e o Gmail ligados, a mesma tela ganha essas fontes.',
+  'opp.foot': '<b>Fonte: {source}.</b> O agente só alcança anúncios em páginas públicas e nem sempre consegue abri-los; o que ele não confirmou aparece marcado. Ele nunca abre o Upwork: anúncios de lá vêm só como links para você abrir.',
   'opp.tag.new': 'NOVA', 'opp.tag.saved': 'GUARDADA', 'opp.tag.process': 'VIROU PROCESSO', 'opp.nopay': 'REMUNERAÇÃO NÃO INFORMADA',
   'opp.none.ran.title': 'NADA ENCONTRADO DESTA VEZ', 'opp.none.ran': 'O agente não achou anúncios públicos que combinem. Tente critérios mais amplos ou rode de novo outro dia.',
   'opp.none.new.title': 'ESTA BUSCA AINDA NÃO RODOU', 'opp.none.new': 'Clique em “Buscar agora”. Costuma levar de um a dois minutos e gasta cota da sua assinatura.',
@@ -518,7 +517,6 @@ const pt = {
   'conn.gmail.name': 'Gmail', 'conn.gmail.for': 'Convites de entrevista e os alertas do LinkedIn e do Google Flights.', 'conn.gmail.needs': 'Conectar em claude.ai e ativar os alertas em cada serviço.',
   'conn.serpapi.name': 'SerpApi', 'conn.serpapi.for': 'Preços atuais de passagens, faixa típica, histórico, calendário de datas e diárias de hotel para o custo da viagem.', 'conn.serpapi.needs': 'Uma chave; grátis até 250 consultas por mês.',
   'conn.numbeo.name': 'Numbeo', 'conn.numbeo.for': 'Custo de vida por cidade, para a parcela do dia a dia no custo da viagem.', 'conn.numbeo.needs': 'Uma chave (paga).',
-  'conn.upwork.name': 'Upwork', 'conn.upwork.for': 'Busca de freelas com o seu perfil, só leitura.', 'conn.upwork.needs': 'Um login no navegador.',
   'conn.firecrawl.name': 'Firecrawl', 'conn.firecrawl.for': 'Ler páginas que a busca embutida não consegue abrir.', 'conn.firecrawl.needs': 'Uma chave.',
 
   'p1.title': 'Aether — Fase 1: o prisma',

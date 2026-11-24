@@ -135,8 +135,9 @@ Today is ${new Date().toISOString().slice(0, 10)}.
 How to do it:
 1. Run 3 to 6 well-chosen web searches (job boards, company career pages, freelance platforms, aggregators). Prefer recent postings.
 2. Open the most promising postings to check they exist and to read pay, work mode, location and date. Only postings with a direct link to one specific posting enter the list (a search-results page does not count).
-3. Pick at most ${MAX}, the ones that match best. If the same job shows up on two sites it is one: list both under "sources". Fewer than ${MAX} good ones is better than ${MAX} forced ones.
-4. The user has already seen these, do not repeat them: ${known.length ? known.join(' , ') : '(none)'}
+3. Never open a page of upwork.com (the tool refuses it) and do not try another route to its content. A posting there that a search result shows may enter the list with what the result itself says, with everything else under "missing".
+4. Pick at most ${MAX}, the ones that match best. If the same job shows up on two sites it is one: list both under "sources". Fewer than ${MAX} good ones is better than ${MAX} forced ones.
+5. The user has already seen these, do not repeat them: ${known.length ? known.join(' , ') : '(none)'}
 
 Answer ONLY with a \`\`\`json block holding a list. Each item:
 {

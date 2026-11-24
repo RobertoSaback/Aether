@@ -11,7 +11,7 @@ the agent is the Claude Code CLI you already have installed.
 | **What it does** | Chat over your notes, interview preparation, job search, flight research, day planning, scheduled routines |
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component |
-| **Size** | About 2,400 lines of server code and 3,500 lines of page code; 9 decision records |
+| **Size** | About 2,400 lines of server code and 3,500 lines of page code; 10 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Decisions](#decisions) ·
@@ -198,11 +198,15 @@ an API to add to the agent's allow-list when the user decides to; every screen a
 | Gmail | MCP (claude.ai connector) | Interview invitations; job and fare alert e-mails | Processes are entered by hand |
 | SerpApi | API key | Live flight prices, price history, hotel prices | Travel runs in reference mode |
 | Numbeo | API key | Day-to-day prices by city for the trip cost | Day-to-day spending is a web reference |
-| Upwork | Official MCP | Freelance search with the user's own profile | Search over public pages only |
 | Firecrawl | MCP or API key | Reading pages the built-in fetch cannot open | Built-in fetch only |
 
-The reasoning is in [ADR 0005](docs/adr/0005-few-connections-no-vector-search.md), and what has to be settled before
-wiring each one (the Upwork MCP, for instance, has tools that submit proposals) is in the [roadmap](ROADMAP.md#connections-pending).
+The reasoning is in [ADR 0005](docs/adr/0005-few-connections-no-vector-search.md).
+
+**Upwork is left out on purpose** ([ADR 0010](docs/adr/0010-no-automated-access-to-upwork.md)). Its official MCP server acts
+with the user's own account and can submit proposals, and its terms are reported to rule out continuous monitoring of
+postings, which is what a daily routine does. A freelancer's account is their income, so Aether never signs in to Upwork
+and the agent is denied opening any page of upwork.com (`--disallowedTools WebFetch(domain:upwork.com)`, in every mode).
+A posting there can still show up in a search, as a link for the user to open.
 
 ## Architecture
 
@@ -348,6 +352,7 @@ Each one records the alternatives that were turned down and why.
 | [0007](docs/adr/0007-english-structure-two-ui-languages.md) | English structure in code and vault; the interface in two languages |
 | [0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md) | A trip cost is the sum of parts, each with its own source |
 | [0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md) | Planning lives in notes, in the Obsidian Tasks format |
+| [0010](docs/adr/0010-no-automated-access-to-upwork.md) | No automated access to Upwork: no connection, and the agent may not open its pages |
 
 ## What was measured
 
@@ -371,7 +376,7 @@ instead of daily.
 
 ## Limitations
 
-- **No connections are wired in.** There is no calendar, no e-mail, no Upwork and no live flight prices; see
+- **No connections are wired in.** There is no calendar, no e-mail and no live flight prices; see
   [Connections and MCP servers](#connections-and-mcp-servers).
 - **Web-only job search is thin.** Job sites block automated reading. A real search returned 2 listings, and the agent
   could not open either to confirm the details. The screen says so.

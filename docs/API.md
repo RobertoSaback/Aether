@@ -145,5 +145,5 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 | `PUT /api/skills/:id` | `{ description, verbs, connections, instructions }` |
 
 **Skill**: `{ id, name, description, verbs, connections, instructions, uses, lastUse, notes }`.
-**Connection**: `{ id, state }` with ids `google-calendar`, `gmail`, `serpapi`, `upwork`, `firecrawl`; `state` is `off` for all of them today.
+**Connection**: `{ id, state }` with ids `google-calendar`, `gmail`, `serpapi`, `numbeo`, `firecrawl`; `state` is `off` for all of them today.
 **Use**: `{ when, skill, notes }`.

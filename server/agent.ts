@@ -12,6 +12,7 @@ const LIMIT_MS = 5 * 60 * 1000;
 const FOLDER = join(VAULT, 'Aether', 'Conversations');
 const NEW = '<!-- new conversation -->';
 
+const BLOCKED = ['upwork.com'];           // sites the agent may never open
 const RULES = `You are the Aether Agent, the user's personal assistant. You are inside the Vault: their folder of Markdown notes, the same one Obsidian opens.
 
 How to work:
@@ -28,6 +29,7 @@ How to work:
   For travel use three-letter airport codes when you know them, YYYY-MM-DD dates, and leave out what they did not say. The screen turns the marker into a button that opens the right screen already filled in.
 - The Aether/ folder is yours: Aether/Conversations keeps each day's conversation (check it when the user refers to something said before; today's may start with the morning brief, which you wrote yourself in a routine), Aether/Routines the results of routines, Aether/Proposals the changes you suggested that wait for approval.
 - For facts from outside the Vault, search the web and name the source.
+- Upwork is off limits to you: never open a page of upwork.com (the tool refuses it), never look for a way around that, and never act for the user there. A posting on Upwork that a web search shows you may be passed on as a link, saying that you could not open it; the user opens it themselves.
 - Say what you really did: if you did not find it, say so.`;
 
 /* ---------------- the day's conversation, kept in the vault ---------------- */
@@ -89,6 +91,8 @@ async function run(o: { text: string; model: string; session?: string; signal: A
     '--allowedTools', ...(o.readOnly ? [] : o.unattended
       ? [`Edit(/${VAULT}/Aether/**)`, `Write(/${VAULT}/Aether/**)`, `Edit(/${VAULT}/Interviews/**/Dossier.md)`, `Write(/${VAULT}/Interviews/**/Dossier.md)`]
       : [`Edit(/${VAULT}/**)`, `Write(/${VAULT}/**)`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
+    // No automated reading of Upwork in any mode: the user's account there is not worth the risk (docs/adr/0010).
+    '--disallowedTools', ...BLOCKED.flatMap(d => [`WebFetch(domain:${d})`, `WebFetch(domain:www.${d})`]),
     '--permission-mode', 'dontAsk',
     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',     // no connections for now
     '--disable-slash-commands', '--setting-sources', '',

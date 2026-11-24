@@ -31,6 +31,7 @@ All of this was run for real against a test Vault during development.
 - **A Task is changed in place.** Completing, dating and linking a Task to a Goal rewrote one line of its Note and left the rest untouched; a Block moved between days moved one line between two day notes.
 - **The Plan is checked before it is written.** A real draft came back in 6 seconds with four items in free slots; accepting one made a Block, declining removed it, and the Task lines were untouched until then.
 - **The chat follows the screen.** From the Planner, "add a task to buy milk and move the Run block to 18:30" added the line to the day note and changed the Block's time.
+- **Upwork cannot be opened.** Told to fetch an upwork.com page and example.com, the Agent was denied the first by Claude Code ("WebFetch denied access to domain") and read the second.
 - **Usage per job** was measured once each; the table is in the [README](README.md#what-was-measured).
 
 ## Not confirmed
@@ -55,13 +56,12 @@ each one later without redoing a screen.
 | Gmail | Interview invitations; LinkedIn and Google Flights alert e-mails | Connecting it at claude.ai and turning on the alerts in each service | Processes are entered by hand; the user reads the alerts |
 | SerpApi | Current flight prices, typical range, price history, a calendar for flexible dates, Routes watched automatically; hotel prices for the stay part of a Trip cost (Google Hotels, same key) | An API key; free up to 250 searches a month | Queries run in Reference mode; Routes wait for a price source; the stay is a web reference |
 | Numbeo | Day-to-day prices by city for the Trip cost | A paid API key | Day-to-day spending is a web reference |
-| Upwork (official MCP) | Freelance search using the user's own profile | One browser login | Search over public web pages only |
 | Firecrawl | Reading pages the built-in fetch cannot open | An API key | Built-in search only |
 
-Two things to settle before wiring them:
-
-- **The Upwork MCP is not read-only.** It has tools that submit proposals and end contracts. Only the search and read tools should be allowed.
-- **Continuous monitoring of Upwork may be against its terms.** A third-party source says so; the official text has to be checked before Upwork goes into a Routine.
+**Upwork is deliberately not on this list** ([ADR 0010](docs/adr/0010-no-automated-access-to-upwork.md)). Its official MCP
+server acts with the user's own account, has tools that submit proposals and send messages, and its terms are reported
+to rule out continuous monitoring of postings; a daily Routine is exactly that. The Agent is also denied opening any
+page of upwork.com. Postings there reach the user only as links found by a web search.
 
 LinkedIn has no job-search API for individuals, so its path is reading alert e-mails. Skyscanner's MCP and Booking.com's
 official MCP are for approved partners only and are out of reach ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)).

@@ -2,7 +2,7 @@
 type: skill
 description: Prepare for interviews, assess job and freelance openings and follow hiring processes.
 verbs: [PREPARE, ASSESS, FOLLOW]
-connections: [gmail, upwork]
+connections: [gmail]
 tags: [aether]
 ---
 
@@ -16,4 +16,4 @@ Use when the topic is a job opening, freelance work, an interview, an offer, a r
 4. A salary range always carries its source, country, currency and period. Never invent a number.
 5. Looking for openings happens on the Opportunities screen: use the @@opportunities: …@@ marker instead of searching yourself.
 6. You never send an application, a proposal or a message to anyone. You may write the draft for the user to send.
-7. Without Gmail and Upwork connected you only see the vault and public pages: say so when it limits the answer.
+7. Without Gmail connected you only see the vault and public pages: say so when it limits the answer. Never open Upwork pages; pass a posting there on as a link.

@@ -12,7 +12,7 @@ export type Skill = { id: string; name: string; description: string; verbs: stri
 export type Use = { when: string; skill: string; notes: string[] };
 
 // The candidate connections: none is on yet; the user decides when to connect each one.
-export const CONNECTIONS = ['google-calendar', 'gmail', 'serpapi', 'numbeo', 'upwork', 'firecrawl'].map(id => ({ id, state: 'off' }));
+export const CONNECTIONS = ['google-calendar', 'gmail', 'serpapi', 'numbeo', 'firecrawl'].map(id => ({ id, state: 'off' }));
 
 const list = (v: unknown) => (Array.isArray(v) ? v : one(v).split(',')).map(x => one(x)).filter(Boolean);
 const validId = (id: string) => !!id && id === fileName(id) && !id.includes('..') && id !== 'Uses';
