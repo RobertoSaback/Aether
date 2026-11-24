@@ -43,6 +43,18 @@ Depois abra http://localhost:8731. O servidor só atende a própria máquina.
 - **Dossiê:** um botão manda o agente pesquisar a empresa na web, cruzar com as suas notas e gravar o preparo no cofre:
   a empresa, artigos e notícias, faixa salarial com fonte, perguntas prováveis para a etapa atual e o que perguntar.
 
+- **Oportunidades** (menu do topo): cada Busca guarda o que você procura. O agente pesquisa na web, compara com as suas
+  preferências e devolve até 8 oportunidades por aderência (alta, média, baixa, com o motivo), sem duplicatas e com os
+  dados que faltam marcados. Cada uma pode ser guardada, descartada (não volta mais) ou virar um Processo em Entrevistas.
+  Só leitura: o Aether nunca se candidata a nada.
+- **Viagens** (menu do topo): "Consultar agora" monta o link do Google Flights com a sua busca pronta e levanta preços de
+  referência em páginas públicas, cada um com fonte e data. "Acompanhar rota" guarda o trajeto e o teto e mostra como ligar
+  o alerta do Google Flights. Sem fonte de preços ligada, tudo aqui é referência, e a tela diz isso.
+- **Preferências:** o seu perfil de trabalho e os padrões de viagem ficam na nota `Aether/Preferências.md`, editável pelas
+  duas telas. Toda busca e toda consulta parte dela.
+- **Pelo chat:** pedir "procure freelas de…" ou "quanto está a passagem para…" faz o agente responder com um botão que abre
+  a tela certa já preenchida e rodando.
+
 ## Limites do agente
 
 O agente só alcança arquivos dentro do cofre e não tem terminal. O chat precisa do [Claude Code](https://claude.com/claude-code)
@@ -52,14 +64,15 @@ instalado e com login feito; se houver `ANTHROPIC_API_KEY` no ambiente, o servid
 
 - As três habilidades são fixas e só acendem as notas com a tag de mesmo nome.
 - Clicar numa nota não abre o texto dela; "Ver todas", "Ver todos" e o menu do topo não abrem outras telas.
-- Rotinas e propostas: fase 4 do [plano](PLANO.md).
+- Rotinas, propostas e avisos: fase 4 do [plano](PLANO.md). Até lá, as buscas e consultas só rodam quando você pede.
+- Preços atuais de passagens e acompanhamento automático de rotas: dependem de ligar uma fonte de preços.
 
 ## Pastas
 
 | Pasta | O que tem |
 | --- | --- |
-| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code) e `carreira.ts` (Processos, Etapas e Dossiês). |
-| `app/` | As telas: `index.html` (início) e `entrevistas.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
+| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code), `carreira.ts` (Processos, Etapas e Dossiês), `oportunidades.ts`, `viagens.ts` e `preferencias.ts`. |
+| `app/` | As telas: `index.html` (início), `entrevistas.html`, `oportunidades.html` e `viagens.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
 | `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
 | `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |
 | `PLANO.md`, `GLOSSARY.md`, `docs/adr/` | O plano de desenvolvimento, o vocabulário do projeto e as decisões tomadas. |

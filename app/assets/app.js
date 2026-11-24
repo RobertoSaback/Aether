@@ -305,7 +305,21 @@ function listen() {
 const msgs = $('#msgs'), chatInput = $('#chat-input'), modelEl = $('#chat-model');
 const chat = { busy: false, model: 'sonnet', models: ['sonnet'], abort: null };
 const byTitle = t => { const k = plain(t.trim()); return [...notes, ...base].find(n => plain(n.title) === k || plain(n.id.replace(/\.md$/, '').split('/').pop()) === k); };
-const md = text => mdBase(text, t => byTitle(t)?.id || null);
+// o Agente termina a resposta com um marcador quando o pedido é de outra tela; aqui ele vira um botão que abre a tela preenchida
+function jumps(text) {
+  const links = [];
+  const rest = text.replace(/@@\s*(oportunidades|viagens)\s*:\s*([^@]+)@@/g, (_, kind, body) => {
+    if (kind === 'oportunidades') links.push(`<a class="jump" href="oportunidades?nova=${encodeURIComponent(body.trim())}">ABRIR EM OPORTUNIDADES →</a>`);
+    else {
+      const q = new URLSearchParams();
+      body.split(';').forEach(kv => { const [k, ...v] = kv.split('='); if (k.trim() && v.length) q.set(k.trim().toLowerCase(), v.join('=').trim()); });
+      links.push(`<a class="jump" href="viagens?${q}">ABRIR EM VIAGENS →</a>`);
+    }
+    return '';
+  });
+  return [rest, links.join('')];
+}
+const md = text => { const [rest, links] = jumps(text); return mdBase(rest, t => byTitle(t)?.id || null) + links; };
 function fill(m, html, time) {
   m.innerHTML = `${html}${time ? `<time>${time}</time>` : ''}`;
   m.querySelectorAll('mark[data-go]').forEach(k => k.addEventListener('click', () => { const i = layerOf(k.dataset.go); if (i >= 0) select([i]); }));

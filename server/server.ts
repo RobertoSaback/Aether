@@ -3,7 +3,10 @@ import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { COFRE, estado, criarNota } from './cofre.ts';
-import { conversa, novaConversa, perguntar, trabalhar } from './agente.ts';
+import { conversa, novaConversa, perguntar, trabalhar, jsonDaResposta } from './agente.ts';
+import { preferencias, gravarPreferencias, CAMPOS } from './preferencias.ts';
+import { buscas, busca, criarBusca, mudarBusca, mudarOportunidade, pedidoDeBusca, receberBusca } from './oportunidades.ts';
+import { consultas, consulta, criarConsulta, pedidoDeConsulta, receberConsulta, rotas, criarRota, mudarRota, linkDaRota, FONTE_DE_PRECOS } from './viagens.ts';
 import { processos, processo, criarProcesso, mudarProcesso, agenda, pedidoDeDossie, ETAPAS_PADRAO, DESFECHOS, MODALIDADES } from './carreira.ts';
 
 const PORTA = Number(process.env.AETHER_PORTA || 8731);
@@ -75,6 +78,42 @@ Bun.serve({
             return new Response(trabalhar(pedidoDeDossie(p), req.signal), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
           }
         }
+        const corpo = async () => { if (!ehJson(req)) throw new Error('Envie JSON.'); return req.json(); };
+        const fluxoNd = (f: ReadableStream) => new Response(f, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+        const nd = (e: string) => { if (!e) return; throw new Error(e); };
+
+        if (url.pathname === '/api/preferencias' && req.method === 'GET') return json({ valores: await preferencias(), campos: CAMPOS });
+        if (url.pathname === '/api/preferencias' && req.method === 'PUT') return json({ valores: await gravarPreferencias(await corpo()), campos: CAMPOS });
+
+        if (url.pathname === '/api/buscas' && req.method === 'GET') return json({ buscas: await buscas(), fonte: 'busca na web' });
+        if (url.pathname === '/api/buscas' && req.method === 'POST') return json(await criarBusca(await corpo()), 201);
+        const mb = url.pathname.match(/^\/api\/buscas\/([^/]+)(\/rodar|\/oportunidades)?$/);
+        if (mb) {
+          const id = decodeURIComponent(mb[1]);
+          if (!mb[2] && req.method === 'PATCH') return json(await mudarBusca(id, await corpo()));
+          if (mb[2] === '/oportunidades' && req.method === 'PATCH') return json(await mudarOportunidade(id, await corpo()));
+          if (mb[2] === '/rodar' && req.method === 'POST') {
+            const b = await busca(id);
+            if (!b) return json({ erro: 'Busca não encontrada.' }, 404);
+            return fluxoNd(trabalhar(await pedidoDeBusca(b), req.signal, { leitura: true, depois: async (r, e) => { nd(e); return receberBusca(id, jsonDaResposta(r)); } }));
+          }
+        }
+
+        if (url.pathname === '/api/viagens' && req.method === 'GET') {
+          const rs = await rotas();
+          return json({ consultas: await consultas(), rotas: rs.map(r => ({ ...r, link: linkDaRota(r) })), fonteDePrecos: FONTE_DE_PRECOS });
+        }
+        if (url.pathname === '/api/viagens/consultas' && req.method === 'POST') return json(await criarConsulta(await corpo()), 201);
+        const mc = url.pathname.match(/^\/api\/viagens\/consultas\/([^/]+)\/rodar$/);
+        if (mc && req.method === 'POST') {
+          const id = decodeURIComponent(mc[1]), c = await consulta(id);
+          if (!c) return json({ erro: 'Consulta não encontrada.' }, 404);
+          return fluxoNd(trabalhar(await pedidoDeConsulta(c), req.signal, { leitura: true, depois: async (r, e) => { nd(e); return receberConsulta(id, jsonDaResposta(r)); } }));
+        }
+        if (url.pathname === '/api/viagens/rotas' && req.method === 'POST') { const rs = await criarRota(await corpo()); return json(rs.map(r => ({ ...r, link: linkDaRota(r) })), 201); }
+        const mr = url.pathname.match(/^\/api\/viagens\/rotas\/([^/]+)$/);
+        if (mr && req.method === 'PATCH') { const rs = await mudarRota(decodeURIComponent(mr[1]), await corpo()); return json(rs.map(r => ({ ...r, link: linkDaRota(r) }))); }
+
         if (url.pathname === '/api/eventos' && req.method === 'GET') {
           let ctrl: ReadableStreamDefaultController;
           const corpo = new ReadableStream({

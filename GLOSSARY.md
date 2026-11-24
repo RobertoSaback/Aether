@@ -72,3 +72,43 @@ _Avoid_: pesquisa, ficha
 **Desfecho**:
 O fim de um Processo: contratado, recusado ou desistência.
 _Avoid_: status final, resultado
+
+**Oportunidade**:
+Uma vaga ou projeto freelance que o usuário ainda está avaliando; vira um Processo quando ele decide se candidatar.
+_Avoid_: vaga (é só um tipo), lead, job
+
+**Busca**:
+Um conjunto de critérios guardado que o Agente usa para procurar Oportunidades, junto com o que ele já achou.
+_Avoid_: alerta, filtro, pesquisa
+
+**Aderência**:
+O quanto uma Oportunidade combina com as Preferências, em três níveis (alta, média, baixa) e sempre com o motivo escrito.
+_Avoid_: nota, score, match
+
+### Viagens
+
+**Consulta**:
+Uma pergunta única sobre passagens: origem, destinos, datas, passageiros e limites, respondida na hora.
+_Avoid_: busca (é de Oportunidades), cotação, pesquisa
+
+**Rota**:
+Um trajeto que o usuário pediu para acompanhar ao longo do tempo, com um Teto.
+_Avoid_: alerta, acompanhamento, trecho
+
+**Teto**:
+O preço máximo que o usuário aceita pagar numa Rota ou Consulta; preço igual ou abaixo dele gera Aviso.
+_Avoid_: limite, alvo, orçamento
+
+**Referência**:
+Um preço de passagem lido numa página pública, com fonte e data, que não é o preço atual.
+_Avoid_: preço, cotação, estimativa
+
+### Geral
+
+**Preferências**:
+A nota do Cofre com o perfil de trabalho e os padrões de viagem do usuário, de onde toda Busca e Consulta parte.
+_Avoid_: perfil, configurações, settings
+
+**Aviso**:
+Uma novidade que o Aether mostra dentro dele mesmo (no menu, na tela e no resumo da manhã), uma vez só por novidade.
+_Avoid_: notificação, alerta, push

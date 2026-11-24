@@ -227,3 +227,7 @@ svg { display: block; }
 .nav a:hover, .nav a.on { color: var(--cream); }
 .day.step b { box-shadow: inset 0 0 0 1px var(--red); }
 .day.step.on b { box-shadow: 0 0 0 1px var(--red); }
+
+.nav { left: 868px; }
+.msg a.jump { display: block; margin-top: 7px; padding: 5px 8px; border: 1px solid var(--cream); border-radius: 4px; font-family: var(--label); font-size: 7.5px; letter-spacing: .14em; text-decoration: none; text-align: center; transition: background .2s, color .2s; }
+.msg a.jump:hover { background: var(--cream); color: #111; }

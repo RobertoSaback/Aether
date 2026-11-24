@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Aether — Viagens</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&family=Saira:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/entrevistas.css">
+<link rel="stylesheet" href="assets/fluxos.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <a class="logo" href="./" aria-label="Aether"><svg viewBox="0 0 16 17"><path d="M1 16.5 8 .8 15 16.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>ETHER</span></a>
+    <i class="dash"></i>
+    <div class="tagline">SEU AGENTE PESSOAL DE IA</div>
+    <nav class="nav"><a href="./">INÍCIO</a><a href="entrevistas">ENTREVISTAS</a><a href="oportunidades">OPORTUNIDADES</a><a class="on" href="viagens">VIAGENS</a></nav>
+    <i class="rule"></i>
+    <div class="conn"><i></i><span id="conn">CONEXÃO ESTÁVEL</span></div>
+  </header>
+
+  <!-- esquerda: Rotas e Consultas -->
+  <section class="panel procs">
+    <h2>VIAGENS</h2>
+    <button class="new" id="novo">+&nbsp; ACOMPANHAR ROTA</button>
+    <form class="form" id="form" autocomplete="off" hidden>
+      <div class="duo"><input name="origem" placeholder="Origem" maxlength="40"><input name="destino" placeholder="Destino" maxlength="40" required></div>
+      <div class="duo"><input name="ida" type="date" title="Ida (vazio = qualquer data)"><input name="volta" type="date" title="Volta"></div>
+      <input name="flexivel" placeholder="Ou um período: março de 2027, qualquer data…" maxlength="80">
+      <div class="duo"><input name="teto" placeholder="Teto de preço" maxlength="12" required><input name="moeda" placeholder="Moeda" maxlength="6" list="moedas"></div>
+      <div class="duo"><button type="button" class="ghost" id="cancelar">CANCELAR</button><button class="solid">ACOMPANHAR</button></div>
+    </form>
+    <div class="plist" id="plist" style="height:700px"></div>
+    <a class="side-foot" id="prefs">PREFERÊNCIAS DE VIAGEM →</a>
+  </section>
+
+  <!-- centro: consultar agora -->
+  <section class="panel main" id="main">
+    <h2>CONSULTAR AGORA</h2>
+    <span class="seal warn" id="seal" style="position:absolute;right:14px;top:14px">REFERÊNCIA · NÃO É PREÇO ATUAL</span>
+    <form class="query" id="query" autocomplete="off">
+      <label><span>ORIGEM</span><input name="origem" maxlength="40" placeholder="GRU"></label>
+      <label class="wide"><span>DESTINOS (ATÉ 5, COM VÍRGULA)</span><input name="destinos" maxlength="200" placeholder="LIS, OPO" required></label>
+      <label><span>IDA</span><input name="ida" type="date"></label>
+      <label><span>VOLTA</span><input name="volta" type="date"></label>
+      <label><span>MOEDA</span><input name="moeda" maxlength="6" list="moedas"></label>
+      <label class="wide"><span>OU DATAS FLEXÍVEIS</span><input name="flexivel" maxlength="80" placeholder="março de 2027, 2 semanas"></label>
+      <label><span>PASSAGEIROS</span><input name="passageiros" type="number" min="1" max="9"></label>
+      <label><span>BAGAGEM</span><input name="bagagem" maxlength="40" placeholder="despachada"></label>
+      <label><span>ESCALAS</span><input name="escalas" maxlength="20" placeholder="até 1"></label>
+      <label><span>TETO</span><input name="teto" maxlength="12" placeholder="4500"></label>
+      <button class="solid" id="q-run">CONSULTAR</button>
+    </form>
+    <div class="axis-title" style="top:236px">REFERÊNCIAS<br>DA MAIS BARATA</div>
+    <div class="status" id="q-status" style="top:262px" hidden></div>
+    <div class="none" id="q-none" style="top:440px"></div>
+    <div class="foot" id="q-foot"></div>
+  </section>
+
+  <canvas id="halo" class="gl halo"></canvas>
+  <canvas id="glow" class="gl glow"></canvas>
+  <canvas id="prism" class="gl"></canvas>
+  <div class="rows" id="rows"></div>
+
+  <!-- direita: o detalhe -->
+  <section class="panel side" id="side">
+    <h2 id="s-title">COMO FUNCIONA</h2>
+    <div class="detail tall" id="detail"></div>
+  </section>
+  <datalist id="moedas"><option value="BRL"><option value="USD"><option value="EUR"><option value="GBP"></datalist>
+</div>
+<script type="module" src="assets/viagens.js"></script>
+</body>
+</html>

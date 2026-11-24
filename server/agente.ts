@@ -19,6 +19,11 @@ Como trabalhar:
 - Você só alcança arquivos dentro do Cofre. Não existe terminal.
 - Nunca apague notas nem esvazie o conteúdo de uma. Só edite uma nota do usuário quando ele pedir.
 - Nota nova: arquivo .md na raiz do Cofre (ou na pasta que fizer sentido), começando com "# Título". Use o cabeçalho entre linhas "---" só quando precisar de: "tipo: projeto", "prioridade: alta" ou "média", "fixada: true", "tags: [a, b]".
+- Aether/Preferências.md guarda o perfil de trabalho e os padrões de viagem do usuário: leia quando o assunto for trabalho, vagas, freelas ou viagens.
+- Procurar vagas e freelas e consultar passagens têm telas próprias. Quando o usuário pedir uma dessas coisas, não pesquise você mesmo: responda em uma ou duas linhas dizendo o que vai ser procurado e termine a resposta com uma linha só com o marcador, exatamente assim:
+  @@oportunidades: o que procurar, em uma frase com os critérios que ele deu@@
+  @@viagens: origem=GRU; destinos=LIS,OPO; ida=2027-03-10; volta=2027-03-24; passageiros=1; teto=4500@@
+  Em viagens use códigos de aeroporto de três letras quando souber, datas AAAA-MM-DD e deixe de fora o que ele não disse. A tela transforma o marcador num botão que abre a tela certa já preenchida.
 - A pasta Aether/ é sua: Aether/Conversas guarda as conversas de cada dia (consulte quando o usuário se referir a algo dito antes), Aether/Rotinas os resultados das rotinas.
 - Para fatos de fora do Cofre, pesquise na web e diga a fonte.
 - Diga o que você fez de verdade: se não achou, diga que não achou.`;
@@ -69,13 +74,14 @@ function idDaNota(caminho: unknown): string | null {
 }
 
 // roda o Claude Code uma vez; manda os eventos "texto" e "passo" enquanto ele trabalha e devolve o resultado
-async function executar(o: { texto: string; modelo: string; sessao?: string; sinal: AbortSignal; manda: Manda; limiteMs?: number }) {
+async function executar(o: { texto: string; modelo: string; sessao?: string; sinal: AbortSignal; manda: Manda; limiteMs?: number; leitura?: boolean; mudo?: boolean }) {
   let resposta = '', sessao = '', erro = '', custo = 0, fim = false;
   const args = [
     '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--model', MODELOS.includes(o.modelo) ? o.modelo : MODELOS[0],
-    '--tools', 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch',
-    '--allowedTools', `Edit(/${COFRE}/**)`, `Write(/${COFRE}/**)`, 'Glob', 'Grep', 'WebSearch', 'WebFetch',
+    // em modo de leitura o Agente nem recebe as ferramentas de escrita: quem grava o resultado é o servidor
+    '--tools', o.leitura ? 'Read,Glob,Grep,WebSearch,WebFetch' : 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch',
+    '--allowedTools', ...(o.leitura ? [] : [`Edit(/${COFRE}/**)`, `Write(/${COFRE}/**)`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
     '--permission-mode', 'dontAsk',
     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',     // nenhuma Conexão por enquanto
     '--disable-slash-commands', '--setting-sources', '',
@@ -97,13 +103,13 @@ async function executar(o: { texto: string; modelo: string; sessao?: string; sin
     if (d.session_id) sessao = d.session_id;
     if (d.type === 'stream_event') {
       const ev = d.event;
-      if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { resposta += ev.delta.text; o.manda({ tipo: 'texto', delta: ev.delta.text }); }
+      if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { resposta += ev.delta.text; if (!o.mudo) o.manda({ tipo: 'texto', delta: ev.delta.text }); }
       // entre uma ferramenta e outra o Agente costuma escrever uma frase solta: separa do que vem depois
-      if (ev?.type === 'content_block_start' && ev.content_block?.type === 'text' && resposta && !resposta.endsWith('\n')) { resposta += '\n\n'; o.manda({ tipo: 'texto', delta: '\n\n' }); }
+      if (ev?.type === 'content_block_start' && ev.content_block?.type === 'text' && resposta && !resposta.endsWith('\n')) { resposta += '\n\n'; if (!o.mudo) o.manda({ tipo: 'texto', delta: '\n\n' }); }
     } else if (d.type === 'assistant') {
       for (const b of d.message?.content || []) {
         if (b.type !== 'tool_use') continue;
-        const acao = b.name === 'Read' ? 'lendo' : b.name === 'Edit' || b.name === 'Write' ? 'escrevendo' : b.name === 'WebSearch' || b.name === 'WebFetch' ? 'pesquisando na web' : 'procurando nas notas';
+        const acao = b.name === 'Read' ? 'lendo' : b.name === 'Edit' || b.name === 'Write' ? 'escrevendo' : b.name === 'WebSearch' ? 'pesquisando na web' : b.name === 'WebFetch' ? 'abrindo' : 'procurando nas notas';
         const alvo = b.name === 'WebSearch' ? b.input?.query : b.name === 'WebFetch' ? String(b.input?.url || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : undefined;
         o.manda({ tipo: 'passo', acao, nota: idDaNota(b.input?.file_path), alvo });
       }
@@ -158,11 +164,21 @@ export function perguntar(texto: string, modelo: string, sinal: AbortSignal) {
   });
 }
 
-/* ---------------- um trabalho avulso (por exemplo, montar um Dossiê): não entra na Conversa ---------------- */
-export function trabalhar(texto: string, sinal: AbortSignal, depois?: (erro: string) => Promise<void>) {
+/* ---------------- um trabalho avulso (um Dossiê, uma Busca, uma Consulta): não entra na Conversa ---------------- */
+// leitura: o Agente só pesquisa e devolve dados. depois: recebe a resposta e pode devolver campos a mais para o evento "fim".
+export function trabalhar(texto: string, sinal: AbortSignal, o: { leitura?: boolean; depois?: (resposta: string, erro: string) => Promise<Record<string, unknown> | void> } = {}) {
   return fluxo(async manda => {
-    const r = await executar({ texto, modelo: MODELOS[0], sinal, manda, limiteMs: 10 * 60 * 1000 });
-    if (depois) await depois(r.erro);
-    manda(r.erro ? { tipo: 'erro', texto: r.erro } : { tipo: 'fim', custo: r.custo, hora: hora() });
+    const r = await executar({ texto, modelo: MODELOS[0], sinal, manda, limiteMs: 10 * 60 * 1000, leitura: o.leitura, mudo: o.leitura });
+    let extra: Record<string, unknown> | void, erro = r.erro;
+    if (o.depois) { try { extra = await o.depois(r.resposta, r.erro); } catch (e: any) { erro = erro || e?.message || 'Não consegui ler o resultado do agente.'; } }
+    manda(erro ? { tipo: 'erro', texto: erro } : { tipo: 'fim', custo: r.custo, hora: hora(), ...(extra || {}) });
   });
+}
+
+// o Agente devolve dados como um bloco JSON no fim da resposta; isto o encontra e lê
+export function jsonDaResposta(resposta: string): any {
+  const cercas = [...resposta.matchAll(/```(?:json)?\s*\n([\s\S]*?)```/g)].map(m => m[1]);
+  const candidatos = [...cercas.reverse(), resposta.slice(resposta.search(/[\[{]/))];
+  for (const c of candidatos) { try { return JSON.parse(c.trim()); } catch {} }
+  throw new Error('O agente não devolveu os dados no formato combinado. Tente rodar de novo.');
 }
