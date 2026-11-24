@@ -18,7 +18,6 @@ user and the agent write.
 │   └── Proposals/               one proposal per file
 ├── Interviews/
 │   └── <Company - Role>/        Process.md, Dossier.md
-├── Opportunities/               one search per file
 ├── Travel/
 │   ├── Routes.md
 │   └── Queries/                 one query per file
@@ -43,7 +42,7 @@ The title is the front-matter `title`, else the first `# heading`, else the file
 
 The 30 most recently modified notes, except: `Aether/Conversations/`, `Aether/Skills/`, `Aether/Proposals/`,
 `Aether/Planner/`,
-`Aether/Preferences.md`, `Aether/Settings.md`, `Aether/Routines/Routines.md`, `Aether/Routines/Log.md`, `Opportunities/`
+`Aether/Preferences.md`, `Aether/Settings.md`, `Aether/Routines/Routines.md`, `Aether/Routines/Log.md`, `Opportunities/` (left by a screen that was removed)
 and `Travel/`. Hidden folders (`.obsidian`, `.trash`) are ignored.
 
 ## Tasks and the Planner
@@ -83,7 +82,6 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | Note | Front matter | Sections and card fields |
 | --- | --- | --- |
 | `Interviews/<id>/Process.md` | `type: process`, `company`, `role`, `country`, `currency`, `mode`, `link`, `outcome`, `created` | `## Steps`: lines `- [x] Name · YYYY-MM-DD HH:MM`. `## Notes`: free text |
-| `Opportunities/<id>.md` | `type: search`, `name`, `query`, `min`, `currency`, `mode`, `source`, `ran`, `created` | `## Opportunities`: `fit`, `reason`, `company`, `pay`, `mode`, `location`, `posted`, `sources`, `link`, `missing`, `state`, `found`. `## Discarded`: `- link \| title` |
 | `Travel/Queries/<id>.md` | `type: query`, `origin`, `destinations`, `depart`, `return`, `flexible`, `passengers`, `baggage`, `stops`, `cap`, `currency`, `mode`, `created`, `ran` | `## Links`, `## Overview`: `range`, `low`, `high`, `currency`, `season`, `note`, `source`, `link`. `## References`: `destination`, `price`, `currency`, `trip`, `when`, `airline`, `stops`, `source`, `link`, `seen on`. `## Trip cost`: `destination`, `part` (`stay`/`daily`), `amount`, `currency`, `basis`, `mode`, `source`, `link`, `seen on`. `## Places`: `city`, `lat`, `lon` |
 | `Travel/Routes.md` | | `## Routes`: `id`, `origin`, `destination`, `depart`, `return`, `flexible`, `cap`, `currency`, `state`, `source`, `last price`, `last notice`, `created` |
 | `Aether/Preferences.md` | | `## Work`, `## Travel` and `## Planner`: one `- key: value` line per key listed in [API.md](API.md) |

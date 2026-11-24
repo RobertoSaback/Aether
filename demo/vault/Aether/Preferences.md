@@ -4,7 +4,7 @@ tags: [aether]
 
 # Preferences
 
-Aether starts from this note in every opportunity search and every flight query. Edit it here or from the screens.
+Aether starts from this note in every flight query and every day in the Planner; the agent reads the Work section when the subject is work. Edit it here or from the screens.
 
 ## Work
 

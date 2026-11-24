@@ -1,6 +1,7 @@
 // Aether — the Planner screen: the Tasks written in your notes, the Blocks of the day, the Goals of the week, the Timer,
 // the weather and, behind a sheet, the Routines. Everything it changes is a line in a note: see docs/VAULT.md.
-import { $, el, esc, pad2, clock, stamp, fitStage, api, readStream, onVaultChange, md } from './common.js';
+import { $, el, esc, pad2, clock, stamp, fitStage, api, readStream, onVaultChange } from './common.js';
+import { createChat } from './chat.js';
 import { createWeather, skyOf } from './weather.js';
 import { nearestCity } from './airports.js';
 import { openPrefs } from './prefs.js';
@@ -501,64 +502,17 @@ $('#routines-open').onclick = () => { sheet.hidden = false; loadRoutines(); };
 $('#routines-close').onclick = () => { sheet.hidden = true; };
 setInterval(() => { if (!sheet.hidden && R?.running) loadRoutines(); }, 4000);      // while a routine runs, check whether it finished
 
-/* ---------------- chat: the day's Conversation ---------------- */
-const msgs = $('#msgs'), chatInput = $('#chat-input'), modelEl = $('#chat-model');
-const chat = { busy: false, model: 'sonnet', models: ['sonnet'], abort: null, count: -1 };
+/* ---------------- chat: the day's Conversation, with the day on screen as context ---------------- */
 const describe = ev => { const a = label('step', ev.action) || ev.action || ''; return ev.target ? `${a}: ${ev.target}` : a; };
-function say(who, html, time = clock()) { const m = el('div', `msg ${who}`, `${html}${time ? `<time>${time}</time>` : ''}`); msgs.append(m); msgs.scrollTop = msgs.scrollHeight; return m; }
-function setModel(m) { chat.model = chat.models.includes(m) ? m : chat.models[0]; modelEl.textContent = up(chat.model); try { localStorage.setItem('aether-model', chat.model); } catch {} }
-modelEl.onclick = () => { if (!chat.busy) setModel(chat.models[(chat.models.indexOf(chat.model) + 1) % chat.models.length]); };
-async function loadChat() {
-  try {
-    const c = await api('conversation');
-    if (c.messages.length === chat.count && msgs.children.length) return;   // nothing new: do not redraw
-    chat.count = c.messages.length; chat.models = c.models;
-    let saved = null; try { saved = localStorage.getItem('aether-model'); } catch {}
-    setModel(saved || c.model);
-    msgs.innerHTML = '';
-    c.messages.forEach(m => say(m.who, m.who === 'me' ? `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>` : md(m.text), m.time));
-    msgs.querySelectorAll('.msg').forEach(m => { m.style.animation = 'none'; });
-    if (!c.messages.length) say('ai', `<p>${t('pl.chat.greet')}</p>`, '');
-  } catch { say('ai', `<p>${t('err.server')}</p>`, ''); }
-}
-async function ask(text) {
-  if (chat.busy) return;
-  if (planning.busy) return toast(t('chat.busy.short'));
-  say('me', `<p>${esc(text).replace(/\n/g, '<br>')}</p>`);
-  const bubble = el('div', 'msg ai typing', '<span>•</span><span>•</span><span>•</span>');
-  msgs.append(bubble); msgs.scrollTop = msgs.scrollHeight;
-  let reply = '', step = '', error = '', done = null;
-  const paint = () => {
-    bubble.classList.toggle('typing', !reply);
-    if (reply) bubble.innerHTML = md(reply) + (step ? `<small class="step">${esc(step)}…</small>` : '');
-    else if (step) bubble.innerHTML = `<small class="step">${esc(step)}…</small>`;
-    msgs.scrollTop = msgs.scrollHeight;
-  };
-  chat.busy = true; chatInput.placeholder = t('chat.busy');
-  chat.abort = new AbortController();
-  try {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, model: chat.model, planner: { day: S.day } }), signal: chat.abort.signal });
-    if (!r.ok) throw new Error((await r.json()).error);
-    await readStream(r, ev => {
-      if (ev.type === 'text') { reply += ev.delta; step = ''; }
-      else if (ev.type === 'step') step = describe(ev);
-      else if (ev.type === 'done') done = ev;
-      else if (ev.type === 'error') error = ev.text;
-      paint();
-    });
-  } catch (e) { error = e.name === 'AbortError' ? t('chat.stopped') : (e.message || t('err.server')); }
-  chat.abort = null;
-  bubble.classList.remove('typing');
-  bubble.innerHTML = (reply ? md(reply) : '') + (error ? `<p class="err">${esc(error)}</p>` : '') + `<time>${done?.time || clock()}</time>`;
-  if (done) bubble.title = t('chat.cost', { model: chat.model, cost: Number(done.cost || 0).toFixed(3) });
-  chat.count += 2;                                                          // this exchange is already on screen
-  chat.busy = false; chatInput.placeholder = t('chat.placeholder');
-  msgs.scrollTop = msgs.scrollHeight;
-  seen = ''; load();                                                        // the agent may have changed a note
-}
-$('#chat-form').addEventListener('submit', e => { e.preventDefault(); const text = chatInput.value.trim(); if (!text || chat.busy) return; chatInput.value = ''; ask(text); });
-$('#chat-clear').onclick = async () => { if (chat.busy) return; try { await api('conversation/new', 'POST'); } catch {} chat.count = -1; loadChat(); };
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (chat.abort) chat.abort.abort(); sheet.hidden = true; });
+const chat = createChat({
+  greet: 'pl.chat.greet',
+  context: () => ({ planner: { day: S.day } }),
+  blocked: () => (planning.busy ? t('chat.busy.short') : ''),
+  onEnd() { seen = ''; load(); },                                           // the agent may have changed a note
+  zones: { left: '.timer, .plan, .goals', mid: '.schedule, .progress', side: '.tasks' },
+});
+const loadChat = chat.load;
+addEventListener('keydown', e => { if (e.key === 'Escape') sheet.hidden = true; });
 
 /* ---------------- go ---------------- */
 await load();
@@ -569,4 +523,4 @@ if (D) {
 }
 loadChat();
 onVaultChange(() => { load(); if (!chat.busy) loadChat(); if (!sheet.hidden) loadRoutines(); });
-window.aether = { get data() { return D; }, S, T, weather, load, go, select, toggle, startTimer, pause, stop, setCity, replan, accept };
+window.aether = { chat, get data() { return D; }, S, T, weather, load, go, select, toggle, startTimer, pause, stop, setCity, replan, accept };

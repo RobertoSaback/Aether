@@ -1,12 +1,13 @@
 // The vault: reads the notes folder and builds the state the home screen shows. Nothing is cached: it all comes from the files.
 import { readdir, stat, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, relative, basename, sep } from 'node:path';
+import { join, relative, basename, resolve, sep } from 'node:path';
 
-export const VAULT = process.env.AETHER_VAULT || join(homedir(), 'Notas');
+// Always absolute and without a trailing slash: the path checks and the agent's write permissions are built on it.
+export const VAULT = resolve(process.env.AETHER_VAULT || join(homedir(), 'Notas'));
 export const MAX_LAYERS = 30;
-// Agent-owned folders and the data notes of the Opportunities and Travel screens never become layers:
-// they would fill the prism with conversations and search results instead of ideas.
+// Agent-owned folders and the data notes of the Travel screen never become layers: they would fill the prism with
+// conversations and query results instead of ideas. Opportunities/ is what the removed screen left in older vaults.
 const OFF_PRISM = [
   'Aether/Conversations/', 'Aether/Skills/', 'Aether/Proposals/', 'Aether/Planner/', 'Aether/Preferences.md', 'Aether/Settings.md',
   'Aether/Routines/Routines.md', 'Aether/Routines/Log.md', 'Opportunities/', 'Travel/',
@@ -55,7 +56,13 @@ export function split(text: string): { meta: Record<string, string | string[]>; 
   }
   return { meta, body: text.slice(m[0].length) };
 }
-const clean = (s: string) => s.trim().replace(/^["']|["']$/g, '').replace(/^#/, '');
+// A header value as text: a double-quoted one is read the way it was written (cards.ts yaml), and a tag loses its "#".
+function clean(s: string): string {
+  s = s.trim();
+  if (/^".*"$/.test(s)) { try { const v = JSON.parse(s); if (typeof v === 'string') s = v; } catch { s = s.slice(1, -1); } }
+  else s = s.replace(/^'|'$/g, '');
+  return /^#[\p{L}\d_/-]+$/u.test(s) ? s.slice(1) : s;
+}
 const list = (v: unknown): string[] => (Array.isArray(v) ? v : typeof v === 'string' && v ? v.split(/[,\s]+/) : []).map(s => String(s).toLowerCase());
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 

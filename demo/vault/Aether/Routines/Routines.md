@@ -8,13 +8,6 @@ What Aether does alone and when. Change the time or turn a routine off from the 
 
 ## Routines
 
-### searches
-
-- id: searches
-- enabled: yes
-- time: 07:30
-- last run: 
-
 ### dossier
 
 - id: dossier

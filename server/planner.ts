@@ -41,6 +41,10 @@ const skip = (note: string) => (note.startsWith('Aether/') && !note.startsWith('
 const TASK = /^\s*[-*]\s*\[( |x|X)\]\s+(.*)$/;
 const ID_END = /\s\^(t-[a-z0-9]+)\s*$/;
 const DUE = /\s*📅\s*(\d{4}-\d{2}-\d{2})/, DONE = /\s*✅\s*(\d{4}-\d{2}-\d{2})/;
+// a tag has at least one character that is not a digit: "#12" is an issue number, not a tag (the same rule Obsidian uses)
+const TAG = /(^|\s)#(?!\d+(?!\S))([\p{L}\d_/-]+)/gu;
+// the run of tags, dates and the block id that closes a task line
+const TAIL = /(?:\s+(?:#(?!\d+(?!\S))[\p{L}\d_/-]+|📅\s*\d{4}-\d{2}-\d{2}|✅\s*\d{4}-\d{2}-\d{2}|\^t-[a-z0-9]+))+\s*$/u;
 const DUR = /\s*\((?=\d)(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\)/;
 
 function parse(note: string, title: string, line: number, raw: string, heading: string): Task | null {
@@ -49,7 +53,7 @@ function parse(note: string, title: string, line: number, raw: string, heading: 
   const grab = (re: RegExp) => { const x = text.match(re); if (x) text = text.replace(re, ' '); return x; };
   const id = grab(ID_END)?.[1] ?? '', due = grab(DUE)?.[1] ?? '', doneOn = grab(DONE)?.[1] ?? '', dur = grab(DUR);
   const tags: string[] = [];
-  text = text.replace(/(^|\s)#([\p{L}\d_/-]+)/gu, (_, s, tag) => { tags.push(tag.toLowerCase()); return s; });
+  text = text.replace(TAG, (_, s, tag) => { tags.push(tag.toLowerCase()); return s; });
   text = text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a.split('/').pop()).replace(/\s+/g, ' ').trim();
   const goal = tags.find(t => t.startsWith('goal/'))?.slice(5) ?? heading.match(/#goal\/([\p{L}\d_-]+)/u)?.[1]?.toLowerCase() ?? '';
   return { note, line, raw, title, text, done: m[1] !== ' ', due, doneOn, minutes: dur ? +(dur[1] || 0) * 60 + +(dur[2] || 0) : 0, tags: tags.filter(t => !t.startsWith('goal/')), id, goal };
@@ -238,7 +242,7 @@ export async function changeTask(d: any) {
     if ('minutes' in d) {                                        // the duration sits right after the text, where the user would write it
       const min = d.minutes ? minutesOf(d.minutes) : 0;
       raw = raw.replace(DUR, '');
-      const cut = raw.search(/\s(?:#[\p{L}\d_/-]+|📅|✅|\^t-)/u), at = cut < 0 ? raw.replace(/\s+$/, '').length : cut;
+      const cut = raw.search(TAIL), at = cut < 0 ? raw.replace(/\s+$/, '').length : cut;
       raw = raw.slice(0, at).replace(/\s+$/, '') + (min ? ` (${min}m)` : '') + raw.slice(at);
     }
     if ('goal' in d) raw = put(raw, /\s*#goal\/[\p{L}\d_-]+/u, d.goal ? `#goal/${slug(one(d.goal))}` : '');

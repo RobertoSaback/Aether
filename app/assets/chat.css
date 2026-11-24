@@ -1,0 +1,50 @@
+/* The chat panel can grow: wider (the left column steps out and the middle slides over), taller (the panel above it
+   folds to its title) or over the whole screen. Loaded last on the screens with a chat. chat.js tags the panels:
+   .z-left steps out, .z-mid slides, .z-side is the panel that shares the chat's column. */
+.stage { --cx-shift: 352px; --cx-left: 1181px; --cx-width: 342px; --cx-top: 51px; --cx-bottom: 842px; --cx-bar: 42px; --cx-foot: 101px; }
+.stage.travel { --cx-shift: 366px; --cx-left: 1166px; --cx-width: 358px; --cx-bottom: 826px; --cx-bar: 46px; --cx-foot: 117px; }
+.stage.planner { --cx-shift: 353px; --cx-left: 1171px; --cx-width: 353px; --cx-top: 52px; --cx-bottom: 828px; --cx-foot: 105px; }
+
+/* the three buttons, next to the model and "new conversation" */
+.chat .tools .xp { width: 14px; height: 14px; padding: 0; display: grid; place-items: center; color: var(--dim); cursor: pointer; transition: color .2s; }
+.chat .tools .xp svg { width: 11px; height: 11px; display: block; }
+.chat .tools .xp:hover { color: var(--cream); }
+.chat .tools .xp.on { color: var(--red); }
+.chat .tools .xp:first-of-type { margin-left: 4px; }
+.stage .chat .tools { gap: 9px; }
+
+/* inside the panel everything hangs from its edges, so it follows any size */
+.stage .chat .msgs { width: calc(100% - 12px); height: calc(100% - var(--cx-foot)); box-sizing: border-box; }
+.stage .chat .entry { top: auto; bottom: 12px; width: calc(100% - 30px); box-sizing: border-box; }
+.stage:not(.travel) .chat .entry input { width: calc(100% - 64px); }
+.stage.travel .chat::before { right: 14px; }
+
+.z-left, .z-mid, .z-side, .stage .chat { transition: transform .42s cubic-bezier(.2, .7, .2, 1), opacity .3s, left .42s cubic-bezier(.2, .7, .2, 1), top .42s cubic-bezier(.2, .7, .2, 1), width .42s cubic-bezier(.2, .7, .2, 1), height .42s cubic-bezier(.2, .7, .2, 1); }
+.cx-still .z-left, .cx-still .z-mid, .cx-still .z-side, .cx-still .chat { transition: none; }
+
+/* wider */
+.stage.cx-w .z-left { opacity: 0; transform: translateX(calc(-1 * var(--cx-shift))); pointer-events: none; }
+.stage.cx-w .z-mid { transform: translateX(calc(-1 * var(--cx-shift))); }
+.stage.cx-w .z-side, .stage.cx-w .chat { left: calc(var(--cx-left) - var(--cx-shift)); width: calc(var(--cx-width) + var(--cx-shift)); }
+.stage.cx-w .msg { max-width: 470px; font-size: 12px; line-height: 16px; }
+
+/* taller: the panel above folds to its title; a click on it opens it again */
+.stage.cx-t .z-side { height: var(--cx-bar); overflow: hidden; cursor: pointer; }
+.stage.cx-t .z-side > :not(h2) { opacity: 0; pointer-events: none; }
+.stage.cx-t .z-side::after { content: ''; position: absolute; right: 17px; top: calc(var(--cx-bar) / 2 - 4px); width: 6px; height: 6px; border-right: 1px solid var(--dim); border-bottom: 1px solid var(--dim); transform: rotate(45deg); }
+.stage.cx-t .z-side:hover::after { border-color: var(--cream); }
+.stage.cx-t .chat { top: calc(var(--cx-top) + var(--cx-bar) + 8px); height: calc(var(--cx-bottom) - var(--cx-top) - var(--cx-bar) - 8px); }
+
+/* the whole screen: only the header and the conversation, in a column that is comfortable to read */
+.stage.cx-f .z-left, .stage.cx-f .z-mid, .stage.cx-f .z-side { opacity: 0; pointer-events: none; }
+.stage.cx-f .chat { left: 12px; top: var(--cx-top); width: 1511px; height: calc(var(--cx-bottom) - var(--cx-top)); z-index: 4; }
+.stage.cx-f .chat .msgs { left: 50%; width: 940px; margin-left: -470px; }
+.stage.cx-f .chat .entry { left: 50%; width: 920px; margin-left: -460px; }
+.stage.cx-f .msg { max-width: 660px; font-size: 13.5px; line-height: 19px; padding: 8px 12px 10px; }
+.stage.cx-f .chat::before { display: none; }
+
+/* what sits inside the widened side panel stretches with it */
+.stage.cx-w .notes .list { width: calc(100% - 22px); }
+.stage.cx-w .tasks .k-rows { width: calc(100% - 17px); }
+.stage.cx-w .cost .c-body { left: 50%; margin-left: -160px; }
+.stage.cx-w .tasks .add { width: calc(100% - 27px); box-sizing: border-box; }

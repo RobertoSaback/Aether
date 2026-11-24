@@ -10,10 +10,12 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | 1. Server and Vault | A local server that reads and writes the Vault. The Prism, note list, important notes, Projects and calendar show real Notes; outside edits reach the page through a file watcher |
 | 2. Real chat | The Agent answers through the local Claude Code, reads and creates Notes, streams its reply, and the Prism lights the Layers it reads. One Conversation per day, saved in the Vault |
 | 3. Interviews | Processes, editable Steps with dates, Outcomes, and a Dossier researched and written by the Agent |
-| Opportunities and Travel | Preferences, saved Searches ranked by Fit, flight Queries in Reference mode, Routes with a Cap, and both flows startable from the chat |
-| 4. Routines | A scheduler in the server, three Routines, the run log, Proposals, Notices in the menu, and a systemd unit to start at login |
+| Travel | Preferences, flight Queries in Reference mode, Routes with a Cap, startable from the chat. An Opportunities screen was built in the same phase and later removed ([ADR 0011](docs/adr/0011-opportunities-screen-removed.md)) |
+| 4. Routines | A scheduler in the server, Routines, the run log, Proposals, Notices in the menu, and a systemd unit to start at login |
 | 5. Skills | Skills as files in the Vault, read by the Agent when a request matches, with every use recorded; a screen to edit them and to list Connections |
 | Planner | Tasks read from checkbox lines in any Note, Blocks, weekly Goals, a Timer, a weather strip, the Agent's Plan of the day, and the Routines moved onto a sheet of this screen ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)) |
+| Chat panel | One chat module for Home, Travel and the Planner, which can grow wider, taller or to the whole screen while the other panels make room |
+| Tests | 105 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)) |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
 
 ## Confirmed by testing
@@ -32,14 +34,14 @@ All of this was run for real against a test Vault during development.
 - **The Plan is checked before it is written.** A real draft came back in 6 seconds with four items in free slots; accepting one made a Block, declining removed it, and the Task lines were untouched until then.
 - **The chat follows the screen.** From the Planner, "add a task to buy milk and move the Run block to 18:30" added the line to the day note and changed the Block's time.
 - **Upwork cannot be opened.** Told to fetch an upwork.com page and example.com, the Agent was denied the first by Claude Code ("WebFetch denied access to domain") and read the second.
+- **The chat sizes.** Each screen was captured in the five sizes; with the chat wide, a scripted pointer over the moved Prism hit the same Layer as before, and a pointer over its old place hit nothing.
 - **Usage per job** was measured once each; the table is in the [README](README.md#what-was-measured).
 
 ## Not confirmed
 
-- A person clicking through the screens in a browser. The pages were checked with headless screenshots.
+- A person clicking through the screens in a browser. The pages were checked with headless screenshots and scripted clicks.
 - Dragging Tasks and Blocks with a mouse, and the browser's location prompt for the weather (the calls behind them were tested).
 - The morning Routine drafting the Plan at its scheduled time (the same function was run by hand).
-- The Searches Routine fired by the scheduler (the same search was run by hand).
 - A Proposal created by the Agent (accepting and rejecting were tested with a hand-written one).
 - The service starting after a reboot (it is enabled and active, but the machine was not restarted).
 - Skills other than Agenda being triggered.
@@ -73,9 +75,10 @@ official MCP are for approved partners only and are out of reach ([ADR 0008](doc
    and Routes that raise a Notice at the Cap or after a 10% drop since the last Notice.
 3. **Gmail and Google Calendar**, after confirming that claude.ai connectors load in headless mode; otherwise a local
    Google MCP server.
-4. **Two more Routines**, once the usage of the first three is known: links between Notes (as Proposals) and a weekly
+4. **Two more Routines**, once the usage of the first two is known: links between Notes (as Proposals) and a weekly
    review.
 5. **A note reader** on the home screen, so a Layer can be opened without leaving Aether.
-6. **Vector search**, when the Vault passes a few thousand Notes ([ADR 0005](docs/adr/0005-few-connections-no-vector-search.md)).
+6. **One page instead of five.** The shared chat module is the first step: a small router that swaps the screen's panels and keeps the header, the chat and a running agent job alive between screens. No framework is needed for it; see the README.
+7. **Vector search**, when the Vault passes a few thousand Notes ([ADR 0005](docs/adr/0005-few-connections-no-vector-search.md)).
 
 Out of scope for now: synthesized voice, Windows, syncing the Vault between machines, more than one user.

@@ -176,7 +176,8 @@
 /* ---------- chat ---------- */
 .travel .chat { left: 1166px; top: 487px; width: 358px; height: 339px; }
 .travel .chat h2 { left: 19px; top: 14px; }
-.travel .chat .more { top: 19px; right: 19px; font-size: 8.5px; }
+.travel .chat .tools { right: 17px; top: 17px; display: flex; align-items: center; gap: 10px; }
+.travel .chat .more { font-size: 8.5px; }
 .travel .chat::before { content: ''; position: absolute; left: 14px; right: 14px; top: 45px; border-top: 1px solid var(--line-soft); }
 .travel .msgs { left: 8px; top: 48px; width: 340px; height: 222px; overflow-y: auto; scrollbar-width: none; padding: 12px 8px 0; display: flex; flex-direction: column; }
 .travel .msgs::-webkit-scrollbar, .travel .r-rows::-webkit-scrollbar, .travel .list::-webkit-scrollbar { display: none; }
@@ -218,7 +219,7 @@
 .travel .item .row a.btn { text-decoration: none; }
 .travel .fld input::placeholder { color: var(--faint); }
 /* the chat is the same Conversation as on the home screen: the message rules come from styles.css */
-.travel .chat .more.model { right: 132px; color: var(--cream); border: 1px solid var(--line-soft); border-radius: 3px; padding: 2px 6px; }
+.travel .chat .more.model { color: var(--cream); border: 1px solid var(--line-soft); border-radius: 3px; padding: 2px 6px; }
 .travel .entry { top: auto; border-color: var(--cream); }
 .travel .entry input { position: static; width: auto; caret-color: var(--red); }
 .travel .entry button { position: static; }

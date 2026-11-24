@@ -5,7 +5,6 @@ import { join, normalize, sep } from 'node:path';
 import { VAULT, state, createNote } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
-import { searches, search, createSearch, changeSearch, changeOpportunity, searchPrompt, receiveSearch, SOURCE } from './opportunities.ts';
 import { skills, createSkill, changeSkill, uses, CONNECTIONS } from './skills.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
@@ -48,7 +47,7 @@ function local(req: Request): boolean {
 async function api(req: Request, url: URL): Promise<Response> {
   const lang = await language();
   const path = url.pathname, method = req.method;
-  const body = async () => { if (!isJson(req)) throw new Fail('error.json'); return req.json(); };
+  const body = async () => { if (!isJson(req)) throw new Fail('error.json'); try { return await req.json(); } catch { throw new Fail('error.json'); } };
   const missing = (key: string) => json({ error: say(lang, new Fail(key)) }, 404);
   const id = (s: string) => decodeURIComponent(s);
   let m: RegExpMatchArray | null;
@@ -90,19 +89,6 @@ async function api(req: Request, url: URL): Promise<Response> {
   // preferences
   if (path === '/api/preferences' && method === 'GET') return json({ values: await preferences(), fields: FIELDS });
   if (path === '/api/preferences' && method === 'PUT') return json({ values: await savePreferences(await body()), fields: FIELDS });
-
-  // opportunities
-  if (path === '/api/searches' && method === 'GET') return json({ searches: await searches(), source: SOURCE });
-  if (path === '/api/searches' && method === 'POST') return json(await createSearch(await body()), 201);
-  if ((m = path.match(/^\/api\/searches\/([^/]+)(\/run|\/opportunities)?$/))) {
-    const sid = id(m[1]);
-    if (!m[2] && method === 'PATCH') return json(await changeSearch(sid, await body()));
-    if (m[2] === '/opportunities' && method === 'PATCH') return json(await changeOpportunity(sid, await body()));
-    if (m[2] === '/run' && method === 'POST') {
-      const s = await search(sid);
-      return s ? ndjson(job(l => searchPrompt(s, l), req.signal, { readOnly: true, after: async r => receiveSearch(sid, jsonFromReply(r)) })) : missing('error.search_missing');
-    }
-  }
 
   // travel
   if (path === '/api/travel' && method === 'GET') return json({ queries: await queries(lang), routes: await routes(lang), priceSource: PRICE_SOURCE });
@@ -168,12 +154,14 @@ Bun.serve({
     if (url.pathname.startsWith('/api/')) {
       if (!local(req)) return json({ error: say('en', new Fail('error.origin')) }, 403);
       try { return await api(req, url); }
-      catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Fail && e.key === 'error.json' ? 415 : 400); }
+      catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Fail && e.key === 'error.json' && !isJson(req) ? 415 : 400); }
     }
-    // Routines now live inside the Planner
+    // Routines now live inside the Planner; the Opportunities screen is gone (docs/adr/0011)
+    if (/^\/opportunities(\.html)?$/.test(url.pathname)) return Response.redirect('/interviews', 302);
     if (/^\/routines(\.html)?$/.test(url.pathname)) return Response.redirect('/planner?routines=1', 302);
     // the pages: "/interviews" serves interviews.html
-    let path = decodeURIComponent(url.pathname);
+    let path: string;
+    try { path = decodeURIComponent(url.pathname); } catch { return new Response('Not found.', { status: 404 }); }
     if (path.endsWith('/')) path += 'index.html';
     else if (!/\.[a-z0-9]+$/i.test(path)) path += '.html';
     const target = normalize(join(APP, path));

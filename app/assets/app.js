@@ -1,7 +1,8 @@
 // Aether — the home screen. Data comes from the vault through the local server (/api); the prism is prism.js.
 import { createPrism } from './prism.js';
 import { openProposals } from './proposals.js';
-import { $, el, esc, plain, pad2, clock, fitStage, api, md as mdBase, readStream, onVaultChange } from './common.js';
+import { $, el, esc, plain, pad2, clock, fitStage, api, onVaultChange } from './common.js';
+import { createChat } from './chat.js';
 import { t, tn, label, MONTHS, MON3, DOW, fmtNum, locale } from './i18n.js';
 
 const stage = $('#stage');
@@ -121,7 +122,8 @@ function bind(node, id) {
 
 /* ---------------- the cursor on the prism ---------------- */
 const getScale = fitStage(stage, k => { prism.resize(k); SKILLS.forEach(s => s.mini.resize(k)); });
-const local = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / getScale(), (e.clientY - r.top) / getScale()]; };
+let moved = () => 0;                                                // how far the chat pushed the prism to the left, when it is wide
+const local = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / getScale() + moved(), (e.clientY - r.top) / getScale()]; };
 
 const hit = $('#hit'), xyz = $('#xyz');
 const XYZ0 = 'X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00';
@@ -304,127 +306,35 @@ $('#new-note').addEventListener('click', () => {
 });
 
 /* ---------------- chat: the real agent (the local Claude Code, through the server) ---------------- */
-const msgs = $('#msgs'), chatInput = $('#chat-input'), modelEl = $('#chat-model');
-const chat = { busy: false, model: 'sonnet', models: ['sonnet'], abort: null, count: -1 };
 const byTitle = title => { const k = plain(title.trim()); return [...notes, ...base].find(n => plain(n.title) === k || plain(n.id.replace(/\.md$/, '').split('/').pop()) === k); };
-// the agent ends a reply with a marker when the request belongs to another screen; here it becomes a button that opens that screen filled in
-function jumps(text) {
-  const links = [];
-  const rest = text.replace(/@@\s*(opportunities|travel)\s*:\s*([^@]+)@@/g, (_, kind, body) => {
-    if (kind === 'opportunities') links.push(`<a class="jump" href="opportunities?new=${encodeURIComponent(body.trim())}">${t('chat.jump.opportunities')}</a>`);
-    else {
-      const q = new URLSearchParams();
-      body.split(';').forEach(kv => { const [k, ...v] = kv.split('='); if (k.trim() && v.length) q.set(k.trim().toLowerCase(), v.join('=').trim()); });
-      links.push(`<a class="jump" href="travel?${q}">${t('chat.jump.travel')}</a>`);
-    }
-    return '';
-  });
-  return [rest, links.join('')];
-}
-const md = text => { const [rest, links] = jumps(text); return mdBase(rest, title => byTitle(title)?.id || null) + links; };
-function fill(m, html, time) {
-  m.innerHTML = `${html}${time ? `<time>${time}</time>` : ''}`;
-  m.querySelectorAll('mark[data-go]').forEach(k => k.addEventListener('click', () => { const i = layerOf(k.dataset.go); if (i >= 0) select([i]); }));
-}
-function say(who, html, time = clock()) {
-  const m = el('div', `msg ${who}`);
-  fill(m, html, time);
-  msgs.append(m);
-  msgs.scrollTop = msgs.scrollHeight;
-  return m;
-}
-const greet = () => say('ai', `<p>${t('chat.greet')}</p>`, '');
-function setModel(m) {
-  chat.model = chat.models.includes(m) ? m : chat.models[0];
-  modelEl.textContent = chat.model.toUpperCase();
-  try { localStorage.setItem('aether-model', chat.model); } catch {}
-}
-modelEl.addEventListener('click', () => { if (!chat.busy) setModel(chat.models[(chat.models.indexOf(chat.model) + 1) % chat.models.length]); });
-async function loadChat() {
-  try {
-    const c = await api('conversation');
-    if (c.messages.length === chat.count && msgs.children.length) return;   // nothing new: do not redraw
-    chat.count = c.messages.length;
-    chat.models = c.models;
-    let saved = null; try { saved = localStorage.getItem('aether-model'); } catch {}
-    setModel(saved || c.model);
-    msgs.innerHTML = '';
-    c.messages.forEach(m => say(m.who, m.who === 'me' ? `<p>${esc(m.text).replace(/\n/g, '<br>')}</p>` : md(m.text), m.time));
-    msgs.querySelectorAll('.msg').forEach(m => { m.style.animation = 'none'; });
-    if (!c.messages.length) greet();
-  } catch { say('ai', `<p>${t('err.server')}</p>`, ''); }
-}
-function setBusy(on) {
-  chat.busy = on;
-  prism.speak(on);                                                   // the whole prism pulses while the agent works
-  stage.classList.toggle('speaking', on);
-  chatInput.placeholder = t(on ? 'chat.busy' : 'chat.placeholder');
-}
-// what the agent is doing right now, in words: "reading Portfolio", "searching the web: react jobs"
-function describe(ev) {
-  const action = label('step', ev.action) || ev.action || '';
-  const note = ev.note && [...notes, ...base].find(k => k.id === ev.note);
-  return note ? `${action} ${note.title}` : ev.target ? `${action}: ${ev.target}` : action;
-}
-async function ask(text) {
-  if (chat.busy) return;
-  say('me', `<p>${esc(text).replace(/\n/g, '<br>')}</p>`);
-  const bubble = el('div', 'msg ai typing', '<span>•</span><span>•</span><span>•</span>');
-  msgs.append(bubble); msgs.scrollTop = msgs.scrollHeight;
-  const cited = [];                                                  // ids of the notes the agent read, wrote or cited
-  let used = null;                                                   // the Skill the agent opened in this job, if it is in the column
-  const light = () => { const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length || used) select(l.length ? l : state.selected, { skill: used }); };
-  let reply = '', step = '', error = '', done = null;
-  const paint = () => {
-    bubble.classList.toggle('typing', !reply);
-    if (reply) fill(bubble, md(reply) + (step ? `<small class="step">${esc(step)}…</small>` : ''));
-    else if (step) bubble.innerHTML = `<small class="step">${esc(step)}…</small>`;
-    msgs.scrollTop = msgs.scrollHeight;
-  };
-  setBusy(true);
-  chat.abort = new AbortController();
-  try {
-    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, model: chat.model }), signal: chat.abort.signal });
-    if (!r.ok) throw new Error((await r.json()).error);
-    await readStream(r, ev => {
-      if (ev.type === 'text') { reply += ev.delta; step = ''; }
-      else if (ev.type === 'step') {
-        step = describe(ev);
-        if (ev.skill) { if (SKILLS.some(k => k.id === ev.skill)) used = ev.skill; light(); }
-        else if (ev.note) { cited.push(ev.note); light(); }
-      }
-      else if (ev.type === 'done') done = ev;
-      else if (ev.type === 'error') error = ev.text;
-      paint();
-    });
-  } catch (e) { error = e.name === 'AbortError' ? t('chat.stopped') : (e.message || t('err.server')); }
-  chat.abort = null;
-  await load();                                                      // the agent may have created or changed notes
-  step = '';
-  bubble.classList.remove('typing');
-  fill(bubble, (reply ? md(reply) : '') + (error ? `<p class="err">${esc(error)}</p>` : ''), done?.time || clock());
-  if (done) bubble.title = t('chat.cost', { model: chat.model, cost: Number(done.cost || 0).toFixed(3) });
-  bubble.querySelectorAll('mark[data-go]').forEach(k => cited.push(k.dataset.go));
-  light();
-  chat.count += 2;                                                   // this exchange is already on screen
-  setBusy(false);
-  msgs.scrollTop = msgs.scrollHeight;
-  chatInput.focus();
-}
-$('#chat-form').addEventListener('submit', e => {
-  e.preventDefault();
-  const text = chatInput.value.trim();
-  if (!text || chat.busy) return;
-  chatInput.value = '';
-  ask(text);
+const cited = [];                                                    // ids of the notes the agent read, wrote or cited in this reply
+let used = null;                                                     // the Skill the agent opened in this job, if it is in the column
+const light = () => { const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length || used) select(l.length ? l : state.selected, { skill: used }); };
+const chat = createChat({
+  greet: 'chat.greet',
+  link: title => byTitle(title)?.id || null,
+  onGo: id => { const i = layerOf(id); if (i >= 0) select([i]); },
+  // what the agent is doing right now, in words: "reading Portfolio", "searching the web: react jobs"
+  describe(ev) {
+    const action = label('step', ev.action) || ev.action || '';
+    const note = ev.note && [...notes, ...base].find(k => k.id === ev.note);
+    return note ? `${action} ${note.title}` : ev.target ? `${action}: ${ev.target}` : action;
+  },
+  onBusy(on) {
+    prism.speak(on);                                                 // the whole prism pulses while the agent works
+    stage.classList.toggle('speaking', on);
+    if (on) { cited.length = 0; used = null; }
+  },
+  onStep(ev) {
+    if (ev.skill) { if (SKILLS.some(k => k.id === ev.skill)) used = ev.skill; light(); }
+    else if (ev.note) { cited.push(ev.note); light(); }
+  },
+  beforeEnd: () => load(),                                           // the agent may have created or changed notes
+  onEnd(bubble) { bubble.querySelectorAll('mark[data-go]').forEach(k => cited.push(k.dataset.go)); light(); },
+  zones: { left: '.cal, .imp, .proj', mid: '.core, .gl, .hit, .callouts, .skills', side: '.notes' },
 });
-addEventListener('keydown', e => { if (e.key === 'Escape' && chat.abort) chat.abort.abort(); });
-$('#chat-clear').addEventListener('click', async () => {
-  if (chat.busy) return;
-  try { await api('conversation/new', 'POST'); } catch {}
-  chat.count = -1;
-  loadChat();
-});
+moved = chat.shift;
+const loadChat = chat.load, ask = chat.ask;
 
 /* ---------------- Proposals from the agent: a notice on the important-notes panel ---------------- */
 const propsEl = $('#props');
@@ -441,4 +351,4 @@ loadChat();
 const events = onVaultChange(() => { load(); loadProps(); if (!chat.busy) loadChat(); }, 300);
 events.onerror = () => setSync('sync.down', true);
 events.onopen = () => load();
-window.aether = { prism, select, createNote, load, ask, get notes() { return notes; }, get data() { return data; } };
+window.aether = { prism, select, createNote, load, ask, chat, get notes() { return notes; }, get data() { return data; } };

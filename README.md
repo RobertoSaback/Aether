@@ -4,22 +4,24 @@ Aether is a personal assistant that runs entirely on your own computer: a dashbo
 an agent that reads them, writes to them, searches the web and works on a schedule. The notes are an Obsidian vault, and
 the agent is the Claude Code CLI you already have installed.
 
-![The home screen: calendar, important notes and projects on the left, the prism of notes in the center, skills, the note list and the chat on the right](docs/img/home.png)
+![A question to the agent: the prism pulses and lights the notes being read, the reply arrives, the chat grows wider, taller and to the whole screen; then the Planner in day and week view](docs/img/demo.gif)
+
+The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is canned, so recording spent no plan usage.
 
 | | |
 | --- | --- |
-| **What it does** | Chat over your notes, interview preparation, job search, flight research, day planning, scheduled routines |
+| **What it does** | Chat over your notes, interview preparation, flight research, day planning, scheduled routines |
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component |
-| **Size** | About 2,400 lines of server code and 3,500 lines of page code; 10 decision records |
+| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (105 tests, about a second); 11 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
-[Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Decisions](#decisions) ·
+[Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
 [What was measured](#what-was-measured) · [Limitations](#limitations) · [Repository](#repository)
 
 ## Why it is interesting
 
-- **The vault is the only database.** Interview processes, saved job searches, flight queries, tasks, the plan of the
+- **The vault is the only database.** Interview processes, flight queries, tasks, the plan of the
   day, the routine log and the agent's own skills are all readable Markdown notes. Everything Aether writes shows up in
   Obsidian, and an edit made in Obsidian reaches the open page within a second. Nothing is lost if Aether is deleted.
   ([ADR 0001](docs/adr/0001-vault-as-the-source-of-truth.md))
@@ -29,13 +31,12 @@ Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quic
   ([ADR 0002](docs/adr/0002-claude-code-as-the-engine.md))
 - **Three permission modes, enforced by allow-lists rather than by the prompt.** In chat the agent may edit the vault.
   Unattended, it may write only to its own folders, and anything it wants to change in the user's notes becomes a
-  proposal to accept or reject. For searches and plans it gets no write tools at all: it returns data and the server
+  proposal to accept or reject. For flight queries and plans it gets no write tools at all: it returns data and the server
   validates and writes. Each mode was tested by asking the agent to break it.
   ([ADR 0003](docs/adr/0003-unattended-agent-writes-only-its-own-files.md))
 - **The agent proposes, the server checks, the user decides.** The plan of the day is a draft: the server discards any
   item that overlaps something scheduled or falls outside the day, and nothing becomes a block of time until the user
-  accepts it. Flight prices carry the page and the date they were read on. Job listings mark every field the agent could
-  not confirm. ([ADR 0006](docs/adr/0006-opportunities-and-travel-without-connections.md))
+  accepts it. Flight prices carry the page and the date they were read on, and are never shown as current. ([ADR 0006](docs/adr/0006-opportunities-and-travel-without-connections.md))
 - **Tasks stay where you wrote them.** A task is a checkbox line in any note, in the Obsidian Tasks format. Checking it
   on the Planner rewrites that one line in its note and nothing else.
   ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md))
@@ -62,12 +63,12 @@ AETHER_VAULT=demo/vault AETHER_NO_ROUTINES=1 bun server/server.ts
 ```
 
 Open http://localhost:8731. That starts Aether on the demo vault shipped in this repository, with the scheduler off. The
-notes, the dossier, the opportunities and the flight references in it were produced by real agent runs. The first load
+notes, the dossier and the flight references in it were produced by real agent runs. The first load
 needs internet access for Three.js, the map data and the fonts.
 
 To use your own notes, point `AETHER_VAULT` at any folder of Markdown files (the default is `~/Notas`) and drop
-`AETHER_NO_ROUTINES`. Aether adds an `Aether/` folder to the vault for its own notes and creates `Interviews/`,
-`Opportunities/` and `Travel/` as you use those screens; it does not move or rewrite anything else.
+`AETHER_NO_ROUTINES`. Aether adds an `Aether/` folder to the vault for its own notes and creates `Interviews/`
+and `Travel/` as you use those screens; it does not move or rewrite anything else.
 
 To start the server at login on Linux:
 
@@ -75,6 +76,12 @@ To start the server at login on Linux:
 cp deploy/aether.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now aether.service
+```
+
+To have it in its own window, without the browser's tabs and address bar (it needs Chrome or Chromium):
+
+```bash
+cp deploy/aether.desktop ~/.local/share/applications/
 ```
 
 ### Configuration
@@ -94,14 +101,24 @@ Portuguese.
 
 ### Home: chat with the notes
 
-![The prism pulsing while the agent answers, with the layers of the notes it read lit](docs/img/home-speaking.png)
+![The home screen: calendar, important notes and projects on the left, the prism of notes in the center, skills, the note list and the chat on the right](docs/img/home.png)
 
 1. Type a question in the chat. The agent searches the vault, reads what matters and answers with clickable note names.
 2. Ask it to create or change a note ("add this to my reading list") and it edits the file.
 3. Click a layer of the prism, or a note in the list, to select it. Click a skill to light the notes it last touched.
 
 Each day's conversation is saved as a note, and the agent resumes it. Click the model name above the chat to switch
-between Sonnet, Opus and Fable.
+between Sonnet, Opus and Fable. While it works, the prism pulses and the layers of the notes it reads light up:
+
+![The prism pulsing while the agent answers, with the layers of the notes it read lit](docs/img/home-speaking.png)
+
+**The chat can grow.** The three buttons at its top right make it wider (↔), taller (↕) or fill the screen (⛶, Esc
+leaves). Wider and taller combine. The other panels make room: the left column steps out and the prism slides over, and
+the panel above the chat folds to its title. The choice is remembered and is the same on Home, Travel and the Planner.
+
+![The chat wide and tall on the home screen: the prism moved to the left, the notes panel folded to its title](docs/img/chat-wide.png)
+
+![The chat on the whole screen, as a readable column](docs/img/chat-full.png)
 
 ### Interviews
 
@@ -112,15 +129,6 @@ between Sonnet, Opus and Fable.
 3. **Build dossier** sends the agent to research the company and write what it does, recent articles, a salary range
    with sources, likely questions for the current step and questions to ask.
 4. Complete steps as they happen, and close the process with an outcome.
-
-### Opportunities
-
-![A saved search with opportunities ranked by fit, and one opened with its reason and missing data](docs/img/opportunities.png)
-
-1. Fill in the **work preferences** once: skills, seniority, minimum pay, work mode.
-2. **New search** says what you are looking for. The agent returns up to 8 opportunities ranked by fit in three levels,
-   each with the reason written out, without duplicates, and with missing data flagged.
-3. Save one, discard it for good, or turn it into an interview process. Nothing is ever sent to an employer.
 
 ### Travel
 
@@ -158,7 +166,7 @@ record and cannot be changed.
 
 ![The routines sheet over the schedule: three routines with their times, a pending proposal and the log of runs](docs/img/planner-routines.png)
 
-**Routines** open on a sheet over the schedule. Three run every morning, in order: saved searches, dossier refresh for
+**Routines** open on a sheet over the schedule. Two run every morning, in order: a dossier refresh for
 processes with a step in the next two days, and a morning brief that opens the day's conversation and drafts the plan.
 The sheet sets each one's time, turns it on or off, runs it now, and shows what ran, the result and what it used. When a
 routine wants to change one of your notes, it leaves a **proposal** here to accept or reject. A routine missed while the
@@ -179,7 +187,7 @@ the agent reads the file whenever a request matches. Each use is recorded with t
 | --- | --- |
 | `Read`, `Glob`, `Grep` | Finding and reading notes in the vault |
 | `Edit`, `Write` | Changing notes, only where the [permission mode](#agent-permission-modes) allows |
-| `WebSearch`, `WebFetch` | Company research, job listings, flight reference prices |
+| `WebSearch`, `WebFetch` | Company research, flight reference prices, facts from outside the vault |
 
 The server starts every agent job with `--strict-mcp-config` and an empty server list, `--disable-slash-commands` and
 `--setting-sources ''`. So the MCP servers, plugins and settings configured in your own Claude Code are **not** loaded:
@@ -195,7 +203,7 @@ an API to add to the agent's allow-list when the user decides to; every screen a
 | Connection | Kind | What it would add | Until then |
 | --- | --- | --- | --- |
 | Google Calendar | MCP (claude.ai connector) | Appointments on the Planner and in the morning brief | The Planner shows interview steps and your own blocks |
-| Gmail | MCP (claude.ai connector) | Interview invitations; job and fare alert e-mails | Processes are entered by hand |
+| Gmail | MCP (claude.ai connector) | Interview invitations; fare alert e-mails | Processes are entered by hand |
 | SerpApi | API key | Live flight prices, price history, hotel prices | Travel runs in reference mode |
 | Numbeo | API key | Day-to-day prices by city for the trip cost | Day-to-day spending is a web reference |
 | Firecrawl | MCP or API key | Reading pages the built-in fetch cannot open | Built-in fetch only |
@@ -206,7 +214,13 @@ The reasoning is in [ADR 0005](docs/adr/0005-few-connections-no-vector-search.md
 with the user's own account and can submit proposals, and its terms are reported to rule out continuous monitoring of
 postings, which is what a daily routine does. A freelancer's account is their income, so Aether never signs in to Upwork
 and the agent is denied opening any page of upwork.com (`--disallowedTools WebFetch(domain:upwork.com)`, in every mode).
-A posting there can still show up in a search, as a link for the user to open.
+A posting there can still show up in a web search, as a link for the user to open.
+
+**Where each one is turned on, when Aether supports it.** Google Calendar, Gmail and Firecrawl are connectors of the
+Claude account: claude.ai → Settings → Connectors, one browser sign-in each. SerpApi and Numbeo are API keys from their
+own sites. Turning one on in the Claude account does not reach Aether today, by design: the server would also have to
+name it in the agent's MCP list and allow only its read tools, per permission mode. That wiring is the next step on the
+[roadmap](ROADMAP.md#next), and it has to confirm first that account connectors load in the CLI's headless mode.
 
 ## Architecture
 
@@ -216,7 +230,7 @@ flowchart LR
     obsidian["Obsidian"]
 
     subgraph machine["The user's computer"]
-        pages["Browser: six static pages<br>HTML, CSS, ES modules"]
+        pages["Browser: five static pages<br>HTML, CSS, ES modules"]
         server["Bun server on 127.0.0.1:8731"]
         claude["Claude Code CLI<br>one child process per job"]
         vault[("Vault: a folder of Markdown files")]
@@ -286,7 +300,7 @@ Claude Code itself.
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Searches, travel queries, morning brief, the plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Travel queries, morning brief, the plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 
 Read-only jobs end with a JSON block. The server checks every item (a link must be a link, a price a number, a plan item
 a free slot inside the day), drops what does not pass, and only then writes the note. An unattended job that wants to
@@ -326,16 +340,43 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
 | `server/vault.ts`, `server/cards.ts` | Scanning notes, front matter, and the "card" format that keeps structured data readable |
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
-| `server/career.ts`, `opportunities.ts`, `travel.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
+| `server/career.ts`, `travel.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
 | `server/routines.ts` | The scheduler, the three routines, the log, proposals, menu notices |
 | `server/skills.ts`, `preferences.ts`, `i18n.ts` | Skill files and their use log, the preferences note, server-side strings |
+| `app/assets/chat.js`, `chat.css` | The chat panel shared by three screens, and how the layout makes room when it grows |
 | `app/assets/prism.js` | The prism: Three.js, isometric camera, wave shader, glow on a second canvas |
 | `app/assets/planner.js`, `weather.js` | The Planner page and its Canvas 2D weather mesh |
 | `app/assets/map.js` | The Travel map: Canvas 2D land mesh from Natural Earth, SVG route |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full picture: the scheduler's state machine, the data model and the
-lifecycle of an opportunity. The routes are in [docs/API.md](docs/API.md), the file formats in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full picture: the scheduler's state machine, the data model, the
+chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), the file formats in
 [docs/VAULT.md](docs/VAULT.md) and the vocabulary in [GLOSSARY.md](GLOSSARY.md).
+
+## Tests
+
+```bash
+bun test
+```
+
+105 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
+stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
+in the same stream format. That makes the important claims of this README checkable:
+
+| Claim | Where it is tested |
+| --- | --- |
+| Changing a task rewrites one line and leaves every other byte alone, line endings included | `tests/planner.test.ts` |
+| Plan items that overlap, fall outside the day or name an unknown task are dropped; a draft touches no task | `tests/planner.test.ts` |
+| Chat may edit the vault, an unattended job only its own folders, a read-only job nothing | `tests/agent.test.ts` |
+| No MCP server, no user settings and no shell in any mode; Upwork is denied in every mode | `tests/agent.test.ts` |
+| An API key in the environment never reaches the CLI | `tests/agent.test.ts` |
+| A proposal only appends, and never outside the vault or into the agent's own folder | `tests/agent.test.ts` |
+| Other sites and DNS rebinding are refused; paths cannot leave the app folder | `tests/server.test.ts` |
+| Only coordinates rounded to two decimals are sent to the weather service | `tests/travel.test.ts` |
+| English and Portuguese have the same keys; agent text cannot inject markup into the page | `tests/pages.test.ts` |
+
+Writing them found five bugs, each fixed and kept as a test marked `Regression`. The worst: with the vault given as a
+relative path, which is how the quick start above gives it, task edits failed and the agent's write permission pointed
+at a folder that did not exist. The list is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#9-tests).
 
 ## Decisions
 
@@ -348,11 +389,12 @@ Each one records the alternatives that were turned down and why.
 | [0003](docs/adr/0003-unattended-agent-writes-only-its-own-files.md) | An unattended agent writes only its own files; the rest becomes proposals |
 | [0004](docs/adr/0004-a-skill-is-a-file-not-an-agent.md) | A skill is a file of instructions, not a separate agent |
 | [0005](docs/adr/0005-few-connections-no-vector-search.md) | Few connections and no vector search to begin with |
-| [0006](docs/adr/0006-opportunities-and-travel-without-connections.md) | Opportunities and Travel work without connections and say what they cannot know |
+| [0006](docs/adr/0006-opportunities-and-travel-without-connections.md) | Travel works without connections and says what it cannot know (Opportunities, decided with it, was later removed) |
 | [0007](docs/adr/0007-english-structure-two-ui-languages.md) | English structure in code and vault; the interface in two languages |
 | [0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md) | A trip cost is the sum of parts, each with its own source |
 | [0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md) | Planning lives in notes, in the Obsidian Tasks format |
 | [0010](docs/adr/0010-no-automated-access-to-upwork.md) | No automated access to Upwork: no connection, and the agent may not open its pages |
+| [0011](docs/adr/0011-opportunities-screen-removed.md) | The Opportunities screen is removed: without a source it mostly reported what it could not find |
 
 ## What was measured
 
@@ -367,7 +409,6 @@ the plan's usage limit.
 | Plan of the day (the server gathers the facts first) | 6 s | 0.02 |
 | A Planner chat request that edited two notes | not timed | 0.17 |
 | Flight query, 2 destinations, 6 references returned | 36 s | 0.11 |
-| Opportunity search, 2 results returned | 39 s | 0.13 |
 | Interview dossier, written to the vault | 41 s and 48 s | 0.15 |
 
 Two design choices came from these numbers. The brief and the plan are fast and cheap because the server computes the
@@ -378,13 +419,13 @@ instead of daily.
 
 - **No connections are wired in.** There is no calendar, no e-mail and no live flight prices; see
   [Connections and MCP servers](#connections-and-mcp-servers).
-- **Web-only job search is thin.** Job sites block automated reading. A real search returned 2 listings, and the agent
-  could not open either to confirm the details. The screen says so.
 - **Flight prices are references, not quotes.** In one test the cheapest reference was R$ 3,533 while the live Google
   Flights page showed R$ 4,623 for the requested dates.
-- **Tested through the API and headless screenshots.** The agent jobs, the scheduler, the permission modes, the task
-  rewrites and the plan were exercised for real against a test vault. The screens were checked with headless Chrome
-  captures; dragging and forms were not exercised by a person in a browser during development.
+- **No person has clicked through it yet.** The server, the agent's permissions and the file formats are covered by the
+  automated tests, and real agent runs were made during development. The pages were checked with headless Chrome
+  captures and scripted clicks; dragging with a mouse and the browser's location prompt were not.
+- **Five pages, not one.** Each screen is its own document, so moving between screens reloads the page and stops an
+  answer the agent is writing. The shared chat module is the first step towards a single page.
 - **Overlapping blocks are drawn on top of each other**, and a block's length can only be changed by the agent or in
   the note.
 - **The morning plan may lack the weather.** A routine has no browser to ask for the location, so it uses the city in
@@ -397,10 +438,11 @@ instead of daily.
 | Path | Contents |
 | --- | --- |
 | `server/` | The local server: routing, the vault, the agent, and one module per feature |
-| `app/` | The six pages and their modules |
+| `app/` | The five pages and their modules |
+| `tests/` | The automated tests and the stand-in for the Claude Code CLI |
 | `demo/vault/` | A sample vault produced by real agent runs |
 | `docs/` | Architecture, API, vault layout, decision records, and the [record of the build](docs/process) |
-| `deploy/` | The systemd user unit |
+| `deploy/` | The systemd user unit and a launcher that opens Aether in its own window |
 | `scripts/` | One-off vault migration from the Portuguese structure to the English one |
 | `design/`, `Assets/` | The brief, sketches, and the generated images and videos the screens were built from |
 

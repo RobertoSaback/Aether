@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Aether
+Comment=Your personal AI agent, over your notes
+# Opens Aether in its own window, without the browser's tabs and address bar. The server must be running (aether.service).
+Exec=google-chrome-stable --app=http://localhost:8731 --class=Aether
+Icon=applications-science
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=Aether

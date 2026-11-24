@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="assets/styles.css">
 <link rel="stylesheet" href="assets/map.css">
 <link rel="stylesheet" href="assets/travel.css">
+<link rel="stylesheet" href="assets/chat.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -104,8 +105,10 @@
   <!-- right: the chat, the same Conversation as on the home screen -->
   <section class="panel chat">
     <h2 data-i18n="chat.title">CHAT</h2>
-    <a class="more model" id="chat-model" data-i18n-title="chat.model.tip" title="Agent model: click to switch"></a>
-    <a class="more" id="chat-clear" data-i18n="chat.new" data-i18n-title="chat.new.tip">NEW CONVERSATION</a>
+    <div class="tools">
+      <a class="more model" id="chat-model" data-i18n-title="chat.model.tip" title="Agent model: click to switch"></a>
+      <a class="more" id="chat-clear" data-i18n="chat.new" data-i18n-title="chat.new.tip">NEW CONVERSATION</a>
+    </div>
     <div class="msgs" id="msgs"></div>
     <form class="entry" id="chat-form" autocomplete="off">
       <input id="chat-input" data-i18n-placeholder="chat.placeholder" placeholder="Type your message…" data-i18n-aria="chat.input" aria-label="Message">

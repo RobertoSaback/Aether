@@ -1,0 +1,119 @@
+// The pages: the two languages stay in step, every text the pages ask for exists, and the parts of the page code that
+// are plain functions (the Markdown of the chat, the chat's markers and sizes) do what they should.
+import { test, expect, describe, beforeAll } from 'bun:test';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+const APP = join(import.meta.dir, '..', 'app');
+const src = (name: string) => readFileSync(join(APP, name), 'utf8');
+const i18n = src('assets/i18n.js');
+const keysOf = (from: string, to: string) => new Set([...i18n.slice(i18n.indexOf(from), i18n.indexOf(to)).matchAll(/'([\w.-]+)':\s/g)].map(m => m[1]));
+const EN = keysOf('const en = {', 'const pt = {'), PT = keysOf('const pt = {', 'const DICTS');
+const pages = readdirSync(APP).filter(n => n.endsWith('.html'));
+const scripts = readdirSync(join(APP, 'assets')).filter(n => n.endsWith('.js') && n !== 'i18n.js');
+
+describe('two languages', () => {
+  test('English and Portuguese have the same keys', () => {
+    expect([...EN].filter(k => !PT.has(k))).toEqual([]);
+    expect([...PT].filter(k => !EN.has(k))).toEqual([]);
+    expect(EN.size).toBeGreaterThan(300);
+  });
+  test('every text a page asks for by name exists', () => {
+    const missing: string[] = [];
+    for (const p of pages) for (const m of src(p).matchAll(/data-i18n(?:-[a-z]+)?="([^"]+)"/g)) if (!EN.has(m[1])) missing.push(`${p}: ${m[1]}`);
+    for (const s of scripts) for (const m of src('assets/' + s).matchAll(/\bt[n]?\('([a-z0-9_.]*[a-z0-9_])'\s*[,)]/g)) {
+      const key = m[1];
+      if (!EN.has(key) && !EN.has(key + '.one')) missing.push(`${s}: ${key}`);
+    }
+    expect(missing).toEqual([]);
+  });
+  test('the server says its own sentences in both languages', () => {
+    const text = readFileSync(join(APP, '..', 'server', 'i18n.ts'), 'utf8');
+    const pairs = [...text.matchAll(/^\s*'([\w.]+)':\s*\[(.+)\],?\s*$/gm)];
+    expect(pairs.length).toBeGreaterThan(40);
+    for (const [, key, body] of pairs) expect(`${key}: ${(body.match(/'(?:[^'\\]|\\.)*'|`[^`]*`|"(?:[^"\\]|\\.)*"/g) || []).length}`).toBe(`${key}: 2`);
+    const used = new Set<string>();
+    for (const f of readdirSync(join(APP, '..', 'server'))) for (const m of readFileSync(join(APP, '..', 'server', f), 'utf8').matchAll(/(?:Fail\(|\bt\(\w+, )'((?:error|log|brief|chat|skill|steps)\.[\w.]+)'/g)) used.add(m[1]);
+    const known = new Set(pairs.map(p => p[1]));
+    expect([...used].filter(k => !known.has(k))).toEqual([]);
+  });
+});
+
+describe('the pages hang together', () => {
+  test('every menu item leads to a page, and no page is left out of the menu', () => {
+    const items = [...src('assets/menu.js').matchAll(/\['([a-z./]+)', 'nav\.[a-z]+'/g)].map(m => m[1]);
+    expect(items).toEqual(['./', 'interviews', 'travel', 'planner', 'skills']);
+    for (const href of items) expect(existsSync(join(APP, href === './' ? 'index.html' : href + '.html'))).toBe(true);
+    expect(pages.sort()).toEqual(['index.html', 'interviews.html', 'planner.html', 'skills.html', 'travel.html']);
+  });
+  test('every file a page loads exists, and outside code comes pinned to a version', () => {
+    for (const p of pages) {
+      for (const m of src(p).matchAll(/(?:src|href)="(assets\/[^"]+)"/g)) expect(`${p}: ${m[1]} ${existsSync(join(APP, m[1]))}`).toBe(`${p}: ${m[1]} true`);
+    }
+    for (const s of scripts) {
+      const code = src('assets/' + s);
+      for (const m of code.matchAll(/from '(\.\/[^']+)'/g)) expect(`${s}: ${m[1]} ${existsSync(join(APP, 'assets', m[1]))}`).toBe(`${s}: ${m[1]} true`);
+      for (const m of code.matchAll(/https:\/\/cdn\.jsdelivr\.net\/npm\/([^/'"]+)/g)) expect(m[1]).toMatch(/@\d+\.\d+/);
+    }
+  });
+  test('the three screens with a chat share one implementation', () => {
+    for (const p of ['index.html', 'travel.html', 'planner.html']) {
+      expect(src(p)).toContain('assets/chat.css');
+      expect(src(p)).toMatch(/<section class="panel chat">[\s\S]*<div class="tools">[\s\S]*id="chat-model"[\s\S]*id="chat-clear"[\s\S]*id="msgs"[\s\S]*id="chat-form"/);
+    }
+    for (const s of ['app.js', 'travel.js', 'planner.js']) {
+      expect(src('assets/' + s)).toContain("import { createChat } from './chat.js'");
+      expect(src('assets/' + s)).not.toContain("'/api/chat'");
+    }
+  });
+  test('nothing in the app mentions the screen that was removed', () => {
+    for (const f of [...pages, ...scripts.map(s => 'assets/' + s), 'assets/i18n.js']) expect(`${f}: ${/opportunit|oportunidade/i.test(src(f))}`).toBe(`${f}: false`);
+  });
+});
+
+describe('page code that is plain functions', () => {
+  let md: (text: string, link?: (title: string) => string | null) => string, markers: (text: string) => [string, string[]], nextMode: (mode: string, press: string) => string, MODES: string[];
+  beforeAll(async () => {
+    // the modules expect a browser; these three stand in for what they touch while loading
+    const g = globalThis as any;
+    g.document ??= { documentElement: {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({}) };
+    g.localStorage ??= { getItem: () => null, setItem: () => {} };
+    const real = g.fetch; g.fetch = async () => { throw new Error('no server in this test'); };
+    ({ md } = await import('../app/assets/common.js'));
+    ({ markers, nextMode, MODES } = await import('../app/assets/chat.js'));
+    g.fetch = real;
+  });
+
+  test('what the agent writes cannot inject markup into the page', () => {
+    const html = md('<img src=x onerror=alert(1)> **bold** `<b>` [x](javascript:alert(1)) [ok](https://a.b/c?d="e")');
+    expect(html).not.toContain('<img');
+    expect(html).not.toContain('href="javascript');
+    expect(html).toContain('<b>bold</b>');
+    expect(html).toContain('<code>&lt;b&gt;</code>');
+    expect(html).toContain('rel="noopener noreferrer"');
+    expect(md('[[Note" onclick="x]]', t => t)).not.toMatch(/data-go="[^"]*" onclick/);
+  });
+  test('lists, task boxes, headings and note links', () => {
+    expect(md('- one\n- [x] done\n- [ ] open\n\n1. first\n2. second')).toBe('<ul><li>one</li><li class="task done">done</li><li class="task">open</li></ul><ol><li>first</li><li>second</li></ol>');
+    expect(md('## Title\ntext')).toBe('<p class="h h2">Title</p><p>text</p>');
+    expect(md('See [[Reading list]] and [[Folder/Gone|that one]].', t => (t === 'Reading list' ? 'Reading list.md' : null))).toBe('<p>See <mark data-go="Reading list.md">Reading list</mark> and <i>that one</i>.</p>');
+  });
+  test('a travel marker is taken out of the reply and read into fields', () => {
+    const [rest, found] = markers('I will check that.\n@@travel: origin=GRU; destinations=LIS,OPO; depart=2027-03-10; cap=4500@@');
+    expect(rest.trim()).toBe('I will check that.');
+    expect(Object.fromEntries(new URLSearchParams(found[0]))).toEqual({ origin: 'GRU', destinations: 'LIS,OPO', depart: '2027-03-10', cap: '4500' });
+    expect(markers('No marker here, just an e-mail: a@@b.')).toEqual(['No marker here, just an e-mail: a@@b.', []]);
+    expect(markers('@@opportunities: react jobs@@')[1]).toEqual([]);          // the removed screen has no marker any more
+  });
+  test('the chat size: wide and tall are independent switches, the whole screen replaces both', () => {
+    expect(MODES).toEqual(['', 'w', 't', 'wt', 'f']);
+    expect(nextMode('', 'w')).toBe('w');
+    expect(nextMode('w', 't')).toBe('wt');
+    expect(nextMode('wt', 'w')).toBe('t');
+    expect(nextMode('t', 't')).toBe('');
+    expect(nextMode('wt', 'f')).toBe('f');
+    expect(nextMode('f', 'f')).toBe('');
+    expect(nextMode('f', 'w')).toBe('w');
+    for (const m of MODES) for (const p of ['w', 't', 'f']) expect(MODES).toContain(nextMode(m, p));
+  });
+});

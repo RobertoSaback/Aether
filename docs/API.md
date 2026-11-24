@@ -19,7 +19,7 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | `GET /api/state` | `{ vault, layers, base, important, projects, total, links, bytes, updated, agenda, skills }` |
 | `POST /api/notes` | `{ title, text }` → `{ created, state }` |
 | `GET /api/events` | Server-sent events; `changed` fires when a file in the vault changes |
-| `GET /api/notices` | `{ opportunities, travel, proposals, routines }` (counts for the menu dots) |
+| `GET /api/notices` | `{ travel, proposals, routines }` (counts for the menu dots) |
 | `GET /api/settings`, `PUT /api/settings` | `{ lang }`, `en` or `pt` |
 
 - **Note**: `{ id, title, summary, modified, tags, type, priority, pinned, tasks: [done, total], links, bytes }`. `id` is the path relative to the vault. `priority` is `high`, `medium` or `""`.
@@ -38,7 +38,6 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 The agent may end a reply with a marker that the page turns into a button:
 
 ```
-@@opportunities: what to look for, in one sentence@@
 @@travel: origin=GRU; destinations=LIS,OPO; depart=2027-03-10; return=2027-03-24; passengers=1; cap=4500@@
 ```
 
@@ -60,20 +59,6 @@ The agent may end a reply with a marker that the page turns into a button:
 
 - `work` keys: `skills`, `seniority`, `kind`, `min_hourly`, `min_monthly`, `currency`, `mode`, `countries`, `languages`, `avoid`.
 - `travel` keys: `origin`, `passengers`, `baggage`, `max_stops`, `currency`, `avoid_airlines`, `stay_type`, `spending_level`.
-
-## Opportunities
-
-| Route | Purpose |
-| --- | --- |
-| `GET /api/searches` | `{ searches, source }` |
-| `POST /api/searches` | `{ query, name, min, currency, mode }` → Search |
-| `PATCH /api/searches/:id` | Change the criteria |
-| `PATCH /api/searches/:id/opportunities` | `{ link, state }` → Search |
-| `POST /api/searches/:id/run` | NDJSON, read-only agent; `done` carries `{ added, total }` |
-
-**Search**: `{ id, name, query, min, currency, mode, ranAt, created, source, opportunities, discarded: [{ link, title }] }`.
-**Opportunity**: `{ title, company, link, sources, pay, mode, location, posted, fit, reason, missing, state, found }`.
-`fit`: `high`, `medium`, `low`. `state`: `new`, `seen`, `saved`, `process`; sending `discarded` removes it for good.
 
 ## Travel
 
@@ -131,7 +116,7 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 | `POST /api/routines/:id/run` | Starts it in the background, `202` |
 | `POST /api/proposals/:id` | `{ action: "accept" \| "reject" }` |
 
-- Routine ids: `searches`, `dossier`, `brief`.
+- Routine ids: `dossier`, `brief`.
 - **Routine**: `{ id, time, enabled, lastRun, ranToday, next }`, where `next` is `today`, `tomorrow`, `now` or `off`.
 - **Log entry**: `{ routine, start, duration, cost, result, summary, note }`. `result`: `ok`, `error`, `nothing`.
 - **Proposal**: `{ id, title, target, reason, text, state, created, origin }`. `state`: `pending`, `accepted`, `rejected`.

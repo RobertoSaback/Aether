@@ -7,7 +7,6 @@ import { VAULT, state } from './vault.ts';
 import { cards, section, writeCard, readDoc, writeDoc, one, fileName, metaStr } from './cards.ts';
 import { alone, jsonFromReply, openConversation, busy, writeIn } from './agent.ts';
 import { processes, dossierPrompt, agenda } from './career.ts';
-import { searches, searchPrompt, receiveSearch } from './opportunities.ts';
 import { routes } from './travel.ts';
 import { language, t, Fail, say, type Lang } from './i18n.ts';
 
@@ -25,8 +24,8 @@ const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTim
 import { draftPlan } from './planner.ts';
 
 /* ---------------- the routines and each one's settings ---------------- */
-// Order matters: searches and dossiers run before the brief, so it can report the news.
-const ROUTINES = [{ id: 'searches', time: '07:30' }, { id: 'dossier', time: '07:45' }, { id: 'brief', time: '08:00' }] as const;
+// Order matters: dossiers run before the brief, so it can report them.
+const ROUTINES = [{ id: 'dossier', time: '07:45' }, { id: 'brief', time: '08:00' }] as const;
 type Id = typeof ROUTINES[number]['id'];
 export type Routine = { id: Id; time: string; enabled: boolean; lastRun: string };
 export type Run = { routine: string; start: string; duration: number; cost: number; result: string; summary: string; note: string };
@@ -156,31 +155,14 @@ export async function decideProposal(id: string, action: string) {
 }
 
 /* ---------------- notices: what is new, for the menu and for the brief ---------------- */
-async function news() {
-  return (await searches()).flatMap(s => s.opportunities.filter(o => o.state === 'new' && o.fit !== 'low').map(o => ({ search: s.name, title: o.title, fit: o.fit })));
-}
 export async function notices() {
   const pending = (await proposals()).filter(p => p.state === 'pending').length;
   const last = (await log())[0];
-  return { opportunities: (await news()).length, travel: 0, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0) };
+  return { travel: 0, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0) };
 }
 
 /* ---------------- what each routine does ---------------- */
 type Out = { result: 'ok' | 'error' | 'nothing'; summary: string; cost: number; note: string } | null;   // null = agent busy
-
-async function runSearches(lang: Lang): Promise<Out> {
-  const all = (await searches()).slice(0, 5);
-  if (!all.length) return { result: 'nothing', summary: t(lang, 'log.no_searches'), cost: 0, note: '' };
-  let cost = 0, added = 0; const errors: string[] = [];
-  for (const s of all) {
-    const r = await alone(await searchPrompt(s, lang), { readOnly: true });
-    if (!r) return cost ? { result: 'error', summary: t(lang, 'log.busy_mid'), cost, note: '' } : null;
-    cost += r.cost;
-    if (r.error) { errors.push(`${s.name}: ${r.error}`); continue; }
-    try { added += (await receiveSearch(s.id, jsonFromReply(r.reply))).added; } catch (e: any) { errors.push(`${s.name}: ${say(lang, e)}`); }
-  }
-  return { result: errors.length === all.length ? 'error' : 'ok', summary: (t(lang, 'log.searches', { n: all.length, added }) + (errors.length ? t(lang, 'log.failures', { list: errors.join(' | ') }) : '')).slice(0, 400), cost, note: 'Opportunities' };
-}
 
 async function runDossiers(lang: Lang): Promise<Out> {
   const today = day(), limit = day(new Date(Date.now() + DAYS_BEFORE * 864e5));
@@ -201,7 +183,7 @@ async function runDossiers(lang: Lang): Promise<Out> {
 }
 
 async function runBrief(lang: Lang): Promise<Out> {
-  const [s, ag, nw, rs, ps] = [await state(), await agenda(), await news(), await routes(), await processes()];
+  const [s, ag, rs, ps] = [await state(), await agenda(), await routes(), await processes()];
   const all = [...s.layers, ...s.base];
   const in7 = day(new Date(Date.now() + 7 * 864e5));
   const steps = ag.filter(x => x.day <= in7).map(x => `- ${x.company}: ${x.step} on ${x.when}${x.day < day() ? ' (the date has passed and the step is not marked done)' : ''}`);
@@ -224,9 +206,6 @@ ${important.join('\n') || '- none'}
 Projects:
 ${projects.join('\n') || '- none'}
 
-New opportunities (high or medium fit) found by the searches:
-${nw.map(n => `- ${n.title} (${n.fit}; search "${n.search}")`).join('\n') || '- none'}
-
 Tracked flight routes:
 ${rs.filter(r => r.state === 'active').map(r => `- ${r.origin} → ${r.destination}, cap ${r.currency} ${r.cap}: ${r.source === 'waiting' ? 'waiting for a price source' : r.source}`).join('\n') || '- none'}
 
@@ -237,7 +216,7 @@ Answer ONLY with a \`\`\`json block holding an object:
   "brief": "the text of the brief, in Markdown",
   "proposals": [ { "target": "path of the note file, as shown above", "title": "what changes, in a few words", "reason": "one sentence", "text": "what to append to the end of the note" } ]
 }
-Rules for the brief: at most 9 lines, for a narrow panel. Start with what has a date (steps today and in the next days), then what has been stalled the longest, then the news. Short paragraphs and lists; no headings or tables. Mention notes as [[Title]]. End with one suggestion of what to do first today. If there is almost nothing to say, say so in two lines: do not pad.
+Rules for the brief: at most 9 lines, for a narrow panel. Start with what has a date (steps today and in the next days), then what has been stalled the longest. Short paragraphs and lists; no headings or tables. Mention notes as [[Title]]. End with one suggestion of what to do first today. If there is almost nothing to say, say so in two lines: do not pad.
 Rules for the proposals: 0 to 2, only when there is something clearly useful and small (for example, adding to a stalled project a "- [ ]" list with the next step, or linking two notes with [[...]]). The target must be one of the files listed above. A proposal only appends text to the end of the note; never ask to delete or rewrite. When in doubt, return [].
 ${writeIn(lang)}`;
   const r = await alone(prompt, { readOnly: true });
@@ -257,7 +236,7 @@ ${writeIn(lang)}`;
   await openConversation(`**${t(lang, 'brief.title')}**\n\n${text}${made ? `\n\n${t(lang, 'brief.proposals', { n: made })}` : ''}`);
   return { result: 'ok', summary: (made ? t(lang, 'log.brief_proposals', { n: made }) : t(lang, 'log.brief')) + planned, cost: r.cost + extra, note: `Aether/Routines/${name}.md` };
 }
-const DO: Record<Id, (lang: Lang) => Promise<Out>> = { searches: runSearches, dossier: runDossiers, brief: runBrief };
+const DO: Record<Id, (lang: Lang) => Promise<Out>> = { dossier: runDossiers, brief: runBrief };
 
 /* ---------------- running and scheduling ---------------- */
 export let running = '';                    // the id of the routine in progress, or ''

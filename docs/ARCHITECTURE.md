@@ -8,7 +8,7 @@ with no dependencies beyond the Bun runtime; the pages are plain HTML, CSS and E
 
 Contents: [System context](#1-system-context) · [One chat message](#2-one-chat-message-end-to-end) ·
 [Agent permission modes](#3-agent-permission-modes) · [Scheduler](#4-the-scheduler) · [Data model](#5-data-model) ·
-[Opportunity lifecycle](#6-lifecycle-of-an-opportunity) · [Code map](#7-code-map) · [Planning](#8-planning-in-notes)
+[Code map](#6-code-map) · [Planning](#7-planning-in-notes) · [The chat panel](#8-the-chat-panel) · [Tests](#9-tests)
 
 ## 1. System context
 
@@ -19,7 +19,7 @@ flowchart LR
 
     subgraph machine["The user's computer"]
         subgraph browser["Browser"]
-            pages["Six static pages: HTML, CSS, ES modules, Three.js"]
+            pages["Five static pages: HTML, CSS, ES modules, Three.js"]
         end
         server["Bun server on 127.0.0.1:8731"]
         claude["Claude Code CLI, one child process per job"]
@@ -44,7 +44,7 @@ flowchart LR
 Four decisions shape everything else:
 
 - **The vault is the only source of truth** ([ADR 0001](adr/0001-vault-as-the-source-of-truth.md)). Every request re-reads
-  the files. Structured data (interview processes, saved searches, flight queries, the routine log) is stored as readable
+  the files. Structured data (interview processes, flight queries, tasks, the routine log) is stored as readable
   notes in a small format the server owns, described in [VAULT.md](VAULT.md). Whatever Aether writes appears in Obsidian,
   and an edit made in Obsidian reaches the open page through a file watcher and a server-sent event.
 - **The agent is the locally installed Claude Code** ([ADR 0002](adr/0002-claude-code-as-the-engine.md)). The server runs
@@ -114,16 +114,16 @@ Claude Code itself. There is no shell tool in any mode
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Opportunity searches, travel queries, morning brief, the Plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Travel queries, morning brief, the Plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 
 ```mermaid
 flowchart TD
     job["A job for the agent"] --> present{"Is the user present and asking for it?"}
     present -- "yes: chat, dossier on demand" --> chat["Chat mode: may write anywhere in the vault"]
     present -- "no: a routine" --> needs{"Does the job have to write a note itself?"}
-    present -- "yes, but the result is data: search, travel query" --> ro
+    present -- "yes, but the result is data: travel query, plan" --> ro
     needs -- "yes: dossier routine" --> unattended["Unattended mode: may write only Aether/ and Dossier.md"]
-    needs -- "no: brief, searches" --> ro["Read-only mode: no Edit, no Write"]
+    needs -- "no: brief" --> ro["Read-only mode: no Edit, no Write"]
 
     ro --> returns["Agent returns a JSON block"]
     returns --> validate["Server validates, dedupes, drops malformed items"]
@@ -133,7 +133,7 @@ flowchart TD
     change -- "cannot: denied by the allow-list" --> proposal["Becomes a Proposal the user accepts or rejects"]
 ```
 
-- **Read-only jobs return data, and the server writes.** A search or a travel query ends with a JSON block. The server
+- **Read-only jobs return data, and the server writes.** A travel query or a plan ends with a JSON block. The server
   checks every item (a link must be a link, a price must be a number, a fit must be one of three values), removes
   duplicates and anything the user already discarded, and only then writes the note. The agent never holds the pen.
 - **Proposals are the only way an unattended agent reaches the user's notes.** A proposal is a note of its own. Accepting
@@ -163,7 +163,6 @@ stateDiagram-v2
 
 | Routine | Default time | Mode | What it does |
 | --- | --- | --- | --- |
-| `searches` | 07:30 | Read-only | Runs each saved Search and marks new Opportunities |
 | `dossier` | 07:45 | Unattended | Refreshes the Dossier of Processes with a Step dated today or in the next 2 days |
 | `brief` | 08:00 | Read-only | Writes the morning brief, opens the day's Conversation with it, may leave up to 2 Proposals; then drafts today's Plan if there is none |
 
@@ -189,13 +188,10 @@ erDiagram
     NOTE ||--o| PROJECT : "is, when type is project"
     PROCESS ||--|{ STEP : "has, in order"
     PROCESS ||--o| DOSSIER : "is prepared by"
-    SEARCH ||--o{ OPPORTUNITY : finds
-    OPPORTUNITY ||--o| PROCESS : "may become"
     QUERY ||--o{ REFERENCE : collects
     QUERY ||--o{ COST_PART : "estimates, per destination"
     ROUTE }o--|| PREFERENCES : "defaults from"
     QUERY }o--|| PREFERENCES : "defaults from"
-    SEARCH }o--|| PREFERENCES : "defaults from"
     ROUTINE ||--o{ RUN : logs
     ROUTINE ||--o{ PROPOSAL : "may create"
     PROPOSAL }o--|| NOTE : "appends to, once accepted"
@@ -227,14 +223,6 @@ erDiagram
         bool done
         datetime when
     }
-    OPPORTUNITY {
-        string link
-        string pay
-        string fit "high, medium, low"
-        string reason
-        string missing
-        string state
-    }
     REFERENCE {
         number price
         string currency
@@ -263,40 +251,7 @@ erDiagram
   system prompt; the agent reads the file when a request matches. A use is recorded when the server sees that read in
   the tool stream, along with the notes touched in the same job. Clicking a skill on the home screen lights those notes.
 
-## 6. Lifecycle of an Opportunity
-
-```mermaid
-stateDiagram-v2
-    state "new" as New
-    state "seen" as Seen
-    state "saved" as Saved
-    state "process" as Proc
-    state "discarded" as Gone
-
-    [*] --> New: a search run finds it
-    New --> Seen: the user opens it
-    New --> Seen: the next run brings newer ones
-    Seen --> Saved: Save
-    Saved --> Seen: Save again to undo
-    New --> Proc: Turn into a Process
-    Seen --> Proc: Turn into a Process
-    Saved --> Proc: Turn into a Process
-    New --> Gone: Discard
-    Seen --> Gone: Discard
-    Saved --> Gone: Discard
-    Proc --> [*]: continues in Interviews
-    Gone --> [*]: its link is remembered and never listed again
-```
-
-- **Deduplication is by normalized link** (host and path, without tracking parameters) and by title plus company, across
-  everything already listed and everything discarded. The agent is also told what to skip, but the server enforces it.
-- **Fit has three levels and a written reason**, not a percentage. A number would look precise without being measurable;
-  a sentence can be checked. An Opportunity with no stated pay is capped at medium.
-- **Only `new` Opportunities with high or medium fit raise a Notice**, once. That is what the red dot on the menu counts.
-- **Turning one into a Process** copies company, role, currency, mode and link into the Interviews screen. Nothing is ever
-  sent to the employer: the flow is read-only by construction.
-
-## 7. Code map
+## 6. Code map
 
 | Path | Responsibility |
 | --- | --- |
@@ -305,7 +260,6 @@ stateDiagram-v2
 | `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
 | `server/career.ts` | Processes, Steps, the dossier prompt |
-| `server/opportunities.ts` | Searches, validation and deduplication of what the agent returns |
 | `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
 | `server/preferences.ts` | The Preferences note |
 | `server/planner.ts` | Tasks scanned from checkbox lines, one-line rewrites, the day and week notes of the Planner (Blocks, focus time, Goals), the Plan prompt and the check of what the agent returns |
@@ -322,7 +276,7 @@ stateDiagram-v2
 | `scripts/migrate-vault.ts` | One-off migration of a vault from the Portuguese structure to the English one |
 | `deploy/aether.service` | systemd user unit that starts the server at login |
 
-## 8. Planning in notes
+## 7. Planning in notes
 
 The Planner has no data of its own ([ADR 0009](adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)). A
 Task is a checkbox line wherever the user wrote it; the day note and the week note in `Aether/Planner/` hold what has no
@@ -361,3 +315,63 @@ sequenceDiagram
   minutes of focus to the server, which appends one line to the day note.
 - **The chat receives the screen.** A message sent from the Planner carries the day on screen; the server adds the Tasks,
   Blocks, Plan and Goals of that day and the rules for writing them, and the Conversation keeps only what the user wrote.
+
+## 8. The chat panel
+
+Home, Travel and the Planner share one chat module (`app/assets/chat.js`). Each screen passes what is specific to it:
+the context it adds to a message (the Query or the day on screen), what a note link does, and what to reload when the
+agent finishes. The conversation, the stream, the model switch and the markers are written once.
+
+The panel also owns its size. Two switches and one mode, kept per browser:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    Normal --> Wide: ↔
+    Normal --> Tall: ↕
+    Wide --> WideTall: ↕
+    Tall --> WideTall: ↔
+    WideTall --> Tall: ↔
+    WideTall --> Wide: ↕
+    Wide --> Normal: ↔
+    Tall --> Normal: ↕
+    Normal --> Full: ⛶
+    Wide --> Full: ⛶
+    Tall --> Full: ⛶
+    WideTall --> Full: ⛶
+    Full --> Normal: ⛶ or Esc
+```
+
+- **Wide**: the left column steps out, the middle of the screen slides over at full size, and the chat's column takes
+  the freed width. Nothing is scaled, so the canvases stay sharp; the screens that read the pointer on a canvas (the
+  prism, the map) add the shift back.
+- **Tall**: the panel above the chat folds to its title bar, and a click on it opens it again.
+- **Full**: only the header and the conversation, in a column narrow enough to read.
+
+The layout is CSS only (`chat.css`): the module tags each panel as `left`, `mid` or `side` and sets a class on the stage;
+three custom properties per screen say where its columns are. A screen that needs its left column back (the Travel form
+opened from a chat marker) asks the panel to go narrow.
+
+## 9. Tests
+
+`bun test` runs 105 tests in about a second, with no network and no plan usage. Two things make that possible:
+
+- **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
+  needs and then reads the files back. Since the vault is the database, asserting on file contents is asserting on state.
+- **A stand-in for the CLI.** `tests/fake-claude.ts` is started in place of Claude Code. It records its arguments, the
+  prompt, the working directory and whether an API key reached it, and answers in the same `stream-json` format with
+  whatever the test left for it. So the permission modes are asserted on the exact arguments the real CLI would get.
+
+| File | What it pins down |
+| --- | --- |
+| `planner.test.ts` | One-line rewrites byte for byte, line endings, path checks, Blocks, Goals, ISO weeks, and every way a Plan item is dropped |
+| `agent.test.ts` | The three permission modes, no MCP and no settings in any mode, the Upwork deny rule, the conversation note, the job lock, Routines and Proposals |
+| `vault.test.ts` | Front matter, layers, cards, Processes, Preferences, Skills, the language |
+| `travel.test.ts` | What is kept of the agent's research; the forecast, with a mocked service, including the rounding of coordinates |
+| `server.test.ts` | The real server as a child process: origin and host checks, path traversal, the API, a chat and a Plan end to end, the event stream |
+| `pages.test.ts` | Both languages have the same keys, every text and file a page asks for exists, the chat's Markdown cannot inject markup |
+
+Bugs found while writing them, each now with a test marked `Regression`: a vault given as a relative path or with a
+trailing slash broke task edits and the agent's write permission (this is how the quick start gives it); `#12` in a
+task was read as a tag and vanished from its text; a quote in a company name came back with backslashes; a malformed
+URL answered 500; broken JSON in a request leaked the parser's message.

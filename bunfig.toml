@@ -1,0 +1,5 @@
+# `bun test` runs the suite in tests/. The preload points the server modules at a throwaway vault and at a stand-in for
+# the Claude Code CLI, so no test touches real notes or spends plan usage.
+[test]
+root = "./tests"
+preload = ["./tests/setup.ts"]

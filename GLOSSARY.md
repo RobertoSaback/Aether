@@ -60,7 +60,7 @@ Something new that Aether shows inside itself (in the menu, on the screen and in
 _Avoid_: notification, alert, push
 
 **Preferences**:
-The Vault note holding the user's work profile, travel defaults and planning defaults, which every Search, Query and Plan starts from.
+The Vault note holding the user's work profile, travel defaults and planning defaults, which every Query and Plan starts from.
 _Avoid_: profile, settings, config
 
 ### Career
@@ -81,23 +81,11 @@ _Avoid_: research, brief, file
 How a Process ends: hired, rejected or withdrawn.
 _Avoid_: final status, result
 
-**Opportunity**:
-A job or freelance project the user is still weighing; it becomes a Process when they decide to apply.
-_Avoid_: job (only one kind), lead, listing
-
-**Search**:
-A saved set of criteria the Agent uses to look for Opportunities, together with what it has found so far.
-_Avoid_: alert, filter, query (that is Travel)
-
-**Fit**:
-How well an Opportunity matches the Preferences, in three levels (high, medium, low), always with the reason written out.
-_Avoid_: score, rating, match
-
 ### Travel
 
 **Query**:
 A one-off question about flights: origin, destinations, dates, passengers and limits, answered on the spot.
-_Avoid_: search (that is Opportunities), quote, lookup
+_Avoid_: search, quote, lookup
 
 **Route**:
 A trip the user asked to keep watching over time, with a Cap.
