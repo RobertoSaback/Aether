@@ -45,6 +45,12 @@ describe('who may talk to the server', () => {
   test('only files of the app are served', async () => {
     expect((await get('/')).headers.get('content-type')).toContain('text/html');
     expect((await get('/planner')).status).toBe(200);
+    // every screen is the same page; the router in it shows the one the address asks for
+    const home = await (await get('/')).text();
+    for (const path of ['/interviews', '/travel', '/planner', '/skills']) expect(await (await get(path)).text()).toBe(home);
+    expect(home).toContain('/assets/router.js');
+    expect((await get('/screens/planner.html')).status).toBe(200);
+    expect((await get('/planner.html')).status).toBe(404);
     expect((await get('/assets/chat.js')).status).toBe(200);
     for (const path of ['/..%2f..%2fserver/server.ts', '/%2e%2e/README.md', '/assets/..%2f..%2fREADME.md', '/nope', '/assets/'])
       expect((await get(path)).status).toBe(404);

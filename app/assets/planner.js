@@ -1,15 +1,18 @@
 // Aether — the Planner screen: the Tasks written in your notes, the Blocks of the day, the Goals of the week, the Timer,
 // the weather and, behind a sheet, the Routines. Everything it changes is a line in a note: see docs/VAULT.md.
-import { $, el, esc, pad2, clock, stamp, fitStage, api, readStream, onVaultChange } from './common.js';
+import { el, esc, pad2, clock, stamp, fitStage, api, readStream, onVaultChange } from './common.js';
 import { createChat } from './chat.js';
+import { mount } from './router.js';
 import { createWeather, skyOf } from './weather.js';
 import { nearestCity } from './airports.js';
 import { openPrefs } from './prefs.js';
 import { drawProposals } from './proposals.js';
-import { refreshMenu } from './menu.js';
+import { refreshMenu, conn } from './menu.js';
 import { t, tn, label, has, cost, DOW, MON3 } from './i18n.js';
 
-const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+const stage = mount('planner');
+const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
+const $$ = (s, root = stage) => [...root.querySelectorAll(s)];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const replay = (node, cls, ms) => { node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); setTimeout(() => node.classList.remove(cls), ms); };
 const up = s => String(s).toLocaleUpperCase();
@@ -25,7 +28,6 @@ const hhmm = h => { const m = Math.round(h * 60); return `${pad2(Math.floor(m / 
 const mins = m => (m >= 60 && m % 60 === 0 ? `${m / 60}h` : m > 60 ? `${Math.floor(m / 60)}h${pad2(m % 60)}` : `${m}m`);
 const snap = h => Math.round(h * 4) / 4;
 
-const stage = $('#stage');
 stage.classList.add('open');
 const scale = fitStage(stage);
 const toastEl = $('#toast'); let toastTimer = 0;
@@ -45,7 +47,7 @@ const goalName = slug => D.goals.find(g => g.slug === slug)?.name || '';
 async function load() {
   if (busy) return;
   let next;
-  try { next = await api('planner?day=' + S.day); $('#conn').textContent = t('conn.ok'); } catch { $('#conn').textContent = t('conn.down'); return; }
+  try { next = await api('planner?day=' + S.day); conn(true); } catch { conn(false); return; }
   const text = JSON.stringify(next);
   if (text === seen) return;
   const first = !D; seen = text; D = next;
@@ -505,22 +507,25 @@ setInterval(() => { if (!sheet.hidden && R?.running) loadRoutines(); }, 4000);  
 /* ---------------- chat: the day's Conversation, with the day on screen as context ---------------- */
 const describe = ev => { const a = label('step', ev.action) || ev.action || ''; return ev.target ? `${a}: ${ev.target}` : a; };
 const chat = createChat({
-  greet: 'pl.chat.greet',
+  stage, greet: 'pl.chat.greet',
   context: () => ({ planner: { day: S.day } }),
   blocked: () => (planning.busy ? t('chat.busy.short') : ''),
   onEnd() { seen = ''; load(); },                                           // the agent may have changed a note
   zones: { left: '.timer, .plan, .goals', mid: '.schedule, .progress', side: '.tasks' },
 });
 const loadChat = chat.load;
-addEventListener('keydown', e => { if (e.key === 'Escape') sheet.hidden = true; });
+addEventListener('keydown', e => { if (e.key === 'Escape' && stage.isConnected) sheet.hidden = true; });
 
 /* ---------------- go ---------------- */
 await load();
 if (D) {
   if (T.running && Date.now() >= T.endsAt) finish();                        // the cycle ended while the page was closed
   loadWeather();
-  if (new URLSearchParams(location.search).has('routines')) $('#routines-open').click();
 }
-loadChat();
-onVaultChange(() => { load(); if (!chat.busy) loadChat(); if (!sheet.hidden) loadRoutines(); });
-window.aether = { chat, get data() { return D; }, S, T, weather, load, go, select, toggle, startTimer, pause, stop, setCity, replan, accept };
+onVaultChange(() => { load(); if (!chat.busy) loadChat(); if (!sheet.hidden) loadRoutines(); }, 500, stage);
+// called by the router each time this screen is put on the stage; "planner?routines=1" opens the Routines sheet
+export function show({ params }) {
+  chat.attach();
+  if (params.has('routines')) { history.replaceState(null, '', location.pathname); if (D) $('#routines-open').click(); }
+}
+export const aether = { chat, get data() { return D; }, S, T, weather, load, go, select, toggle, startTimer, pause, stop, setCity, replan, accept };

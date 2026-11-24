@@ -13,7 +13,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **What it does** | Chat over your notes, interview preparation, flight research, day planning, scheduled routines |
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component |
-| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (105 tests, about a second); 11 decision records |
+| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (106 tests, about a second); 11 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -111,6 +111,11 @@ Each day's conversation is saved as a note, and the agent resumes it. Click the 
 between Sonnet, Opus and Fable. While it works, the prism pulses and the layers of the notes it reads light up:
 
 ![The prism pulsing while the agent answers, with the layers of the notes it read lit](docs/img/home-speaking.png)
+
+**One page.** Moving between screens does not load a page: the router swaps the panels and keeps the screens you
+opened alive. Ask something on Home, go to the Planner, and the reply keeps arriving in the same chat; a running timer,
+a dossier being built or a flight check carry on the same way. Addresses still work (`/planner`, `/interviews#Wise`), and
+so do back and forward.
 
 **The chat can grow.** The three buttons at its top right make it wider (↔), taller (↕) or fill the screen (⛶, Esc
 leaves). Wider and taller combine. The other panels make room: the left column steps out and the prism slides over, and
@@ -230,7 +235,7 @@ flowchart LR
     obsidian["Obsidian"]
 
     subgraph machine["The user's computer"]
-        pages["Browser: five static pages<br>HTML, CSS, ES modules"]
+        pages["Browser: one page, five screens<br>HTML, CSS, ES modules"]
         server["Bun server on 127.0.0.1:8731"]
         claude["Claude Code CLI<br>one child process per job"]
         vault[("Vault: a folder of Markdown files")]
@@ -343,7 +348,9 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/career.ts`, `travel.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
 | `server/routines.ts` | The scheduler, the three routines, the log, proposals, menu notices |
 | `server/skills.ts`, `preferences.ts`, `i18n.ts` | Skill files and their use log, the preferences note, server-side strings |
-| `app/assets/chat.js`, `chat.css` | The chat panel shared by three screens, and how the layout makes room when it grows |
+| `app/index.html`, `app/screens/` | The one page (header and chat panel) and the panels of each screen |
+| `app/assets/router.js` | Shows the screen an address asks for and keeps the opened ones alive |
+| `app/assets/chat.js`, `chat.css` | The one chat panel, which moves to the screen on show, and how the layout makes room when it grows |
 | `app/assets/prism.js` | The prism: Three.js, isometric camera, wave shader, glow on a second canvas |
 | `app/assets/planner.js`, `weather.js` | The Planner page and its Canvas 2D weather mesh |
 | `app/assets/map.js` | The Travel map: Canvas 2D land mesh from Natural Earth, SVG route |
@@ -358,7 +365,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test
 ```
 
-105 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
+106 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
 
@@ -424,8 +431,8 @@ instead of daily.
 - **No person has clicked through it yet.** The server, the agent's permissions and the file formats are covered by the
   automated tests, and real agent runs were made during development. The pages were checked with headless Chrome
   captures and scripted clicks; dragging with a mouse and the browser's location prompt were not.
-- **Five pages, not one.** Each screen is its own document, so moving between screens reloads the page and stops an
-  answer the agent is writing. The shared chat module is the first step towards a single page.
+- **Screens stay in memory.** A screen that was opened keeps running off the page, which is what lets a reply or a
+  timer survive a change of screen. With five screens that is cheap; with many more they would need to be let go.
 - **Overlapping blocks are drawn on top of each other**, and a block's length can only be changed by the agent or in
   the note.
 - **The morning plan may lack the weather.** A routine has no browser to ask for the location, so it uses the city in
@@ -438,12 +445,12 @@ instead of daily.
 | Path | Contents |
 | --- | --- |
 | `server/` | The local server: routing, the vault, the agent, and one module per feature |
-| `app/` | The five pages and their modules |
+| `app/` | The page, the five screens and their modules |
 | `tests/` | The automated tests and the stand-in for the Claude Code CLI |
 | `demo/vault/` | A sample vault produced by real agent runs |
 | `docs/` | Architecture, API, vault layout, decision records, and the [record of the build](docs/process) |
 | `deploy/` | The systemd user unit and a launcher that opens Aether in its own window |
-| `scripts/` | One-off vault migration from the Portuguese structure to the English one |
+| `scripts/` | One-off vault migration from the Portuguese structure to the English one; `walk.py`, a scripted browser walk through the screens (run it against a test vault with the stand-in agent: it sends a chat message) |
 | `design/`, `Assets/` | The brief, sketches, and the generated images and videos the screens were built from |
 
 The project was designed and built in conversation with Claude Code, phase by phase: an interview to settle the

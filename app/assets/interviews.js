@@ -1,9 +1,13 @@
 // Aether — the Interviews screen: Processes on the left, the open Process in the centre (its Steps are the prism layers) and the Dossier on the right.
 import { createPrism } from './prism.js';
-import { $, el, esc, pad2, fitStage, api, md, readStream, onVaultChange } from './common.js';
+import { el, esc, pad2, fitStage, api, md, readStream, onVaultChange } from './common.js';
 import { t, label, MON3, cost } from './i18n.js';
 
-const stage = $('#stage');
+import { mount } from './router.js';
+import { conn } from './menu.js';
+
+const stage = mount('interviews');
+const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
 const url = id => 'processes/' + encodeURIComponent(id);
 
 let list = [], cur = null, opts = { outcomes: [], modes: [], defaults: [] };
@@ -217,7 +221,7 @@ async function refresh(id) {
   try {
     const out = await api('processes');
     opts = out; list = out.processes;
-    $('#conn').textContent = t('conn.ok');
+    conn(true);
     const want = id || cur?.id || decodeURIComponent(location.hash.slice(1));
     const editing = document.activeElement?.closest?.('#steps, #p-meta, #p-acts');   // do not redraw over something being typed
     cur = list.find(p => p.id === want) || list[0] || null;
@@ -225,9 +229,14 @@ async function refresh(id) {
     drawList();
     if (cur && !editing) drawProcess();
     if (!cur) clearProcess();
-  } catch { $('#conn').textContent = t('conn.down'); }
+  } catch { conn(false); }
 }
 await refresh();
 // the vault changed from outside (Obsidian, the chat, the agent): reload
-onVaultChange(() => { if (!noteTimer) refresh(); }, 400);
-window.aether = { prism, refresh, get cur() { return cur; } };
+onVaultChange(() => { if (!noteTimer) refresh(); }, 400, stage);
+// called by the router each time this screen is put on the stage; "interviews#id" opens that one
+export function show({ hash }) {
+  if (hash && hash !== cur?.id) open(hash);
+  else if (cur) history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(cur.id));
+}
+export const aether = { prism, refresh, get cur() { return cur; } };

@@ -1,0 +1,58 @@
+<!-- The Home screen: the panels the router puts on the stage (see assets/router.js). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pin" viewBox="0 0 16 16"><path d="M9.6 1.2 14.8 6.4 13.4 7.2 11 6.9 8.6 9.3 8.8 12.2 7.6 13.4 5 10.8 1.6 14.4 1.6 14.4 5.2 11 2.6 8.4 3.8 7.2 6.7 7.4 9.1 5 8.8 2.6Z" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 10 12"><path d="M7 1.5 2.5 6 7 10.5" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
+  <symbol id="i-next" viewBox="0 0 10 12"><path d="M3 1.5 7.5 6 3 10.5" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
+  <symbol id="i-send" viewBox="0 0 18 16"><path d="M1.5 1.5 16.5 8 1.5 14.5 4.2 8Z M4.2 8H10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+</svg>
+
+
+  <!-- left -->
+  <section class="panel cal" id="cal">
+    <h2 data-i18n="cal.title">CALENDAR</h2>
+    <div class="month"><button id="cal-prev" data-i18n-title="cal.prev" title="Previous month"><svg><use href="#i-prev"/></svg></button><span id="cal-title"></span><button id="cal-next" data-i18n-title="cal.next" title="Next month"><svg><use href="#i-next"/></svg></button></div>
+    <div class="dow" id="cal-dow"></div>
+    <div class="days" id="cal-days"></div>
+  </section>
+
+  <section class="panel imp">
+    <h2 data-i18n="imp.title">IMPORTANT NOTES</h2><a class="more props" id="props" hidden></a>
+    <div class="cards" id="imp-cards"></div>
+  </section>
+
+  <section class="panel proj">
+    <h2 data-i18n="proj.title">PROJECT PROGRESS</h2>
+    <div class="rows" id="proj-rows"></div>
+  </section>
+
+  <!-- centre -->
+  <section class="panel core" id="core">
+    <h2 data-i18n="core.title">KNOWLEDGE CORE</h2>
+    <div class="sub" data-i18n="core.sub">YOUR NOTES, IN LAYERS</div>
+    <div class="stats"><span><b id="st-layers">0</b> <span data-i18n="core.layers">LAYERS</span></span><i></i><span><b id="st-links">0</b> <span data-i18n="core.links">LINKS</span></span><i></i><span id="st-sync" data-i18n="sync.ok">SYNCED</span></div>
+    <div class="axis-title" data-i18n="core.axis">NOTE<br>LAYERS</div>
+    <div class="axis" id="axis"></div>
+    <div class="legend"><i></i><span class="a" data-i18n="core.newest">NEWEST<br>(TOP)</span><span class="b" data-i18n="core.oldest">OLDEST<br>(BASE)</span></div>
+    <div class="motto" data-i18n="core.motto">EVERY NOTE IS A LAYER<br>KNOWLEDGE GROWS WITH YOU</div>
+    <div class="xyz" id="xyz">X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00</div>
+    <dl class="totals"><dt data-i18n="core.total">TOTAL NOTES</dt><dd id="tt-notes">0</dd><dt data-i18n="core.updated">LAST UPDATE</dt><dd id="tt-upd">—</dd><dt data-i18n="core.volume">VOLUME</dt><dd id="tt-vol">—</dd></dl>
+  </section>
+
+  <canvas id="halo" class="gl halo"></canvas>
+  <canvas id="glow" class="gl glow"></canvas>
+  <canvas id="prism" class="gl"></canvas>
+  <div class="hit" id="hit"></div>
+  <div class="callouts" id="callouts"></div>
+
+  <!-- skills -->
+  <section class="panel skills" id="skills">
+    <h2 data-i18n="skills.title">AETHER<br>SKILLS</h2>
+    <div class="foot"><i></i><span data-i18n="skills.foot">ONE MIND<br>MANY<br>SKILLS</span></div>
+  </section>
+
+  <!-- right -->
+  <section class="panel notes">
+    <h2 data-i18n="notes.title">NOTES</h2>
+    <button class="new" id="new-note" data-i18n="notes.new">+&nbsp; NEW NOTE</button>
+    <div class="list" id="note-list"></div>
+  </section>

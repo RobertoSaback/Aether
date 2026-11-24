@@ -4,19 +4,25 @@ import { onVaultChange } from './common.js';
 
 // [href, i18n key, key in /api/notices that lights the dot]
 const ITEMS = [['./', 'nav.home', null], ['interviews', 'nav.interviews', null], ['travel', 'nav.travel', 'travel'], ['planner', 'nav.planner', 'routines'], ['skills', 'nav.skills', null]];
-const nav = document.querySelector('.nav');
-const here = location.pathname.replace(/\.html$/, '').split('/').pop() || './';
-const isHere = href => (href === './' ? here === './' || here === 'index' : here === href);
+export const header = document.querySelector('.top');
+const nav = header.querySelector('.nav');
+let here = './', last = {};
+const isHere = href => here === href;
+// the router says which screen is on show
+export function setHere(href) { here = href; draw(); }
+// the light at the right of the header: whether the last request to the server worked
+export function conn(ok) { header.querySelector('#conn').textContent = t(ok ? 'conn.ok' : 'conn.down'); }
 
-function draw(notices = {}) {
+function draw(notices = last) {
+  last = notices;
   nav.innerHTML = ITEMS.map(([href, key, notice]) => `<a href="${href}"${isHere(href) ? ' class="on"' : ''}>${t(key)}${notice && notices[notice] ? `<i title="${t('nav.dot')}"></i>` : ''}</a>`).join('');
 }
 export async function refreshMenu() {
-  try { const n = await (await fetch('/api/notices')).json(); draw(n); return n; } catch { draw(); return {}; }
+  try { const n = await (await fetch('/api/notices')).json(); draw(n); return n; } catch { draw({}); return {}; }
 }
 
 // EN | PT, next to the connection light
-const top = document.querySelector('.top');
+const top = header;
 if (top && !top.querySelector('.lang')) {
   const box = document.createElement('div');
   box.className = 'lang'; box.title = t('lang.title');

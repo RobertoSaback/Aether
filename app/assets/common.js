@@ -74,10 +74,15 @@ export async function readStream(response, onEvent) {
   }
 }
 
-// one vault-change listener per page: calls fn (debounced) whenever a file in the vault changes
-export function onVaultChange(fn, wait = 500) {
+// The server says when a file in the vault changes. One stream for the whole page; fn is called (debounced) on each
+// change. A screen passes its stage: while it is not the one on show the change is only remembered, and wake() delivers it.
+let stream = null;
+const subs = [];
+export function onVaultChange(fn, wait = 500, stage = null) {
+  if (!stream) { stream = new EventSource('/api/events'); stream.addEventListener('changed', () => subs.forEach(s => s.changed())); }
   let quiet = null;
-  const es = new EventSource('/api/events');
-  es.addEventListener('changed', () => { clearTimeout(quiet); quiet = setTimeout(fn, wait); });
-  return es;
+  const sub = { stage, stale: false, fn, changed() { if (stage && !stage.isConnected) { sub.stale = true; return; } clearTimeout(quiet); quiet = setTimeout(fn, wait); } };
+  subs.push(sub);
+  return stream;
 }
+export function wake(stage) { subs.forEach(s => { if (s.stage === stage && s.stale) { s.stale = false; s.fn(); } }); }

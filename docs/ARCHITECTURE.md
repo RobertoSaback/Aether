@@ -8,7 +8,7 @@ with no dependencies beyond the Bun runtime; the pages are plain HTML, CSS and E
 
 Contents: [System context](#1-system-context) · [One chat message](#2-one-chat-message-end-to-end) ·
 [Agent permission modes](#3-agent-permission-modes) · [Scheduler](#4-the-scheduler) · [Data model](#5-data-model) ·
-[Code map](#6-code-map) · [Planning](#7-planning-in-notes) · [The chat panel](#8-the-chat-panel) · [Tests](#9-tests)
+[Code map](#6-code-map) · [Planning](#7-planning-in-notes) · [One page](#8-one-page-one-chat-panel) · [Tests](#9-tests)
 
 ## 1. System context
 
@@ -19,7 +19,7 @@ flowchart LR
 
     subgraph machine["The user's computer"]
         subgraph browser["Browser"]
-            pages["Five static pages: HTML, CSS, ES modules, Three.js"]
+            pages["One page, five screens: HTML, CSS, ES modules, Three.js"]
         end
         server["Bun server on 127.0.0.1:8731"]
         claude["Claude Code CLI, one child process per job"]
@@ -316,11 +316,35 @@ sequenceDiagram
 - **The chat receives the screen.** A message sent from the Planner carries the day on screen; the server adds the Tasks,
   Blocks, Plan and Goals of that day and the rules for writing them, and the Conversation keeps only what the user wrote.
 
-## 8. The chat panel
+## 8. One page, one chat panel
 
-Home, Travel and the Planner share one chat module (`app/assets/chat.js`). Each screen passes what is specific to it:
-the context it adds to a message (the Query or the day on screen), what a note link does, and what to reload when the
-agent finishes. The conversation, the stream, the model switch and the markers are written once.
+Aether is one document. `app/index.html` holds the header and the chat panel; each screen is a file of panels in
+`app/screens/` and a module in `app/assets/`. The router (`router.js`) does three things when an address is asked for:
+
+```mermaid
+flowchart LR
+    link["A click on a link, back or forward, or the first load"] --> known{"Screen opened before?"}
+    known -- no --> build["Fetch its panels, make its stage, run its module once"]
+    known -- yes --> swap
+    build --> swap["Take the current stage off the page, put this one on, move the header into it"]
+    swap --> show["Call the screen's show(): it takes the chat panel and reads the address"]
+```
+
+- **Opened screens are kept, not rebuilt.** A stage taken off the page keeps its elements, its data and its timers, and
+  its module keeps running. So a reply being written, a Dossier being built or a running Timer survive a change of
+  screen, and coming back is instant. A screen's module looks up elements inside its own stage, never in the document,
+  which is what lets it work while off the page.
+- **Only one stage is in the document at a time**, so the screens can go on using the same ids and icon names, and each
+  keeps its own stylesheets: all are loaded once and only those of the screen on show are switched on.
+- **Off the page means quiet.** The 3D canvases skip their frames, and a change in the vault is only remembered: the
+  screen reloads when it is shown again. There is one event stream for the whole page.
+- **The chat panel is a single element.** It moves to the stage of the screen on show. Each screen registers what is
+  specific to it: the context it adds to a message (the Query or the day on screen), what a note link does, and what to
+  reload when the agent finishes. Every registered screen hears that the agent started, read a note or finished, so the
+  prism on Home stops pulsing even when the reply ends on the Planner.
+
+No framework was needed for this, and the choice is deliberate: the screens are mostly canvases and hand-placed panels
+on a fixed stage, where a virtual DOM has little to offer.
 
 The panel also owns its size. Two switches and one mode, kept per browser:
 
@@ -354,7 +378,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 105 tests in about a second, with no network and no plan usage. Two things make that possible:
+`bun test` runs 106 tests in about a second, with no network and no plan usage. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
   needs and then reads the files back. Since the vault is the database, asserting on file contents is asserting on state.

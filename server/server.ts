@@ -145,6 +145,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   return missing('error.not_found');
 }
 
+const SCREENS = new Set(['/', '/interviews', '/travel', '/planner', '/skills']);
 Bun.serve({
   hostname: '127.0.0.1',
   port: PORT,
@@ -159,7 +160,8 @@ Bun.serve({
     // Routines now live inside the Planner; the Opportunities screen is gone (docs/adr/0011)
     if (/^\/opportunities(\.html)?$/.test(url.pathname)) return Response.redirect('/interviews', 302);
     if (/^\/routines(\.html)?$/.test(url.pathname)) return Response.redirect('/planner?routines=1', 302);
-    // the pages: "/interviews" serves interviews.html
+    // one page for every screen: the router in the page (app/assets/router.js) shows the one the address asks for
+    if (SCREENS.has(url.pathname)) return new Response(Bun.file(join(APP, 'index.html')), { headers: { 'cache-control': 'no-cache' } });
     let path: string;
     try { path = decodeURIComponent(url.pathname); } catch { return new Response('Not found.', { status: 404 }); }
     if (path.endsWith('/')) path += 'index.html';

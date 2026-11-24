@@ -1,11 +1,13 @@
 // Aether — the home screen. Data comes from the vault through the local server (/api); the prism is prism.js.
 import { createPrism } from './prism.js';
 import { openProposals } from './proposals.js';
-import { $, el, esc, plain, pad2, clock, fitStage, api, onVaultChange } from './common.js';
+import { el, esc, plain, pad2, clock, fitStage, api, onVaultChange } from './common.js';
 import { createChat } from './chat.js';
+import { mount, go } from './router.js';
 import { t, tn, label, MONTHS, MON3, DOW, fmtNum, locale } from './i18n.js';
 
-const stage = $('#stage');
+const stage = mount('home');
+const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
 
 /* ---------------- data ---------------- */
 // notes = the Layers: the index is the position in the prism (0 = the oldest, at the bottom). base = the notes that did not fit.
@@ -43,7 +45,7 @@ SKILLS.forEach(s => {
     $('.dots', box).append(d);
   });
   box.addEventListener('click', () => { if (s.id) select(s.layers, { skill: s.id }); });
-  box.addEventListener('dblclick', () => { if (s.id) location.href = 'skills#' + encodeURIComponent(s.id); });
+  box.addEventListener('dblclick', () => { if (s.id) go('skills#' + encodeURIComponent(s.id)); });
   box.title = t('skills.tip');
   box.addEventListener('pointerenter', () => s.mini.hover(0));
   box.addEventListener('pointerleave', () => s.mini.hover(-1));
@@ -78,6 +80,7 @@ function showTemp() {
   temp.c.classList.toggle('on', state.selected.includes(want));
 }
 function placeCallouts() {
+  if (!stage.isConnected) return requestAnimationFrame(placeCallouts);
   for (const k of [...callouts, temp]) {
     const a = k.i >= 0 && prism.anchor(k.i);
     if (a) { k.c.style.transform = `translate(${a[0] - 2}px, ${a[1]}px)`; k.y = a[1]; }
@@ -98,7 +101,7 @@ function select(list, { skill = null } = {}) {
   state.skill = skill;
   prism.select(state.selected);
   callouts.forEach(k => k.c.classList.toggle('on', state.selected.includes(k.i)));
-  document.querySelectorAll('[data-layer]').forEach(n => n.classList.toggle('on', state.selected.includes(+n.dataset.layer)));
+  stage.querySelectorAll('[data-layer]').forEach(n => n.classList.toggle('on', state.selected.includes(+n.dataset.layer)));
   SKILLS.forEach(s => { const on = !!skill && s.id === skill; s.el.classList.toggle('on', on); s.mini.select(on ? [0] : []); });
   showTemp();
 }
@@ -230,7 +233,7 @@ function drawCal() {
       drawCal();
       const found = notes.map((n, i) => (n.day === key ? i : -1)).filter(i => i >= 0);
       if (found.length) select(found.slice(-3));
-      else if (steps) location.href = 'interviews#' + encodeURIComponent(steps[0].id);
+      else if (steps) go('interviews#' + encodeURIComponent(steps[0].id));
     });
     box.append(c);
   }
@@ -311,7 +314,7 @@ const cited = [];                                                    // ids of t
 let used = null;                                                     // the Skill the agent opened in this job, if it is in the column
 const light = () => { const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length || used) select(l.length ? l : state.selected, { skill: used }); };
 const chat = createChat({
-  greet: 'chat.greet',
+  stage, greet: 'chat.greet',
   link: title => byTitle(title)?.id || null,
   onGo: id => { const i = layerOf(id); if (i >= 0) select([i]); },
   // what the agent is doing right now, in words: "reading Portfolio", "searching the web: react jobs"
@@ -346,9 +349,10 @@ propsEl.addEventListener('click', () => openProposals(() => { loadProps(); load(
 drawCal();
 await load();
 loadProps();
-loadChat();
 // the server says when the vault changes from outside (a note edited in Obsidian, a Routine that just ran)
-const events = onVaultChange(() => { load(); loadProps(); if (!chat.busy) loadChat(); }, 300);
+const events = onVaultChange(() => { load(); loadProps(); if (!chat.busy) loadChat(); }, 300, stage);
 events.onerror = () => setSync('sync.down', true);
 events.onopen = () => load();
-window.aether = { prism, select, createNote, load, ask, chat, get notes() { return notes; }, get data() { return data; } };
+export const aether = { prism, select, createNote, load, ask, chat, get notes() { return notes; }, get data() { return data; } };
+// called by the router each time this screen is put on the stage
+export function show() { chat.attach(); }

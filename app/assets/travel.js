@@ -4,10 +4,15 @@
 // price is behind the Google Flights link, and the Trip cost is an estimate in three parts (docs/adr/0006, 0008).
 import { createMap } from './map.js';
 import { place as knownPlace } from './airports.js';
-import { $, el, esc, clock, stamp, fitStage, api, readStream, onVaultChange } from './common.js';
+import { el, esc, clock, stamp, fitStage, api, readStream, onVaultChange } from './common.js';
 import { createChat } from './chat.js';
+import { mount } from './router.js';
+import { conn } from './menu.js';
 import { openPrefs, loadPrefs } from './prefs.js';
 import { t, tn, label, MON3, money, cost, parseNum, fmtNum } from './i18n.js';
+
+const stage = mount('travel');
+const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
 
 const up = s => String(s).toLocaleUpperCase();
 const ext = 'target="_blank" rel="noopener noreferrer"';
@@ -40,7 +45,6 @@ const tracked = (o, d) => data.routes.find(r => same(r.origin, o) && same(r.dest
 const km = (a, b) => { const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r, h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); };
 
 /* ---------------- the map ---------------- */
-const stage = $('#stage');
 const map = await createMap({ host: $('#map'), box: { x: 384, y: 104, w: 768, h: 484 }, origin: knownPlace('GRU'), destinations: [], selected: null });
 const scale = fitStage(stage, k => map.resize(k));
 function syncMap() {
@@ -51,7 +55,8 @@ function syncMap() {
   const r = sel();
   map.set({ origin: origin || home, destinations: ds, selected: r && origin && where(q, r.destination) ? r.destination : null });
 }
-addEventListener('pointermove', e => { const r = stage.getBoundingClientRect(); map.pointer((e.clientX - r.left) / scale() + (window.aether?.chat?.shift() || 0), (e.clientY - r.top) / scale()); });
+let moved = () => 0;                                                 // how far the chat pushed the map to the left, when it is wide
+addEventListener('pointermove', e => { if (!stage.isConnected) return; const r = stage.getBoundingClientRect(); map.pointer((e.clientX - r.left) / scale() + moved(), (e.clientY - r.top) / scale()); });
 document.addEventListener('pointerleave', () => map.pointer(null));
 map.on('select', id => { if (id == null && S.ref != null) select(null); });
 
@@ -349,26 +354,26 @@ function openQueries() {
   closeCovers(); $('#queries-cover').hidden = false;
 }
 $('#queries-open').onclick = openQueries;
-document.querySelectorAll('[data-close]').forEach(b => { b.onclick = closeCovers; });
+stage.querySelectorAll('[data-close]').forEach(b => { b.onclick = closeCovers; });
 
 /* ---------------- chat: the day's Conversation, with the Query on screen as context ---------------- */
 const chat = createChat({
-  greet: 'trv.chat.greet',
+  stage, greet: 'trv.chat.greet',
   context: () => (S.query?.id ? { travel: { query: S.query.id, destination: sel()?.destination || '' } } : {}),
-  // a travel marker at the end of a reply opens the form here, already filled in
-  onFill: f => openForm({ ...f, destinations: f.destinations || f.destination || '' }),
+  fills: true,                                                         // a travel marker at the end of a reply fills the form here
   onEnd: () => refresh(),                                              // the agent may have tracked a route or changed a note
   zones: { left: '.query, .ticket-panel, .cover', mid: '.mappanel, .map-host, .refs', side: '.cost' },
 });
+moved = chat.shift;
 const loadChat = chat.load;
-addEventListener('keydown', e => { if (e.key === 'Escape') { closeCovers(); $('#overview').hidden = true; } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && stage.isConnected) { closeCovers(); $('#overview').hidden = true; } });
 
 /* ---------------- loading ---------------- */
 // Reads the vault again. Keeps the Query on screen and its selected Reference; force redraws even when nothing changed.
 async function refresh(id, force) {
   let next;
-  try { next = await api('travel'); $('#conn').textContent = t('conn.ok'); }
-  catch { $('#conn').textContent = t('conn.down'); return; }
+  try { next = await api('travel'); conn(true); }
+  catch { conn(false); return; }
   const text = JSON.stringify(next);
   if (text === seen && !force) return;
   seen = text; data = next;
@@ -385,14 +390,15 @@ async function refresh(id, force) {
 }
 try { prefs = (await loadPrefs()).values.travel; } catch {}
 await refresh(null, true);
-loadChat();
-// came from the chat on the home screen: "travel?origin=GRU&destinations=LIS&depart=…" creates the Query and checks straight away
-const params = new URLSearchParams(location.search);
-if (params.get('destinations') || params.get('destination')) {
-  openForm({ ...Object.fromEntries(params), destinations: params.get('destinations') || params.get('destination') });
+// Called by the router each time this screen is put on the stage. A travel marker in the chat leads here as
+// "travel?origin=GRU&destinations=LIS&depart=…": that creates the Query and checks straight away.
+export function show({ params, arrived }) {
+  chat.attach();
+  if (!params.get('destinations') && !params.get('destination')) return;
   history.replaceState(null, '', location.pathname);
-  form.requestSubmit();
+  openForm({ ...Object.fromEntries(params), destinations: params.get('destinations') || params.get('destination') });
+  if (arrived) form.requestSubmit();                                   // asked from the chat of this very screen: only fill the form
 }
-onVaultChange(() => { if (!S.running && !S.estimating) refresh(); if (!chat.busy) loadChat(); });
-window.aether = { chat, S, map, select, open, check, openForm, openQueries, refresh, get data() { return data; } };
+onVaultChange(() => { if (!S.running && !S.estimating) refresh(); if (!chat.busy) loadChat(); }, 500, stage);
+export const aether = { chat, S, map, select, open, check, openForm, openQueries, refresh, get data() { return data; } };
 document.documentElement.dataset.ready = '1';

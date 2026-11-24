@@ -197,6 +197,7 @@ export function createPrism(opts) {
 
   let last = performance.now();
   function frameTick(now) {
+    if (!canvas.isConnected) { raf = requestAnimationFrame(frameTick); return; }   // its screen is not on show
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     state.time += dt * speed;
     const k = 1 - Math.pow(0.001, dt);          // smoothing that does not depend on the frame rate

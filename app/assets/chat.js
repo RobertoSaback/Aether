@@ -1,8 +1,9 @@
-// The chat panel: the day's Conversation with the agent, the same on every screen that has one. Each screen says what it
-// has on screen (context), what a note link does and what to refresh afterwards; the panel does the rest.
+// The chat panel: the day's Conversation with the agent. There is one panel for the whole page; it moves to whichever
+// screen is on show, so a reply being written survives a change of screen. Each screen says what it has on screen
+// (context), what a note link does and what to refresh afterwards; the panel does the rest.
 // It also owns its own size: wider, taller or the whole screen, with the other panels making room (see chat.css).
 import { $, el, esc, clock, api, readStream, md as mdBase } from './common.js';
-import { t, label } from './i18n.js';
+import { t, label, applyStatic } from './i18n.js';
 
 /* ---------------- pure pieces (tested in tests/pages.test.ts) ---------------- */
 // The agent ends a reply with "@@travel: origin=GRU; destinations=LIS@@" when the request belongs to the Travel screen.
@@ -33,28 +34,26 @@ const ICON = {
 };
 
 /* ---------------- the panel ---------------- */
-// o.greet: i18n key of the first line of an empty conversation
-// o.context(): what the screen adds to the request ({ planner: { day } }, { travel: { query } })
-// o.link(title): the id of the note with that title, or null; o.onGo(id): the user clicked a note in a reply
-// o.onFill(fields): the user clicked a travel marker (without it, the marker is a link to the Travel screen)
-// o.onBusy(on), o.onStep(ev), o.describe(ev): the agent at work
-// o.beforeEnd(): awaited before the final reply is drawn (reload the notes, so new ones become links)
-// o.onEnd(bubble): the exchange is over
-// o.blocked(): a reason not to send now, or ''
-// o.zones: { left, mid, side } selectors of the panels that make room when the chat grows
-export function createChat(o = {}) {
-  const stage = $('#stage'), panel = $('.panel.chat'), msgs = $('#msgs'), input = $('#chat-input'), modelEl = $('#chat-model');
-  const chat = { busy: false, model: 'sonnet', models: ['sonnet'], abort: null, count: -1, mode: '' };
+const screens = [];                 // every screen that shows the panel: { stage, o, side }
+let cur = null;                     // the one it is on now
+let core = null;                    // the panel itself, built the first time a screen asks for it
+const opt = () => cur?.o || {};
+// something every screen wants to hear about, on show or not (the agent started, read a note, finished)
+const tell = (name, ...args) => screens.map(s => s.o[name]?.(...args));
 
-  const describe = o.describe || (ev => { const a = label('step', ev.action) || ev.action || ''; return ev.target ? `${a}: ${ev.target}` : a; });
+function build() {
+  const panel = document.querySelector('.panel.chat'), msgs = $('#msgs', panel), input = $('#chat-input', panel), modelEl = $('#chat-model', panel);
+  applyStatic(panel);
+  const chat = { panel, busy: false, model: 'sonnet', models: ['sonnet'], abort: null, count: -1, mode: '' };
+
+  const describe = ev => (opt().describe || (e => { const a = label('step', e.action) || e.action || ''; return e.target ? `${a}: ${e.target}` : a; }))(ev);
   const md = text => {
     const [rest, found] = markers(text);
-    return mdBase(rest, o.link) + found.map(q => (o.onFill ? `<a class="jump" data-fill="${esc(q)}">${t('trv.chat.fill')}</a>` : `<a class="jump" href="travel?${esc(q)}">${t('chat.jump.travel')}</a>`)).join('');
+    return mdBase(rest, opt().link) + found.map(q => `<a class="jump" href="travel?${esc(q)}">${t(opt().fills ? 'trv.chat.fill' : 'chat.jump.travel')}</a>`).join('');
   };
   function fill(m, html, time) {
     m.innerHTML = `${html}${time ? `<time>${time}</time>` : ''}`;
-    m.querySelectorAll('mark[data-go]').forEach(k => { k.onclick = () => o.onGo?.(k.dataset.go); });
-    m.querySelectorAll('[data-fill]').forEach(a => { a.onclick = () => o.onFill(Object.fromEntries(new URLSearchParams(a.dataset.fill))); });
+    m.querySelectorAll('mark[data-go]').forEach(k => { k.onclick = () => opt().onGo?.(k.dataset.go); });
   }
   const bottom = () => { msgs.scrollTop = msgs.scrollHeight; };
   function say(who, html, time = clock()) { const m = el('div', `msg ${who}`); fill(m, html, time); msgs.append(m); bottom(); return m; }
@@ -68,23 +67,24 @@ export function createChat(o = {}) {
   modelEl.onclick = () => { if (!chat.busy) setModel(chat.models[(chat.models.indexOf(chat.model) + 1) % chat.models.length]); };
 
   async function load() {
+    if (chat.busy) return;                                             // the exchange on screen is newer than the note
     try {
       const c = await api('conversation');
-      if (c.messages.length === chat.count && msgs.children.length) return;   // nothing new: do not redraw
+      if (chat.busy || (c.messages.length === chat.count && msgs.children.length)) return;   // nothing new: do not redraw
       chat.count = c.messages.length; chat.models = c.models;
       let saved = null; try { saved = localStorage.getItem('aether-model'); } catch {}
       setModel(saved || c.model);
       msgs.innerHTML = '';
       c.messages.forEach(m => say(m.who, m.who === 'me' ? mine(m.text) : md(m.text), m.time));
       msgs.querySelectorAll('.msg').forEach(m => { m.style.animation = 'none'; });
-      if (!c.messages.length) say('ai', `<p>${t(o.greet || 'chat.greet')}</p>`, '');
-    } catch { say('ai', `<p>${t('err.server')}</p>`, ''); }
+      if (!c.messages.length) say('ai', `<p>${t(opt().greet || 'chat.greet')}</p>`, '');
+    } catch { if (!msgs.children.length) say('ai', `<p>${t('err.server')}</p>`, ''); }
   }
-  function setBusy(on) { chat.busy = on; input.placeholder = t(on ? 'chat.busy' : 'chat.placeholder'); o.onBusy?.(on); }
+  function setBusy(on) { chat.busy = on; input.placeholder = t(on ? 'chat.busy' : 'chat.placeholder'); tell('onBusy', on); }
 
   async function ask(text) {
     if (chat.busy) return;
-    const why = o.blocked?.(); if (why) { say('ai', `<p class="err">${esc(why)}</p>`, ''); return; }
+    const why = opt().blocked?.(); if (why) { say('ai', `<p class="err">${esc(why)}</p>`, ''); return; }
     say('me', mine(text));
     const bubble = el('div', 'msg ai typing', '<span>•</span><span>•</span><span>•</span>');
     msgs.append(bubble); bottom();
@@ -98,35 +98,35 @@ export function createChat(o = {}) {
     setBusy(true);
     chat.abort = new AbortController();
     try {
-      const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, model: chat.model, ...(o.context?.() || {}) }), signal: chat.abort.signal });
+      const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, model: chat.model, ...(opt().context?.() || {}) }), signal: chat.abort.signal });
       if (!r.ok) throw new Error((await r.json()).error);
       await readStream(r, ev => {
         if (ev.type === 'text') { reply += ev.delta; step = ''; }
-        else if (ev.type === 'step') { step = describe(ev); o.onStep?.(ev); }
+        else if (ev.type === 'step') { step = describe(ev); tell('onStep', ev); }
         else if (ev.type === 'done') done = ev;
         else if (ev.type === 'error') error = ev.text;
         paint();
       });
     } catch (e) { error = e.name === 'AbortError' ? t('chat.stopped') : (e.message || t('err.server')); }
     chat.abort = null;
-    try { await o.beforeEnd?.(); } catch {}
+    await Promise.allSettled(tell('beforeEnd'));                       // screens reload their notes, so new ones become links
     bubble.classList.remove('typing');
     fill(bubble, (reply ? md(reply) : '') + (error ? `<p class="err">${esc(error)}</p>` : ''), done?.time || clock());
     if (done) bubble.title = t('chat.cost', { model: chat.model, cost: Number(done.cost || 0).toFixed(3) });
     chat.count += 2;                                                   // this exchange is already on screen
     setBusy(false);
     bottom();
-    input.focus();
-    o.onEnd?.(bubble);
+    if (panel.isConnected) input.focus();
+    tell('onEnd', bubble);
   }
-  $('#chat-form').addEventListener('submit', e => {
+  $('#chat-form', panel).addEventListener('submit', e => {
     e.preventDefault();
     const text = input.value.trim();
     if (!text || chat.busy) return;
     input.value = '';
     ask(text);
   });
-  $('#chat-clear').onclick = async () => {
+  $('#chat-clear', panel).onclick = async () => {
     if (chat.busy) return;
     try { await api('conversation/new', 'POST'); } catch {}
     chat.count = -1;
@@ -134,45 +134,78 @@ export function createChat(o = {}) {
   };
 
   /* ---- size: wider, taller, the whole screen ---- */
-  const zones = o.zones || {};
-  for (const [zone, sel] of Object.entries(zones)) stage.querySelectorAll(sel).forEach(n => n.classList.add('z-' + zone));
-  const side = zones.side ? stage.querySelector(zones.side) : null;
   const tools = $('.tools', panel), buttons = {};
   for (const k of ['w', 't', 'f']) {
     const b = el('button', 'xp', ICON[k]); b.type = 'button';
     b.onclick = () => setMode(nextMode(chat.mode, k));
     tools.append(b); buttons[k] = b;
   }
-  function setMode(mode, keep = true) {
-    chat.mode = MODES.includes(mode) ? mode : '';
+  // puts the size on the stage of the screen on show
+  function apply() {
     for (const k of ['w', 't', 'f']) {
       const on = chat.mode.includes(k);
-      stage.classList.toggle('cx-' + k, on);
+      cur?.stage.classList.toggle('cx-' + k, on);
       buttons[k].classList.toggle('on', on); buttons[k].setAttribute('aria-pressed', on);
       buttons[k].title = t(`chat.size.${k}${on ? '.off' : ''}`);
     }
-    if (keep) { try { localStorage.setItem(KEY, chat.mode); } catch {} }
-    o.onMode?.(chat.mode);
     requestAnimationFrame(bottom); setTimeout(bottom, 450);                 // the list changed height: stay on the last message
   }
-  // the panel folded by "taller" opens again with a click on what is left of it
-  side?.addEventListener('click', e => { if (chat.mode.includes('t') && chat.mode !== 'f') { e.stopPropagation(); setMode(nextMode(chat.mode, 't')); } }, true);
+  function setMode(mode, keep = true) {
+    chat.mode = MODES.includes(mode) ? mode : '';
+    if (keep) { try { localStorage.setItem(KEY, chat.mode); } catch {} }
+    apply();
+    opt().onMode?.(chat.mode);
+  }
   addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || !panel.isConnected) return;
     if (chat.abort) chat.abort.abort();
     else if (chat.mode === 'f' && !document.querySelector('.sheet-back')) setMode('');
   });
-  let saved = ''; try { saved = localStorage.getItem(KEY) || ''; } catch {}
-  stage.classList.add('cx-still');                                          // no animation for the size the page opens with
-  setMode(saved, false);
-  requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.remove('cx-still')));
+  try { chat.mode = localStorage.getItem(KEY) || ''; } catch {}
+  if (!MODES.includes(chat.mode)) chat.mode = '';
+
+  // moves the panel to a screen: its stage gets the panel and the size, and the replies are drawn with that screen's links
+  function attach(screen) {
+    if (cur === screen && panel.parentNode === screen.stage) return;
+    const moved = cur !== screen;
+    cur = screen;
+    screen.stage.classList.add('cx-still');                                 // no animation for the size a screen opens with
+    screen.stage.append(panel);
+    apply();
+    requestAnimationFrame(() => requestAnimationFrame(() => screen.stage.classList.remove('cx-still')));
+    if (moved && !chat.busy) { chat.count = -1; load(); } else bottom();
+  }
+  return Object.assign(chat, { load, ask, say, setMode, attach });
+}
+
+// o.stage: the stage of the screen
+// o.greet: i18n key of the first line of an empty conversation
+// o.context(): what the screen adds to the request ({ planner: { day } }, { travel: { query } })
+// o.link(title): the id of the note with that title, or null; o.onGo(id): the user clicked a note in a reply
+// o.fills: a travel marker fills a form on this very screen (it changes the words on the button)
+// o.onBusy(on), o.onStep(ev), o.describe(ev): the agent at work
+// o.beforeEnd(): awaited before the final reply is drawn (reload the notes, so new ones become links)
+// o.onEnd(bubble): the exchange is over
+// o.blocked(): a reason not to send now, or ''
+// o.zones: { left, mid, side } selectors of the panels that make room when the chat grows
+export function createChat(o = {}) {
+  core ||= build();
+  const stage = o.stage, zones = o.zones || {};
+  for (const [zone, sel] of Object.entries(zones)) stage.querySelectorAll(sel).forEach(n => n.classList.add('z-' + zone));
+  const screen = { stage, o, side: zones.side ? stage.querySelector(zones.side) : null };
+  screens.push(screen);
+  const here = () => cur === screen;
+  // the panel folded by "taller" opens again with a click on what is left of it
+  screen.side?.addEventListener('click', e => { if (core.mode.includes('t') && core.mode !== 'f') { e.stopPropagation(); core.setMode(nextMode(core.mode, 't')); } }, true);
 
   return {
-    load, ask, say, setMode,
-    get busy() { return chat.busy; }, get mode() { return chat.mode; },
+    load: core.load, ask: core.ask, say: core.say, setMode: core.setMode,
+    // called by the screen when the router puts it on the stage
+    attach: () => core.attach(screen),
+    get busy() { return core.busy; }, get mode() { return core.mode; },
     // how far the middle of the screen has moved to the left, in stage pixels: canvases that read the pointer add it back
-    shift: () => (chat.mode.includes('w') ? parseFloat(getComputedStyle(stage).getPropertyValue('--cx-shift')) || 0 : 0),
+    shift: () => (here() && core.mode.includes('w') ? parseFloat(getComputedStyle(stage).getPropertyValue('--cx-shift')) || 0 : 0),
     // a screen that needs its left panels back (a form opening there) asks for the normal width
-    narrow() { if (chat.mode.includes('w') || chat.mode === 'f') setMode(chat.mode === 'f' ? '' : chat.mode.replace('w', '')); },
+    narrow() { if (here() && (core.mode.includes('w') || core.mode === 'f')) core.setMode(core.mode === 'f' ? '' : core.mode.replace('w', '')); },
   };
 }

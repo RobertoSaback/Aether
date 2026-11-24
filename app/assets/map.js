@@ -155,6 +155,7 @@ export async function createMap({ host, box, origin, destinations, selected }) {
   }
 
   function frame(now) {
+    if (!host.isConnected) { requestAnimationFrame(frame); return; }               // its screen is not on show
     const t = now / 1000;
     const ptr = state.pointer; state.pAmp += ((ptr ? 1 : 0) - state.pAmp) * .08;
     const pulseAge = state.pulse < 0 ? -1 : (now - state.pulse) / 1000, o = pos(state.origin);

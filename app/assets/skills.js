@@ -1,9 +1,13 @@
 // Aether — the Skills screen: the agent's instruction files, the Connections each may use, and the recent uses.
 import { createPrism } from './prism.js';
-import { $, el, esc, stamp, fitStage, api, onVaultChange } from './common.js';
+import { el, esc, stamp, fitStage, api, onVaultChange } from './common.js';
 import { t, tn, has } from './i18n.js';
 
-const stage = $('#stage');
+import { mount } from './router.js';
+import { conn } from './menu.js';
+
+const stage = mount('skills');
+const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
 let data = { skills: [], connections: [], uses: [] }, cur = null, minis = [], scale = 1;
 fitStage(stage, k => { scale = k; minis.forEach(m => m.resize(k)); });
 const connName = id => (has(`conn.${id}.name`) ? t(`conn.${id}.name`) : id);
@@ -96,14 +100,19 @@ function open(id) {
 async function refresh(id) {
   try {
     data = await api('skills');
-    $('#conn').textContent = t('conn.ok');
+    conn(true);
     const want = id || cur?.id || decodeURIComponent(location.hash.slice(1));
     cur = data.skills.find(s => s.id === want) || data.skills[0] || null;
     stage.classList.toggle('open', !!cur);
     drawList();
     if (cur) drawMain();
-  } catch { $('#conn').textContent = t('conn.down'); }
+  } catch { conn(false); }
 }
 await refresh();
-onVaultChange(() => { if (!timer && !sform.contains(document.activeElement)) refresh(); }, 600);
-window.aether = { refresh, get data() { return data; } };
+onVaultChange(() => { if (!timer && !sform.contains(document.activeElement)) refresh(); }, 600, stage);
+// called by the router each time this screen is put on the stage; "skills#id" opens that one
+export function show({ hash }) {
+  if (hash && hash !== cur?.id) open(hash);
+  else if (cur) history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(cur.id));
+}
+export const aether = { refresh, get data() { return data; } };

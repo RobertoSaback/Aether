@@ -2,24 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title data-i18n="title.home">Aether — your personal AI agent</title>
+<title>Aether — your personal AI agent</title>
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&family=Saira:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css">
-<link rel="stylesheet" href="assets/chat.css">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&family=Saira+Semi+Condensed:wght@300;400;500&family=Saira:wght@200;300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/styles.css">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-pin" viewBox="0 0 16 16"><path d="M9.6 1.2 14.8 6.4 13.4 7.2 11 6.9 8.6 9.3 8.8 12.2 7.6 13.4 5 10.8 1.6 14.4 1.6 14.4 5.2 11 2.6 8.4 3.8 7.2 6.7 7.4 9.1 5 8.8 2.6Z" fill="currentColor"/></symbol>
-  <symbol id="i-prev" viewBox="0 0 10 12"><path d="M7 1.5 2.5 6 7 10.5" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
-  <symbol id="i-next" viewBox="0 0 10 12"><path d="M3 1.5 7.5 6 3 10.5" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
-  <symbol id="i-send" viewBox="0 0 18 16"><path d="M1.5 1.5 16.5 8 1.5 14.5 4.2 8Z M4.2 8H10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></symbol>
-</svg>
-
-<div class="stage" id="stage">
+<!-- The one page of Aether. The router (assets/router.js) puts a screen from screens/ on the stage and moves the header
+     and the chat panel below into it; a screen that was opened stays alive when another one is shown. -->
+<div id="shell" hidden>
   <header class="top">
     <a class="logo" href="./" aria-label="Aether"><svg viewBox="0 0 16 17"><path d="M1 16.5 8 .8 15 16.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>ETHER</span></a>
     <i class="dash"></i>
@@ -28,56 +22,6 @@
     <i class="rule"></i>
     <div class="conn"><i></i><span id="conn" data-i18n="conn.ok">CONNECTION STABLE</span></div>
   </header>
-
-  <!-- left -->
-  <section class="panel cal" id="cal">
-    <h2 data-i18n="cal.title">CALENDAR</h2>
-    <div class="month"><button id="cal-prev" data-i18n-title="cal.prev" title="Previous month"><svg><use href="#i-prev"/></svg></button><span id="cal-title"></span><button id="cal-next" data-i18n-title="cal.next" title="Next month"><svg><use href="#i-next"/></svg></button></div>
-    <div class="dow" id="cal-dow"></div>
-    <div class="days" id="cal-days"></div>
-  </section>
-
-  <section class="panel imp">
-    <h2 data-i18n="imp.title">IMPORTANT NOTES</h2><a class="more props" id="props" hidden></a>
-    <div class="cards" id="imp-cards"></div>
-  </section>
-
-  <section class="panel proj">
-    <h2 data-i18n="proj.title">PROJECT PROGRESS</h2>
-    <div class="rows" id="proj-rows"></div>
-  </section>
-
-  <!-- centre -->
-  <section class="panel core" id="core">
-    <h2 data-i18n="core.title">KNOWLEDGE CORE</h2>
-    <div class="sub" data-i18n="core.sub">YOUR NOTES, IN LAYERS</div>
-    <div class="stats"><span><b id="st-layers">0</b> <span data-i18n="core.layers">LAYERS</span></span><i></i><span><b id="st-links">0</b> <span data-i18n="core.links">LINKS</span></span><i></i><span id="st-sync" data-i18n="sync.ok">SYNCED</span></div>
-    <div class="axis-title" data-i18n="core.axis">NOTE<br>LAYERS</div>
-    <div class="axis" id="axis"></div>
-    <div class="legend"><i></i><span class="a" data-i18n="core.newest">NEWEST<br>(TOP)</span><span class="b" data-i18n="core.oldest">OLDEST<br>(BASE)</span></div>
-    <div class="motto" data-i18n="core.motto">EVERY NOTE IS A LAYER<br>KNOWLEDGE GROWS WITH YOU</div>
-    <div class="xyz" id="xyz">X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00</div>
-    <dl class="totals"><dt data-i18n="core.total">TOTAL NOTES</dt><dd id="tt-notes">0</dd><dt data-i18n="core.updated">LAST UPDATE</dt><dd id="tt-upd">—</dd><dt data-i18n="core.volume">VOLUME</dt><dd id="tt-vol">—</dd></dl>
-  </section>
-
-  <canvas id="halo" class="gl halo"></canvas>
-  <canvas id="glow" class="gl glow"></canvas>
-  <canvas id="prism" class="gl"></canvas>
-  <div class="hit" id="hit"></div>
-  <div class="callouts" id="callouts"></div>
-
-  <!-- skills -->
-  <section class="panel skills" id="skills">
-    <h2 data-i18n="skills.title">AETHER<br>SKILLS</h2>
-    <div class="foot"><i></i><span data-i18n="skills.foot">ONE MIND<br>MANY<br>SKILLS</span></div>
-  </section>
-
-  <!-- right -->
-  <section class="panel notes">
-    <h2 data-i18n="notes.title">NOTES</h2>
-    <button class="new" id="new-note" data-i18n="notes.new">+&nbsp; NEW NOTE</button>
-    <div class="list" id="note-list"></div>
-  </section>
 
   <section class="panel chat">
     <h2 data-i18n="chat.title">CHAT</h2>
@@ -92,7 +36,6 @@
     </form>
   </section>
 </div>
-<script type="module" src="assets/menu.js"></script>
-<script type="module" src="assets/app.js"></script>
+<script type="module" src="/assets/router.js"></script>
 </body>
 </html>

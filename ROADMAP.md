@@ -15,7 +15,8 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | 5. Skills | Skills as files in the Vault, read by the Agent when a request matches, with every use recorded; a screen to edit them and to list Connections |
 | Planner | Tasks read from checkbox lines in any Note, Blocks, weekly Goals, a Timer, a weather strip, the Agent's Plan of the day, and the Routines moved onto a sheet of this screen ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)) |
 | Chat panel | One chat module for Home, Travel and the Planner, which can grow wider, taller or to the whole screen while the other panels make room |
-| Tests | 105 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)) |
+| One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
+| Tests | 106 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)) |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
 
 ## Confirmed by testing
@@ -35,6 +36,7 @@ All of this was run for real against a test Vault during development.
 - **The chat follows the screen.** From the Planner, "add a task to buy milk and move the Run block to 18:30" added the line to the day note and changed the Block's time.
 - **Upwork cannot be opened.** Told to fetch an upwork.com page and example.com, the Agent was denied the first by Claude Code ("WebFetch denied access to domain") and read the second.
 - **The chat sizes.** Each screen was captured in the five sizes; with the chat wide, a scripted pointer over the moved Prism hit the same Layer as before, and a pointer over its old place hit nothing.
+- **Moving between screens.** A scripted browser (`scripts/walk.py`) clicked through the menu while the stand-in agent was answering: one document load for the whole walk, the reply finished on another screen, back and forward worked, and the page raised no error.
 - **Usage per job** was measured once each; the table is in the [README](README.md#what-was-measured).
 
 ## Not confirmed
@@ -78,7 +80,6 @@ official MCP are for approved partners only and are out of reach ([ADR 0008](doc
 4. **Two more Routines**, once the usage of the first two is known: links between Notes (as Proposals) and a weekly
    review.
 5. **A note reader** on the home screen, so a Layer can be opened without leaving Aether.
-6. **One page instead of five.** The shared chat module is the first step: a small router that swaps the screen's panels and keeps the header, the chat and a running agent job alive between screens. No framework is needed for it; see the README.
-7. **Vector search**, when the Vault passes a few thousand Notes ([ADR 0005](docs/adr/0005-few-connections-no-vector-search.md)).
+6. **Vector search**, when the Vault passes a few thousand Notes ([ADR 0005](docs/adr/0005-few-connections-no-vector-search.md)).
 
 Out of scope for now: synthesized voice, Windows, syncing the Vault between machines, more than one user.

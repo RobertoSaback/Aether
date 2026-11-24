@@ -9,7 +9,9 @@ const src = (name: string) => readFileSync(join(APP, name), 'utf8');
 const i18n = src('assets/i18n.js');
 const keysOf = (from: string, to: string) => new Set([...i18n.slice(i18n.indexOf(from), i18n.indexOf(to)).matchAll(/'([\w.-]+)':\s/g)].map(m => m[1]));
 const EN = keysOf('const en = {', 'const pt = {'), PT = keysOf('const pt = {', 'const DICTS');
-const pages = readdirSync(APP).filter(n => n.endsWith('.html'));
+// the one page, and the panels of each screen that the router puts on it
+const screens = readdirSync(join(APP, 'screens')).filter(n => n.endsWith('.html')).map(n => 'screens/' + n);
+const pages = ['index.html', ...screens];
 const scripts = readdirSync(join(APP, 'assets')).filter(n => n.endsWith('.js') && n !== 'i18n.js');
 
 describe('two languages', () => {
@@ -43,12 +45,13 @@ describe('the pages hang together', () => {
   test('every menu item leads to a page, and no page is left out of the menu', () => {
     const items = [...src('assets/menu.js').matchAll(/\['([a-z./]+)', 'nav\.[a-z]+'/g)].map(m => m[1]);
     expect(items).toEqual(['./', 'interviews', 'travel', 'planner', 'skills']);
-    for (const href of items) expect(existsSync(join(APP, href === './' ? 'index.html' : href + '.html'))).toBe(true);
-    expect(pages.sort()).toEqual(['index.html', 'interviews.html', 'planner.html', 'skills.html', 'travel.html']);
+    for (const href of items) expect(existsSync(join(APP, 'screens', (href === './' ? 'home' : href) + '.html'))).toBe(true);
+    expect(screens.sort()).toEqual(['screens/home.html', 'screens/interviews.html', 'screens/planner.html', 'screens/skills.html', 'screens/travel.html']);
+    expect(readdirSync(APP).filter(n => n.endsWith('.html'))).toEqual(['index.html']);                // one page, not five
   });
   test('every file a page loads exists, and outside code comes pinned to a version', () => {
     for (const p of pages) {
-      for (const m of src(p).matchAll(/(?:src|href)="(assets\/[^"]+)"/g)) expect(`${p}: ${m[1]} ${existsSync(join(APP, m[1]))}`).toBe(`${p}: ${m[1]} true`);
+      for (const m of src(p).matchAll(/(?:src|href)="\/?(assets\/[^"]+)"/g)) expect(`${p}: ${m[1]} ${existsSync(join(APP, m[1]))}`).toBe(`${p}: ${m[1]} true`);
     }
     for (const s of scripts) {
       const code = src('assets/' + s);
@@ -57,14 +60,28 @@ describe('the pages hang together', () => {
     }
   });
   test('the three screens with a chat share one implementation', () => {
-    for (const p of ['index.html', 'travel.html', 'planner.html']) {
-      expect(src(p)).toContain('assets/chat.css');
-      expect(src(p)).toMatch(/<section class="panel chat">[\s\S]*<div class="tools">[\s\S]*id="chat-model"[\s\S]*id="chat-clear"[\s\S]*id="msgs"[\s\S]*id="chat-form"/);
-    }
+    // one panel in the page, none in the screens: it moves to the screen on show
+    expect(src('index.html')).toMatch(/<section class="panel chat">[\s\S]*<div class="tools">[\s\S]*id="chat-model"[\s\S]*id="chat-clear"[\s\S]*id="msgs"[\s\S]*id="chat-form"/);
+    for (const p of screens) expect(`${p}: ${src(p).includes('panel chat')}`).toBe(`${p}: false`);
     for (const s of ['app.js', 'travel.js', 'planner.js']) {
       expect(src('assets/' + s)).toContain("import { createChat } from './chat.js'");
+      expect(src('assets/' + s)).toContain('chat.attach()');
       expect(src('assets/' + s)).not.toContain("'/api/chat'");
     }
+  });
+  test('a screen is mounted by the router: it has a stage of its own and says what to do when shown', () => {
+    const router = src('assets/router.js');
+    for (const [name, file] of [['home', 'app.js'], ['interviews', 'interviews.js'], ['travel', 'travel.js'], ['planner', 'planner.js'], ['skills', 'skills.js']]) {
+      const code = src('assets/' + file);
+      expect(router).toContain(`import('./${file}')`);
+      expect(code).toContain(`mount('${name}')`);
+      expect(code).toMatch(/export function show\(/);
+      expect(code).toMatch(/export const aether = /);
+      // nothing that only works when the screen is the whole document, or that loads another page
+      expect(`${file}: ${/document\.querySelector|location\.href\s*=|window\.aether\s*=/.test(code)}`).toBe(`${file}: false`);
+      expect(src(`screens/${name}.html`)).not.toMatch(/<html|<body|<script|class="top"/);
+    }
+    for (const sheet of router.match(/css: \[[^\]]*\]/g)!.join().match(/'(\w+)'/g)!) expect(existsSync(join(APP, 'assets', sheet.slice(1, -1) + '.css'))).toBe(true);
   });
   test('nothing in the app mentions the screen that was removed', () => {
     for (const f of [...pages, ...scripts.map(s => 'assets/' + s), 'assets/i18n.js']) expect(`${f}: ${/opportunit|oportunidade/i.test(src(f))}`).toBe(`${f}: false`);
