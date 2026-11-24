@@ -8,7 +8,7 @@ with no dependencies beyond the Bun runtime; the pages are plain HTML, CSS and E
 
 Contents: [System context](#1-system-context) · [One chat message](#2-one-chat-message-end-to-end) ·
 [Agent permission modes](#3-agent-permission-modes) · [Scheduler](#4-the-scheduler) · [Data model](#5-data-model) ·
-[Opportunity lifecycle](#6-lifecycle-of-an-opportunity) · [Code map](#7-code-map)
+[Opportunity lifecycle](#6-lifecycle-of-an-opportunity) · [Code map](#7-code-map) · [Planning](#8-planning-in-notes)
 
 ## 1. System context
 
@@ -203,6 +203,10 @@ erDiagram
     USE }o--o{ NOTE : touched
     SKILL }o--o{ CONNECTION : "may use"
     CONVERSATION ||--|{ MESSAGE : holds
+    NOTE ||--o{ TASK : "holds, as checkbox lines"
+    TASK ||--o{ BLOCK : "gets time through"
+    GOAL ||--o{ TASK : "is advanced by"
+    PLAN ||--o{ BLOCK : "becomes, item by item, when accepted"
 
     NOTE {
         string id "path relative to the vault"
@@ -317,3 +321,43 @@ stateDiagram-v2
 | `app/assets/*.js` | One module per screen, plus the shared menu, i18n, Markdown renderer and stream reader |
 | `scripts/migrate-vault.ts` | One-off migration of a vault from the Portuguese structure to the English one |
 | `deploy/aether.service` | systemd user unit that starts the server at login |
+
+## 8. Planning in notes
+
+The Planner has no data of its own ([ADR 0009](adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)). A
+Task is a checkbox line wherever the user wrote it; the day note and the week note in `Aether/Planner/` hold what has no
+other home: Blocks, focus time, the Plan and the Goals. Formats are in [VAULT.md](VAULT.md#tasks-and-the-planner).
+
+```mermaid
+sequenceDiagram
+    participant P as Planner page
+    participant S as Server
+    participant C as Claude Code CLI, read-only
+    participant V as Vault
+
+    P->>S: POST /api/planner/plan?day (place for the weather)
+    S->>V: scan every checkbox line, read the day and week notes
+    S->>S: number the open Tasks, list busy times, fetch the forecast
+    S->>C: one prompt with the facts
+    C-->>S: JSON: task number, start, minutes, why
+    S->>S: drop unknown tasks, overlaps and items outside the day
+    S->>V: write the Plan section of the day note
+    S-->>P: done { planned, note }
+    P->>S: POST /api/planner/plan/accept { id }
+    S->>V: append ^t-id to the Task line, add a Block line, remove the Plan line
+    S-->>P: the whole Planner again
+```
+
+- **One line is rewritten, never the note.** A change carries the Task reference (note, line number, raw text). The
+  server finds the line by number and, if the note changed in the meantime, by its text; if it is gone the request fails
+  and the page reloads. Line endings and everything else in the note are preserved.
+- **Identity is added only when needed.** A Task gets an Obsidian block id (`^t-xxxxxx`) the first time it receives a
+  Block or focus time. Until then, and in the Plan, it is named by note and text, so a draft never touches a user note.
+- **The agent sees numbers, not paths.** The prompt lists the open Tasks numbered; the reply refers to those numbers.
+  The server keeps the list it offered and maps the numbers back, so the agent cannot invent a Task or point at a file.
+- **What is derived is not stored.** A day's progress, a Goal's progress and "overdue" are computed on each request.
+  Nothing is moved at midnight.
+- **The Timer is the browser's.** It keeps its end time in local storage, survives a reload, and sends only whole
+  minutes of focus to the server, which appends one line to the day note.
+- **The chat receives the screen.** A message sent from the Planner carries the day on screen; the server adds the Tasks,
+  Blocks, Plan and Goals of that day and the rules for writing them, and the Conversation keeps only what the user wrote.

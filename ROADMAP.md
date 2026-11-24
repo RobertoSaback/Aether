@@ -13,6 +13,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | Opportunities and Travel | Preferences, saved Searches ranked by Fit, flight Queries in Reference mode, Routes with a Cap, and both flows startable from the chat |
 | 4. Routines | A scheduler in the server, three Routines, the run log, Proposals, Notices in the menu, and a systemd unit to start at login |
 | 5. Skills | Skills as files in the Vault, read by the Agent when a request matches, with every use recorded; a screen to edit them and to list Connections |
+| Planner | Tasks read from checkbox lines in any Note, Blocks, weekly Goals, a Timer, a weather strip, the Agent's Plan of the day, and the Routines moved onto a sheet of this screen ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)) |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
 
 ## Confirmed by testing
@@ -27,11 +28,16 @@ All of this was run for real against a test Vault during development.
 - **A Skill is used when it matches and only then.** "What should my three priorities be today?" made the Agent open the Agenda skill and follow it; "What time is it?" opened none. With a softer rule the Agent answered without opening the file; the rule had to say that reading the skill is the first action.
 - **The generated Google Flights link opens the right search**, with origin, destination, dates and currency.
 - **A Proposal can be accepted once.** Accepting appended the text to the end of the target Note; accepting again was refused.
+- **A Task is changed in place.** Completing, dating and linking a Task to a Goal rewrote one line of its Note and left the rest untouched; a Block moved between days moved one line between two day notes.
+- **The Plan is checked before it is written.** A real draft came back in 6 seconds with four items in free slots; accepting one made a Block, declining removed it, and the Task lines were untouched until then.
+- **The chat follows the screen.** From the Planner, "add a task to buy milk and move the Run block to 18:30" added the line to the day note and changed the Block's time.
 - **Usage per job** was measured once each; the table is in the [README](README.md#what-was-measured).
 
 ## Not confirmed
 
 - A person clicking through the screens in a browser. The pages were checked with headless screenshots.
+- Dragging Tasks and Blocks with a mouse, and the browser's location prompt for the weather (the calls behind them were tested).
+- The morning Routine drafting the Plan at its scheduled time (the same function was run by hand).
 - The Searches Routine fired by the scheduler (the same search was run by hand).
 - A Proposal created by the Agent (accepting and rejecting were tested with a hand-written one).
 - The service starting after a reboot (it is enabled and active, but the machine was not restarted).
@@ -45,7 +51,7 @@ each one later without redoing a screen.
 
 | Connection | What it adds | What it needs | Until then |
 | --- | --- | --- | --- |
-| Google Calendar | Appointments on the calendar and in the morning brief | Connecting it at claude.ai | The calendar shows only the dates of Notes and Steps |
+| Google Calendar | Appointments on the calendar, on the Planner (read only) and in the morning brief | Connecting it at claude.ai | The calendar shows only the dates of Notes and Steps |
 | Gmail | Interview invitations; LinkedIn and Google Flights alert e-mails | Connecting it at claude.ai and turning on the alerts in each service | Processes are entered by hand; the user reads the alerts |
 | SerpApi | Current flight prices, typical range, price history, a calendar for flexible dates, Routes watched automatically; hotel prices for the stay part of a Trip cost (Google Hotels, same key) | An API key; free up to 250 searches a month | Queries run in Reference mode; Routes wait for a price source; the stay is a web reference |
 | Numbeo | Day-to-day prices by city for the Trip cost | A paid API key | Day-to-day spending is a web reference |

@@ -6,11 +6,22 @@ the agent is the Claude Code CLI you already have installed.
 
 ![The home screen: calendar, important notes and projects on the left, the prism of notes in the center, skills, the note list and the chat on the right](docs/img/home.png)
 
+| | |
+| --- | --- |
+| **What it does** | Chat over your notes, interview preparation, job search, flight research, day planning, scheduled routines |
+| **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
+| **Storage** | Markdown files only. No database, no build step, no framework, no cloud component |
+| **Size** | About 2,400 lines of server code and 3,500 lines of page code; 9 decision records |
+
+Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
+[Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Decisions](#decisions) ·
+[What was measured](#what-was-measured) · [Limitations](#limitations) · [Repository](#repository)
+
 ## Why it is interesting
 
-- **The vault is the only database.** Interview processes, saved job searches, flight queries, the routine log and the
-  agent's own skills are all readable Markdown notes. Everything Aether writes shows up in Obsidian, and an edit made in
-  Obsidian reaches the open page within a second. Nothing is lost if Aether is deleted.
+- **The vault is the only database.** Interview processes, saved job searches, flight queries, tasks, the plan of the
+  day, the routine log and the agent's own skills are all readable Markdown notes. Everything Aether writes shows up in
+  Obsidian, and an edit made in Obsidian reaches the open page within a second. Nothing is lost if Aether is deleted.
   ([ADR 0001](docs/adr/0001-vault-as-the-source-of-truth.md))
 - **The agent is a local CLI on a subscription, not an API key.** The server spawns `claude -p` for each job and
   translates its `stream-json` output into a four-event stream for the browser. That gives the agent file tools and web
@@ -18,106 +29,31 @@ the agent is the Claude Code CLI you already have installed.
   ([ADR 0002](docs/adr/0002-claude-code-as-the-engine.md))
 - **Three permission modes, enforced by allow-lists rather than by the prompt.** In chat the agent may edit the vault.
   Unattended, it may write only to its own folders, and anything it wants to change in the user's notes becomes a
-  proposal to accept or reject. For searches it gets no write tools at all: it returns data and the server validates and
-  writes. Each mode was tested by asking the agent to break it.
+  proposal to accept or reject. For searches and plans it gets no write tools at all: it returns data and the server
+  validates and writes. Each mode was tested by asking the agent to break it.
   ([ADR 0003](docs/adr/0003-unattended-agent-writes-only-its-own-files.md))
-- **It says what it does not know.** Without a live price source, flight prices are shown in "reference mode": each
-  figure carries the page it was read on and that page's date, next to a ready-made Google Flights link for the real
-  price. Job listings mark every field the agent could not confirm.
-  ([ADR 0006](docs/adr/0006-opportunities-and-travel-without-connections.md))
+- **The agent proposes, the server checks, the user decides.** The plan of the day is a draft: the server discards any
+  item that overlaps something scheduled or falls outside the day, and nothing becomes a block of time until the user
+  accepts it. Flight prices carry the page and the date they were read on. Job listings mark every field the agent could
+  not confirm. ([ADR 0006](docs/adr/0006-opportunities-and-travel-without-connections.md))
+- **Tasks stay where you wrote them.** A task is a checkbox line in any note, in the Obsidian Tasks format. Checking it
+  on the Planner rewrites that one line in its note and nothing else.
+  ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md))
 - **The prism shows the knowledge base and the agent's attention.** Each of the 30 most recent notes is a layer of a
   wireframe prism drawn in Three.js. While the agent answers, the whole prism pulses, and the layers of the notes it is
   reading light up as it reads them, because the server watches the CLI's tool calls.
 
-## Tour
-
-### Chat with the notes
-
-![The prism pulsing while the agent answers, with the layers of the notes it read lit](docs/img/home-speaking.png)
-
-Ask a question and the agent searches the vault, reads what matters, and answers with clickable note names. It can create
-and edit notes when asked. Each day's conversation is saved as a note, and the agent resumes it.
-
-### Interviews
-
-![An interview process: steps as layers of a prism, the current one glowing, and the dossier on the right](docs/img/interviews.png)
-
-Each application is a process with ordered steps, dates and an outcome. One button sends the agent to research the
-company and write a dossier: what the company does, recent articles, a salary range with sources, likely questions for
-the current step, and questions to ask. Steps with a date appear on the home calendar.
-
-### Opportunities
-
-![A saved search with opportunities ranked by fit, and one opened with its reason and missing data](docs/img/opportunities.png)
-
-A saved search holds what you are looking for. The agent returns up to 8 opportunities ranked by fit in three levels,
-each with the reason written out, without duplicates, and with missing data flagged. Each one can be saved, discarded for
-good, or turned into an interview process. Nothing is ever sent to an employer.
-
-### Travel
-
-![A flight query in reference mode: the route of the selected reference on a world map, the references below it, the ticket and the trip cost](docs/img/travel.png)
-
-A query builds the Google Flights link for your trip and collects reference prices from public pages. Selecting a
-reference draws its route on the map and estimates the whole trip: flight, stay and day to day, each part with its own
-source ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)). A route stores a trip and a price cap
-to watch. Until a price source is connected, everything on this screen is labelled as a reference.
-
-### Planner
-
-![The planner screen: the timer, the week goals, the schedule of the day under a weather strip, the progress of the week and the tasks](docs/img/planner.png)
-
-Tasks are the checkbox lines already in your notes, in the Obsidian Tasks format: `- [ ] Write the proposal (45m) 📅 2026-11-25`
-([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)). Drag a task onto the day to reserve
-a block of time, link it to a goal of the week, and run the timer on it; the minutes done are written to the day's note.
-The weather strip shows the day's temperature, chance of rain or wind for the detected city (or the one you choose), from
-Open-Meteo. On request, and every morning with the brief, the agent drafts a plan of the day from your open tasks, the
-goals, what is already scheduled and the weather; nothing changes until you accept an item, which then becomes a block.
-The chat on this screen knows the day you are looking at and can change tasks and blocks for you.
-
-**Routines** live on a sheet of this screen. Three run every morning, in order: saved searches, dossier refresh for
-processes with a step in the next two days, and a morning brief that opens the day's conversation. The sheet shows what
-ran, the result and what it used. A routine missed while the computer was off runs once at startup.
-
-### Skills
-
-![The skills screen: skill files on the left, the instructions editor in the center, connections and recent uses on the right](docs/img/skills.png)
-
-A skill is a file of instructions in the vault. The agent gets the list and reads the file when a request matches. Each
-use is recorded with the notes touched, and clicking a skill on the home screen lights those notes in the prism.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    pages["Browser: six static pages"]
-    server["Bun server on 127.0.0.1"]
-    claude["Claude Code CLI"]
-    vault[("Vault: Markdown files")]
-    obsidian["Obsidian"]
-    web["Public web"]
-
-    pages -- "JSON, NDJSON, SSE" --> server
-    server -- "reads and writes" --> vault
-    server -- "spawns per job, with a tool allow-list" --> claude
-    claude -- "reads, writes where allowed" --> vault
-    claude --> web
-    obsidian -- "edits the same files" --> vault
-    vault -. "file watcher" .-> server
-```
-
-No database, no build step, no framework, no cloud component. The server has no dependencies beyond the Bun runtime; the
-pages are plain HTML, CSS and ES modules.
-
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full picture: a sequence diagram of one chat message, the permission
-modes, the scheduler's state machine, the data model and the lifecycle of an opportunity. The decisions are recorded in
-[docs/adr/](docs/adr), the vocabulary in [GLOSSARY.md](GLOSSARY.md), the routes in [docs/API.md](docs/API.md) and the file
-formats in [docs/VAULT.md](docs/VAULT.md).
-
 ## Quick start
 
-You need [Bun](https://bun.sh), [Claude Code](https://claude.com/claude-code) logged in with a Claude subscription, and a
-folder of Markdown notes.
+You need three things:
+
+| Requirement | Why |
+| --- | --- |
+| [Bun](https://bun.sh) | Runs the server; there is nothing to install or build |
+| [Claude Code](https://claude.com/claude-code), logged in with a Claude subscription | It is the agent. Run `claude` once and use `/login` |
+| A folder of Markdown notes | Your Obsidian vault, or the demo vault in this repository |
+
+No API key and no MCP server is needed; see [Connections and MCP servers](#connections-and-mcp-servers).
 
 ```bash
 git clone https://github.com/RobertoSaback/Aether.git
@@ -125,11 +61,13 @@ cd Aether
 AETHER_VAULT=demo/vault AETHER_NO_ROUTINES=1 bun server/server.ts
 ```
 
-That starts Aether on the demo vault shipped in this repository, with the scheduler off. The notes, the dossier, the
-opportunities and the flight references in it were produced by real agent runs. To use your own notes, point
-`AETHER_VAULT` at any folder of Markdown files (the default is `~/Notas`) and drop `AETHER_NO_ROUTINES`.
+Open http://localhost:8731. That starts Aether on the demo vault shipped in this repository, with the scheduler off. The
+notes, the dossier, the opportunities and the flight references in it were produced by real agent runs. The first load
+needs internet access for Three.js, the map data and the fonts.
 
-Open http://localhost:8731. The first load needs internet access for Three.js and the fonts.
+To use your own notes, point `AETHER_VAULT` at any folder of Markdown files (the default is `~/Notas`) and drop
+`AETHER_NO_ROUTINES`. Aether adds an `Aether/` folder to the vault for its own notes and creates `Interviews/`,
+`Opportunities/` and `Travel/` as you use those screens; it does not move or rewrite anything else.
 
 To start the server at login on Linux:
 
@@ -149,7 +87,267 @@ systemctl --user enable --now aether.service
 | `AETHER_NO_ROUTINES` | unset | Set to any value to start without the scheduler |
 
 `ANTHROPIC_API_KEY` is removed from the environment before the CLI is started, so usage always goes to the subscription
-and is never billed per token.
+and is never billed per token. The interface is in English by default; the `EN | PT` switch in the header changes it to
+Portuguese.
+
+## How to use it
+
+### Home: chat with the notes
+
+![The prism pulsing while the agent answers, with the layers of the notes it read lit](docs/img/home-speaking.png)
+
+1. Type a question in the chat. The agent searches the vault, reads what matters and answers with clickable note names.
+2. Ask it to create or change a note ("add this to my reading list") and it edits the file.
+3. Click a layer of the prism, or a note in the list, to select it. Click a skill to light the notes it last touched.
+
+Each day's conversation is saved as a note, and the agent resumes it. Click the model name above the chat to switch
+between Sonnet, Opus and Fable.
+
+### Interviews
+
+![An interview process: steps as layers of a prism, the current one glowing, and the dossier on the right](docs/img/interviews.png)
+
+1. **New process**: company, role, country, currency and work mode. It starts with five default steps.
+2. Give the current step a date, and it appears on the home calendar and on the Planner.
+3. **Build dossier** sends the agent to research the company and write what it does, recent articles, a salary range
+   with sources, likely questions for the current step and questions to ask.
+4. Complete steps as they happen, and close the process with an outcome.
+
+### Opportunities
+
+![A saved search with opportunities ranked by fit, and one opened with its reason and missing data](docs/img/opportunities.png)
+
+1. Fill in the **work preferences** once: skills, seniority, minimum pay, work mode.
+2. **New search** says what you are looking for. The agent returns up to 8 opportunities ranked by fit in three levels,
+   each with the reason written out, without duplicates, and with missing data flagged.
+3. Save one, discard it for good, or turn it into an interview process. Nothing is ever sent to an employer.
+
+### Travel
+
+![A flight query in reference mode: the route of the selected reference on a world map, the references below it, the ticket and the trip cost](docs/img/travel.png)
+
+1. Fill in a query: origin, one or more destinations, dates, passengers.
+2. **Check prices** builds the Google Flights link for the trip and collects reference prices from public pages.
+3. Select a reference to draw its route on the map and estimate the whole trip: flight, stay and day to day, each part
+   with its own source ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)).
+4. Track a route with a price cap. Until a price source is connected, everything on this screen is labelled a reference.
+
+### Planner
+
+![The planner: the timer, the agent's draft of the day, the week goals, the schedule under a weather strip with the draft as dotted items, the progress of the week, the tasks and the chat](docs/img/planner.png)
+
+1. **Tasks** are the checkbox lines already in your notes: `- [ ] Write the proposal (45m) 📅 2026-11-25`. The tabs show
+   the day, the week and the tasks with no date, grouped by note. Type in "Add a task" to write a new one to the day's note.
+2. **Drag a task onto the schedule** to reserve a block of time. Drag the block to move it; the × removes it and keeps
+   the task. Interview steps and routines appear dashed and cannot be moved.
+3. **Plan my day** asks the agent for a draft built from the open tasks, the week's goals, what is already scheduled and
+   the weather. Each item shows as a dotted line on the schedule with its reason. ✓ turns it into a block, ✕ drops it,
+   and **Replan** replaces only what was not accepted.
+4. **Select a task and press Start** to run a focus cycle on it. The minutes done are written to the day's note when
+   the timer pauses, stops or ends. Checking the box completes the task in the note it came from.
+5. **Week goals**: add a goal, then drop tasks on it. Its ring fills with the share of linked tasks that are done.
+6. **The weather strip** shows temperature, chance of rain or wind across the day for the detected city, from
+   Open-Meteo; click the city to choose another. The mesh moves with the sky: rain falls over the rainy hours, a storm
+   flashes, fog fades it, and the flow speeds up with the wind.
+7. **The chat** on this screen knows the day you are looking at: "move the run to 18:30" changes the block.
+
+![The week view: seven columns with blocks and interview steps, and the chance of rain selected on the weather strip](docs/img/planner-week.png)
+
+The **week** view shows the seven days side by side; blocks can be dragged from one day to another. Past days are a
+record and cannot be changed.
+
+![The routines sheet over the schedule: three routines with their times, a pending proposal and the log of runs](docs/img/planner-routines.png)
+
+**Routines** open on a sheet over the schedule. Three run every morning, in order: saved searches, dossier refresh for
+processes with a step in the next two days, and a morning brief that opens the day's conversation and drafts the plan.
+The sheet sets each one's time, turns it on or off, runs it now, and shows what ran, the result and what it used. When a
+routine wants to change one of your notes, it leaves a **proposal** here to accept or reject. A routine missed while the
+computer was off runs once at startup.
+
+### Skills
+
+![The skills screen: skill files on the left, the instructions editor in the center, connections and recent uses on the right](docs/img/skills.png)
+
+A skill is a file of instructions in the vault: how you want a kind of work done. Write one, say when it applies, and
+the agent reads the file whenever a request matches. Each use is recorded with the notes touched.
+
+## Connections and MCP servers
+
+**None is required and none is active.** Aether works out of the box with only Claude Code's built-in tools:
+
+| The agent uses | For |
+| --- | --- |
+| `Read`, `Glob`, `Grep` | Finding and reading notes in the vault |
+| `Edit`, `Write` | Changing notes, only where the [permission mode](#agent-permission-modes) allows |
+| `WebSearch`, `WebFetch` | Company research, job listings, flight reference prices |
+
+The server starts every agent job with `--strict-mcp-config` and an empty server list, `--disable-slash-commands` and
+`--setting-sources ''`. So the MCP servers, plugins and settings configured in your own Claude Code are **not** loaded:
+an Aether job behaves the same on any machine, and a server you added for other work cannot be reached from a routine
+running unattended. There is no shell tool in any mode.
+
+The one outside service the server itself calls is [Open-Meteo](https://open-meteo.com) for the Planner's weather, which
+needs no key. It receives coordinates rounded to two decimals, or a city name, and nothing else.
+
+The connections below are designed for and listed on the Skills screen as "not connected". Each one is an MCP server or
+an API to add to the agent's allow-list when the user decides to; every screen already says what it cannot know without it.
+
+| Connection | Kind | What it would add | Until then |
+| --- | --- | --- | --- |
+| Google Calendar | MCP (claude.ai connector) | Appointments on the Planner and in the morning brief | The Planner shows interview steps and your own blocks |
+| Gmail | MCP (claude.ai connector) | Interview invitations; job and fare alert e-mails | Processes are entered by hand |
+| SerpApi | API key | Live flight prices, price history, hotel prices | Travel runs in reference mode |
+| Numbeo | API key | Day-to-day prices by city for the trip cost | Day-to-day spending is a web reference |
+| Upwork | Official MCP | Freelance search with the user's own profile | Search over public pages only |
+| Firecrawl | MCP or API key | Reading pages the built-in fetch cannot open | Built-in fetch only |
+
+The reasoning is in [ADR 0005](docs/adr/0005-few-connections-no-vector-search.md), and what has to be settled before
+wiring each one (the Upwork MCP, for instance, has tools that submit proposals) is in the [roadmap](ROADMAP.md#connections-pending).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user(["User"])
+    obsidian["Obsidian"]
+
+    subgraph machine["The user's computer"]
+        pages["Browser: six static pages<br>HTML, CSS, ES modules"]
+        server["Bun server on 127.0.0.1:8731"]
+        claude["Claude Code CLI<br>one child process per job"]
+        vault[("Vault: a folder of Markdown files")]
+    end
+
+    anthropic["Anthropic<br>subscription login"]
+    web["Public web"]
+    meteo["Open-Meteo"]
+
+    user --> pages
+    user --> obsidian
+    pages -- "JSON, NDJSON, SSE" --> server
+    server -- "reads and writes files" --> vault
+    server -- "spawns with a tool allow-list" --> claude
+    server -- "forecast" --> meteo
+    claude -- "reads, writes where allowed" --> vault
+    claude --> anthropic
+    claude -- "WebSearch, WebFetch" --> web
+    obsidian -- "edits the same files" --> vault
+    vault -. "file watcher" .-> server
+```
+
+Three parts on one machine: static pages, a small server and a folder of files. The "thinking" is done by the Claude Code
+CLI, which the server starts as a child process for each job.
+
+- **Stateless server.** Every request re-reads the files; there is no cache to invalidate and no migration to run. A
+  file watcher turns any change in the vault, by Aether, by the agent or by Obsidian, into a server-sent event, and the
+  open page reloads its data.
+- **Loopback only.** The server binds to `127.0.0.1` and rejects any request whose `Host` or `Origin` is not
+  `localhost`, which closes the door on other websites and on DNS rebinding. There is no login because there is one user
+  and one machine.
+- **One job at a time.** A single lock covers the chat, on-demand jobs and routines, so two agent processes never write
+  to the vault at once.
+
+### One chat message, end to end
+
+```mermaid
+sequenceDiagram
+    participant P as Page
+    participant S as Server
+    participant C as Claude Code CLI
+    participant V as Vault
+
+    P->>S: POST /api/chat { text, model, context of the screen }
+    S->>V: read the day's Conversation (session id)
+    S->>C: spawn claude -p --resume, tools and paths allow-listed
+    loop while the agent works
+        C->>V: Read, Grep, Edit
+        C-->>S: stream-json: text deltas and tool calls
+        S-->>P: NDJSON: text, step (which note is being read)
+        P->>P: type the reply, light the note's layer
+    end
+    C-->>S: result, session id, usage
+    S->>V: append the exchange to the Conversation note
+    S-->>P: done { cost, time }
+    V-->>S: file watcher
+    S-->>P: SSE changed, the page reloads its data
+```
+
+### Agent permission modes
+
+The agent can do real damage to personal notes, so what it may touch is not left to the prompt. Each job starts the CLI
+with an explicit tool list and an allow-list of paths, in `dontAsk` mode, where anything not on the list is denied by
+Claude Code itself.
+
+| Mode | Used by | Tools | May write to |
+| --- | --- | --- | --- |
+| **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
+| **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
+| **Read-only** | Searches, travel queries, morning brief, the plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+
+Read-only jobs end with a JSON block. The server checks every item (a link must be a link, a price a number, a plan item
+a free slot inside the day), drops what does not pass, and only then writes the note. An unattended job that wants to
+change one of the user's notes cannot: it leaves a proposal, which appends text when accepted and never rewrites.
+
+### Planning without a data file
+
+```mermaid
+flowchart LR
+    notes["Any note<br>checkbox lines with duration and date"]
+    day["Aether/Planner/2026-11-25.md<br>Tasks · Blocks · Focus · Plan"]
+    week["Aether/Planner/2026-W48.md<br>one heading per Goal"]
+    scan["Server scans checkbox lines<br>on every request"]
+    page["Planner page"]
+    agent["Agent, read-only"]
+
+    notes --> scan
+    day --> scan
+    week --> scan
+    scan --> page
+    page -- "check a box: rewrite that one line" --> notes
+    page -- "drag a task: add a Block line, tag the task with ^t-id" --> day
+    scan -- "open tasks, goals, busy times, weather" --> agent
+    agent -- "JSON draft" --> check["Server drops overlaps<br>and out-of-day items"]
+    check -- "Plan section" --> day
+    page -- "accept an item: Plan line becomes a Block" --> day
+```
+
+A block points to its task by an Obsidian block id appended to the task line, so the link survives a change of the
+task's text and still works as a link inside Obsidian. The timer runs in the browser and only the minutes done are written.
+
+### Code map
+
+| Path | Responsibility |
+| --- | --- |
+| `server/server.ts` | HTTP routing, the origin check, the file watcher and the event stream |
+| `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
+| `server/vault.ts`, `server/cards.ts` | Scanning notes, front matter, and the "card" format that keeps structured data readable |
+| `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
+| `server/career.ts`, `opportunities.ts`, `travel.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
+| `server/routines.ts` | The scheduler, the three routines, the log, proposals, menu notices |
+| `server/skills.ts`, `preferences.ts`, `i18n.ts` | Skill files and their use log, the preferences note, server-side strings |
+| `app/assets/prism.js` | The prism: Three.js, isometric camera, wave shader, glow on a second canvas |
+| `app/assets/planner.js`, `weather.js` | The Planner page and its Canvas 2D weather mesh |
+| `app/assets/map.js` | The Travel map: Canvas 2D land mesh from Natural Earth, SVG route |
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full picture: the scheduler's state machine, the data model and the
+lifecycle of an opportunity. The routes are in [docs/API.md](docs/API.md), the file formats in
+[docs/VAULT.md](docs/VAULT.md) and the vocabulary in [GLOSSARY.md](GLOSSARY.md).
+
+## Decisions
+
+Each one records the alternatives that were turned down and why.
+
+| ADR | Decision |
+| --- | --- |
+| [0001](docs/adr/0001-vault-as-the-source-of-truth.md) | The vault is the source of truth; the server keeps no database |
+| [0002](docs/adr/0002-claude-code-as-the-engine.md) | The agent is the local Claude Code CLI on a subscription, not an API |
+| [0003](docs/adr/0003-unattended-agent-writes-only-its-own-files.md) | An unattended agent writes only its own files; the rest becomes proposals |
+| [0004](docs/adr/0004-a-skill-is-a-file-not-an-agent.md) | A skill is a file of instructions, not a separate agent |
+| [0005](docs/adr/0005-few-connections-no-vector-search.md) | Few connections and no vector search to begin with |
+| [0006](docs/adr/0006-opportunities-and-travel-without-connections.md) | Opportunities and Travel work without connections and say what they cannot know |
+| [0007](docs/adr/0007-english-structure-two-ui-languages.md) | English structure in code and vault; the interface in two languages |
+| [0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md) | A trip cost is the sum of parts, each with its own source |
+| [0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md) | Planning lives in notes, in the Obsidian Tasks format |
 
 ## What was measured
 
@@ -161,23 +359,31 @@ the plan's usage limit.
 | --- | --- | --- |
 | A chat question answered from the notes | not timed | 0.02 to 0.06 |
 | Morning brief (the server gathers the facts first) | 5 s | 0.02 |
+| Plan of the day (the server gathers the facts first) | 6 s | 0.02 |
+| A Planner chat request that edited two notes | not timed | 0.17 |
 | Flight query, 2 destinations, 6 references returned | 36 s | 0.11 |
 | Opportunity search, 2 results returned | 39 s | 0.13 |
 | Interview dossier, written to the vault | 41 s and 48 s | 0.15 |
 
-The dossier figure is why the dossier routine only runs in the two days before a dated interview step instead of daily.
+Two design choices came from these numbers. The brief and the plan are fast and cheap because the server computes the
+facts and the agent only prioritizes. The dossier routine runs only in the two days before a dated interview step
+instead of daily.
 
 ## Limitations
 
-- **No connections are wired in.** There is no calendar, no e-mail, no Upwork and no live flight prices. Those are designed
-  for and listed on the Skills screen as "off"; see the [roadmap](ROADMAP.md).
+- **No connections are wired in.** There is no calendar, no e-mail, no Upwork and no live flight prices; see
+  [Connections and MCP servers](#connections-and-mcp-servers).
 - **Web-only job search is thin.** Job sites block automated reading. A real search returned 2 listings, and the agent
   could not open either to confirm the details. The screen says so.
 - **Flight prices are references, not quotes.** In one test the cheapest reference was R$ 3,533 while the live Google
   Flights page showed R$ 4,623 for the requested dates.
-- **Tested through the API and headless screenshots.** The agent jobs, the scheduler and the permission modes were
-  exercised for real against a test vault. The screens were checked with headless Chrome captures; forms and buttons were
-  not clicked by a person in a browser during development.
+- **Tested through the API and headless screenshots.** The agent jobs, the scheduler, the permission modes, the task
+  rewrites and the plan were exercised for real against a test vault. The screens were checked with headless Chrome
+  captures; dragging and forms were not exercised by a person in a browser during development.
+- **Overlapping blocks are drawn on top of each other**, and a block's length can only be changed by the agent or in
+  the note.
+- **The morning plan may lack the weather.** A routine has no browser to ask for the location, so it uses the city in
+  the preferences or the last place the Planner asked about since the server started.
 - **Linux only so far**, single user, and the agent only works while the computer is on and the Claude login is valid.
 - **No note reader.** Clicking a note selects its layer; to read it, use Obsidian or ask the agent.
 
@@ -186,12 +392,14 @@ The dossier figure is why the dossier routine only runs in the two days before a
 | Path | Contents |
 | --- | --- |
 | `server/` | The local server: routing, the vault, the agent, and one module per feature |
-| `app/` | The six pages and their modules; `assets/prism.js` is the prism |
-| `scripts/` | One-off vault migration from the Portuguese structure to the English one |
-| `deploy/` | The systemd user unit |
+| `app/` | The six pages and their modules |
+| `demo/vault/` | A sample vault produced by real agent runs |
 | `docs/` | Architecture, API, vault layout, decision records, and the [record of the build](docs/process) |
-| `design/` | The brief and the generated images and videos the first screen was built from |
-| `Assets/` | The two original references: a hand sketch and a diagram |
+| `deploy/` | The systemd user unit |
+| `scripts/` | One-off vault migration from the Portuguese structure to the English one |
+| `design/`, `Assets/` | The brief, sketches, and the generated images and videos the screens were built from |
 
-The project was designed and built in conversation with Claude Code, phase by phase, with each phase approved before the
-next. [ROADMAP.md](ROADMAP.md) lists what is built, what was confirmed by testing and what is next.
+The project was designed and built in conversation with Claude Code, phase by phase: an interview to settle the
+vocabulary and the decisions, image and video proposals for each screen, a live page rebuilt from the chosen one, then
+the port to the real server, each phase approved before the next. [ROADMAP.md](ROADMAP.md) lists what is built, what was
+confirmed by testing and what is next.
