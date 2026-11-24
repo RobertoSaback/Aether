@@ -233,7 +233,7 @@ svg { display: block; }
 .msg a.jump:hover { background: var(--cream); color: #111; }
 
 /* ---- menu com cinco telas e pontos de Aviso ---- */
-.nav { left: 800px; }
+.nav { left: 708px; }
 .nav a i { display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 6px 1px rgba(255, 90, 67, .6); vertical-align: 1px; }
 /* ---- Propostas na tela inicial ---- */
 .imp .more.props { color: var(--red); cursor: pointer; }

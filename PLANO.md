@@ -118,8 +118,8 @@ Cada fase termina com uma aprovação do usuário.
 2. **Chat de verdade (feita e aprovada).** O Agente responde pelo Claude Code, lê e cria notas, a resposta aparece ao vivo e o Prisma brilha
    enquanto ele fala. Conversas salvas por dia.
 3. **Entrevistas (feita e aprovada).** Tela de Processos, Etapas e Dossiê.
-4. **Rotinas e Propostas (feita, aguardando aprovação).** Agendador, as duas primeiras Rotinas, tela de Rotinas, lista de Propostas, início automático.
-5. **Habilidades.** Habilidades como arquivos no Cofre e tela de Habilidades, que já lista as Conexões como "não ligada".
+4. **Rotinas e Propostas (feita e aprovada).** Agendador, as duas primeiras Rotinas, tela de Rotinas, lista de Propostas, início automático.
+5. **Habilidades (feita, aguardando aprovação).** Habilidades como arquivos no Cofre e tela de Habilidades, que já lista as Conexões como "não ligada".
 
 As Conexões ficam fora das fases, pendentes da decisão do usuário.
 
@@ -127,6 +127,7 @@ As Conexões ficam fora das fases, pendentes da decisão do usuário.
 
 - O servidor vê cada arquivo que o Agente lê ou escreve durante a resposta, e é assim que as Camadas acendem.
 - O Agente fica preso ao Cofre: nos testes, ler e escrever fora dele foi negado.
+- O Agente leu sozinho a Habilidade certa quando o pedido combinava (e nenhuma quando não combinava), depois de a regra virar obrigatória; com a regra branda ele respondia sem abrir o arquivo.
 - O Resumo da manhã levou 5 segundos e 2 centavos. O agendador disparou sozinho uma Rotina na hora marcada e não a repetiu.
 - Numa Rotina, o Agente foi barrado ao editar e ao criar notas do usuário, e conseguiu escrever em `Aether/` e num Dossiê.
 - Uma Busca de oportunidades levou 39 segundos e 13 centavos; uma Consulta de passagens, 36 segundos e 11 centavos.

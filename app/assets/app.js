@@ -13,12 +13,8 @@ const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
 // o servidor manda a nota como está no Cofre; a tela usa estes nomes
 const view = n => { const d = new Date(n.modificada); return { ...n, title: n.titulo, desc: n.resumo, when: d, date: `${pad2(d.getDate())} ${MON3[d.getMonth()]}`, day: dayKey(d) }; };
 
-// as três habilidades ainda são fixas (viram arquivos do Cofre na Fase 5); cada uma acende as notas com a tag de mesmo nome
-const SKILLS = [
-  { id: 'pesquisa', name: 'PESQUISA', verbs: ['EXPLORAR', 'ANALISAR', 'SINTETIZAR'], top: 77, layers: [] },
-  { id: 'escrita', name: 'ESCRITA', verbs: ['PLANEJAR', 'ESTRUTURAR', 'CRIAR'], top: 283, layers: [] },
-  { id: 'agenda', name: 'AGENDA', verbs: ['ORGANIZAR', 'PRIORIZAR', 'LEMBRAR'], top: 494, layers: [] },
-];
+// a coluna mostra as três Habilidades mais usadas do Cofre; cada uma acende as notas tocadas nos seus usos (e as que têm a tag com o nome dela)
+const SKILLS = [77, 283, 494].map(top => ({ id: '', name: '', verbs: [], top, layers: [] }));
 
 /* ---------------- prisma ---------------- */
 const prism = createPrism({
@@ -31,7 +27,7 @@ const state = { selected: [], skill: null, hover: -1 };
 /* ---------------- habilidades ---------------- */
 const skillsEl = $('#skills');
 SKILLS.forEach(s => {
-  const box = el('div', 'skill', `<canvas></canvas><div class="dots"></div><b>${s.name}</b><small>${s.verbs.join('<br>')}</small>`);
+  const box = el('div', 'skill', '<canvas></canvas><div class="dots"></div><b></b><small></small>');
   box.style.top = s.top + 'px';
   skillsEl.append(box);
   s.el = box;
@@ -44,7 +40,9 @@ SKILLS.forEach(s => {
     const d = el('i'); d.style.left = x + 'px'; d.style.top = y + 'px';
     $('.dots', box).append(d);
   });
-  box.addEventListener('click', () => select(s.layers, { skill: s.id }));
+  box.addEventListener('click', () => { if (s.id) select(s.layers, { skill: s.id }); });
+  box.addEventListener('dblclick', () => { if (s.id) location.href = 'habilidades#' + encodeURIComponent(s.id); });
+  box.title = 'Clique acende as notas em que esta habilidade foi usada; duplo clique abre a habilidade';
   box.addEventListener('pointerenter', () => s.mini.hover(0));
   box.addEventListener('pointerleave', () => s.mini.hover(-1));
 });
@@ -245,7 +243,15 @@ function render(novo, { fresh = null } = {}) {
   base = novo.base.map(view);
   prism.setCount(notes.length);
   stage.classList.toggle('vazio', !notes.length);
-  SKILLS.forEach(s => { s.layers = notes.map((n, i) => (n.tags.includes(s.id) ? i : -1)).filter(i => i >= 0); });
+  SKILLS.forEach((s, k) => {
+    const h = (novo.habilidades || [])[k];
+    s.id = h ? h.id : ''; s.name = h ? h.nome.toUpperCase() : '';
+    s.el.style.visibility = h ? '' : 'hidden';
+    if (!h) { s.layers = []; return; }
+    $('b', s.el).textContent = s.name; $('small', s.el).innerHTML = h.verbos.map(esc).join('<br>');
+    const tag = plain(h.nome);
+    s.layers = notes.map((n, i) => (h.notas.includes(n.id) || n.tags.some(t => plain(t) === tag) ? i : -1)).filter(i => i >= 0);
+  });
   cal.days = new Set([...notes, ...base].map(n => n.day));
   cal.steps = new Map();
   (novo.agenda || []).forEach(e => cal.steps.set(e.dia, [...(cal.steps.get(e.dia) || []), e]));
@@ -365,7 +371,8 @@ async function ask(text) {
   const bubble = el('div', 'msg ai typing', '<span>•</span><span>•</span><span>•</span>');
   msgs.append(bubble); msgs.scrollTop = msgs.scrollHeight;
   const cited = [];                                                  // ids das notas que o Agente leu, escreveu ou citou
-  const light = () => { const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length) select(l); };
+  let used = null;                                                   // a Habilidade que o Agente abriu neste trabalho, se estiver na coluna
+  const light = () => { const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length || used) select(l.length ? l : state.selected, { skill: used }); };
   let reply = '', step = '', error = '', done = null;
   const paint = () => {
     bubble.classList.toggle('typing', !reply);
@@ -383,7 +390,8 @@ async function ask(text) {
       else if (ev.tipo === 'passo') {
         const n = ev.nota && [...notes, ...base].find(k => k.id === ev.nota);
         step = n ? `${ev.acao} ${n.title}` : ev.alvo ? `${ev.acao}: ${ev.alvo}` : ev.acao;
-        if (ev.nota) { cited.push(ev.nota); light(); }
+        if (ev.habilidade) { if (SKILLS.some(k => k.id === ev.habilidade)) used = ev.habilidade; light(); }
+        else if (ev.nota) { cited.push(ev.nota); light(); }
       }
       else if (ev.tipo === 'fim') done = ev;
       else if (ev.tipo === 'erro') error = ev.texto;

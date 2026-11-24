@@ -6,6 +6,7 @@ import { COFRE, estado, criarNota } from './cofre.ts';
 import { conversa, novaConversa, perguntar, trabalhar, jsonDaResposta } from './agente.ts';
 import { preferencias, gravarPreferencias, CAMPOS } from './preferencias.ts';
 import { buscas, busca, criarBusca, mudarBusca, mudarOportunidade, pedidoDeBusca, receberBusca } from './oportunidades.ts';
+import { habilidades, criarHabilidade, mudarHabilidade, usos, CONEXOES } from './habilidades.ts';
 import { painel, mudarRotina, rodar, rodando, decidirProposta, avisos, agendar } from './rotinas.ts';
 import { consultas, consulta, criarConsulta, pedidoDeConsulta, receberConsulta, rotas, criarRota, mudarRota, linkDaRota, FONTE_DE_PRECOS } from './viagens.ts';
 import { processos, processo, criarProcesso, mudarProcesso, agenda, pedidoDeDossie, ETAPAS_PADRAO, DESFECHOS, MODALIDADES } from './carreira.ts';
@@ -48,7 +49,7 @@ Bun.serve({
     if (url.pathname.startsWith('/api/')) {
       if (!daCasa(req)) return json({ erro: 'Origem não permitida.' }, 403);
       try {
-        if (url.pathname === '/api/estado' && req.method === 'GET') return json({ ...(await estado()), agenda: await agenda() });
+        if (url.pathname === '/api/estado' && req.method === 'GET') return json({ ...(await estado()), agenda: await agenda(), habilidades: (await habilidades()).slice(0, 3).map(h => ({ id: h.id, nome: h.nome, verbos: h.verbos, usos: h.usos, notas: h.notas })) });
         if (url.pathname === '/api/notas' && req.method === 'POST') {
           if (!(req.headers.get('content-type') || '').includes('application/json')) return json({ erro: 'Envie JSON.' }, 415);
           const { titulo, texto } = await req.json();
@@ -115,6 +116,10 @@ Bun.serve({
         const mr = url.pathname.match(/^\/api\/viagens\/rotas\/([^/]+)$/);
         if (mr && req.method === 'PATCH') { const rs = await mudarRota(decodeURIComponent(mr[1]), await corpo()); return json(rs.map(r => ({ ...r, link: linkDaRota(r) }))); }
 
+        if (url.pathname === '/api/habilidades' && req.method === 'GET') return json({ habilidades: await habilidades(), conexoes: CONEXOES, usos: (await usos()).slice(0, 30) });
+        if (url.pathname === '/api/habilidades' && req.method === 'POST') { const id = await criarHabilidade(await corpo()); return json({ id }, 201); }
+        const mh = url.pathname.match(/^\/api\/habilidades\/([^/]+)$/);
+        if (mh && req.method === 'PUT') { await mudarHabilidade(decodeURIComponent(mh[1]), await corpo()); return json({ ok: true }); }
         if (url.pathname === '/api/avisos' && req.method === 'GET') { const a = await avisos(); return json({ oportunidades: a.oportunidades, viagens: a.viagens, propostas: a.propostas, rotinas: a.rotinas }); }
         if (url.pathname === '/api/rotinas' && req.method === 'GET') return json(await painel());
         const mt = url.pathname.match(/^\/api\/rotinas\/([a-z]+)(\/rodar)?$/);

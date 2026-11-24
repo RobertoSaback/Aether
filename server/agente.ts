@@ -3,6 +3,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, relative, sep, isAbsolute, resolve } from 'node:path';
 import { COFRE, separar } from './cofre.ts';
+import { habilidadesEmTexto, registrarUso } from './habilidades.ts';
 
 export const MODELOS = ['sonnet', 'opus', 'fable'];
 const CLAUDE = process.env.AETHER_CLAUDE || 'claude';
@@ -76,6 +77,8 @@ function idDaNota(caminho: unknown): string | null {
 // roda o Claude Code uma vez; manda os eventos "texto" e "passo" enquanto ele trabalha e devolve o resultado
 async function executar(o: { texto: string; modelo: string; sessao?: string; sinal: AbortSignal; manda: Manda; limiteMs?: number; leitura?: boolean; mudo?: boolean; sozinho?: boolean }) {
   let resposta = '', sessao = '', erro = '', custo = 0, fim = false;
+  const lidas = new Set<string>(), tocadas = new Set<string>();   // Habilidades lidas e notas tocadas neste trabalho
+  const regras = `${REGRAS}${await habilidadesEmTexto()}\n\nHoje é ${hoje()}, ${hora()}.`;
   const args = [
     '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--model', MODELOS.includes(o.modelo) ? o.modelo : MODELOS[0],
@@ -88,7 +91,7 @@ async function executar(o: { texto: string; modelo: string; sessao?: string; sin
     '--permission-mode', 'dontAsk',
     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',     // nenhuma Conexão por enquanto
     '--disable-slash-commands', '--setting-sources', '',
-    '--append-system-prompt', `${REGRAS}\n\nHoje é ${hoje()}, ${hora()}.`,
+    '--append-system-prompt', regras,
   ];
   if (o.sessao) args.push('--resume', o.sessao);
   const env = { ...process.env };
@@ -114,7 +117,11 @@ async function executar(o: { texto: string; modelo: string; sessao?: string; sin
         if (b.type !== 'tool_use') continue;
         const acao = b.name === 'Read' ? 'lendo' : b.name === 'Edit' || b.name === 'Write' ? 'escrevendo' : b.name === 'WebSearch' ? 'pesquisando na web' : b.name === 'WebFetch' ? 'abrindo' : 'procurando nas notas';
         const alvo = b.name === 'WebSearch' ? b.input?.query : b.name === 'WebFetch' ? String(b.input?.url || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : undefined;
-        o.manda({ tipo: 'passo', acao, nota: idDaNota(b.input?.file_path), alvo });
+        const nota = idDaNota(b.input?.file_path);
+        const hab = nota?.match(/^Aether\/Habilidades\/(.+)\.md$/);
+        if (hab && hab[1] !== 'Usos') { if (b.name === 'Read') lidas.add(hab[1]); }
+        else if (nota && !nota.startsWith('Aether/')) tocadas.add(nota);
+        o.manda({ tipo: 'passo', acao: hab && b.name === 'Read' ? 'usando a habilidade' : acao, nota, alvo: hab ? hab[1] : alvo, habilidade: hab ? hab[1] : undefined });
       }
     } else if (d.type === 'result') {
       fim = true; custo = d.total_cost_usd || 0;
@@ -134,6 +141,7 @@ async function executar(o: { texto: string; modelo: string; sessao?: string; sin
     const err = (await new Response(proc.stderr).text()).trim().split('\n').pop() || '';
     erro = o.sinal.aborted ? 'Resposta interrompida.' : `O Claude Code parou sem responder (código ${codigo}). ${err}`.trim();
   }
+  if (lidas.size && !erro) { try { await registrarUso([...lidas], [...tocadas]); } catch {} }
   if (erro && /login|log in|authenticat|credential|oauth|401/i.test(erro)) erro = 'O login do Claude expirou. Abra um terminal, rode "claude" e use /login; depois tente de novo.';
   return { resposta, sessao, custo, erro };
 }

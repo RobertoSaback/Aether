@@ -4,7 +4,7 @@ Dashboard de um agente pessoal de IA. No centro, um prisma de arame onde cada no
 a selecionada brilha. À esquerda: calendário, notas importantes e andamento de projetos. À direita: notas e chat. Entre o centro
 e a direita, três habilidades em prismas pequenos.
 
-![Tela do Aether](docs/fase1.png)
+![Tela do Aether](docs/final.png)
 
 ## Como abrir
 
@@ -76,6 +76,11 @@ Para ver o que o servidor está dizendo: `journalctl --user -u aether -f`. Depoi
 - **Avisos:** um ponto vermelho no menu marca onde há novidade (oportunidades novas de aderência alta ou média, propostas
   esperando, rotina com erro).
 
+- **Habilidades** (menu do topo): cada habilidade é um arquivo de instruções em `Aether/Habilidades/`, editável na tela
+  ou no Obsidian. O agente recebe a lista e lê o arquivo sozinho quando um pedido combina com a frase "quando usar". Cada
+  uso fica registrado com as notas tocadas; a coluna da tela inicial mostra as três mais usadas, e clicar numa acende
+  essas notas no prisma. A tela também lista as Conexões e o que cada uma exige; nenhuma está ligada.
+
 ## Limites do agente
 
 O agente só alcança arquivos dentro do cofre e não tem terminal. No chat, com você presente, ele edita o que você pedir. Sozinho, numa rotina, só escreve em `Aether/` e nos Dossiês; nas buscas e consultas roda sem nenhuma ferramenta de escrita. O chat precisa do [Claude Code](https://claude.com/claude-code)
@@ -83,16 +88,17 @@ instalado e com login feito; se houver `ANTHROPIC_API_KEY` no ambiente, o servid
 
 ## O que ainda não funciona
 
-- As três habilidades são fixas e só acendem as notas com a tag de mesmo nome.
-- Clicar numa nota não abre o texto dela; "Ver todas", "Ver todos" e o menu do topo não abrem outras telas.
-- Preços atuais de passagens e acompanhamento automático de rotas: dependem de ligar uma fonte de preços.
+- Nenhuma Conexão está ligada: sem agenda do Google, sem leitura de e-mail, sem Upwork e sem preços atuais de passagens.
+- Clicar numa nota não abre o texto dela (para ler, use o Obsidian ou peça ao agente).
+- As rotinas "ligações entre notas" e "revisão semanal" ficaram para depois de medir o uso das três primeiras.
+- Só foi usado no Linux.
 
 ## Pastas
 
 | Pasta | O que tem |
 | --- | --- |
-| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code), `carreira.ts` (Processos, Etapas e Dossiês), `oportunidades.ts`, `viagens.ts`, `preferencias.ts` e `rotinas.ts` (agendador, Propostas e Avisos). |
-| `app/` | As telas: `index.html` (início), `entrevistas.html`, `oportunidades.html`, `viagens.html` e `rotinas.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
+| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code), `carreira.ts` (Processos, Etapas e Dossiês), `oportunidades.ts`, `viagens.ts`, `preferencias.ts`, `rotinas.ts` (agendador, Propostas e Avisos) e `habilidades.ts`. |
+| `app/` | As telas: `index.html` (início), `entrevistas.html`, `oportunidades.html`, `viagens.html`, `rotinas.html` e `habilidades.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
 | `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
 | `deploy/` | O serviço do systemd que inicia o Aether junto com o computador. |
 | `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |

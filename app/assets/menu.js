@@ -1,5 +1,5 @@
 // O menu do topo, igual em todas as telas, com o ponto de Aviso onde há novidade.
-const ITEMS = [['./', 'INÍCIO', null], ['entrevistas', 'ENTREVISTAS', null], ['oportunidades', 'OPORTUNIDADES', 'oportunidades'], ['viagens', 'VIAGENS', 'viagens'], ['rotinas', 'ROTINAS', 'rotinas']];
+const ITEMS = [['./', 'INÍCIO', null], ['entrevistas', 'ENTREVISTAS', null], ['oportunidades', 'OPORTUNIDADES', 'oportunidades'], ['viagens', 'VIAGENS', 'viagens'], ['rotinas', 'ROTINAS', 'rotinas'], ['habilidades', 'HABILIDADES', null]];
 const nav = document.querySelector('.nav');
 const here = location.pathname.replace(/\.html$/, '').split('/').pop() || './';
 function draw(avisos = {}) {
