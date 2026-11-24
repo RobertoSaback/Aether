@@ -1,27 +1,127 @@
 # Aether
 
-Dashboard de um agente pessoal de IA. No centro, um prisma de arame onde cada nota é uma camada; as camadas ondulam como mar e
-a selecionada brilha. À esquerda: calendário, notas importantes e andamento de projetos. À direita: notas e chat. Entre o centro
-e a direita, três habilidades em prismas pequenos.
+Aether is a personal assistant that runs entirely on your own computer: a dashboard over a folder of Markdown notes, with
+an agent that reads them, writes to them, searches the web and works on a schedule. The notes are an Obsidian vault, and
+the agent is the Claude Code CLI you already have installed.
 
-![Tela do Aether](docs/final.png)
+![The home screen: calendar, important notes and projects on the left, the prism of notes in the center, skills, the note list and the chat on the right](docs/img/home.png)
 
-## Como abrir
+## Why it is interesting
 
-Precisa do [Bun](https://bun.sh), do [Claude Code](https://claude.com/claude-code) com login feito e de um cofre de notas
-(uma pasta com arquivos `.md`, a mesma que o Obsidian abre).
+- **The vault is the only database.** Interview processes, saved job searches, flight queries, the routine log and the
+  agent's own skills are all readable Markdown notes. Everything Aether writes shows up in Obsidian, and an edit made in
+  Obsidian reaches the open page within a second. Nothing is lost if Aether is deleted.
+  ([ADR 0001](docs/adr/0001-vault-as-the-source-of-truth.md))
+- **The agent is a local CLI on a subscription, not an API key.** The server spawns `claude -p` for each job and
+  translates its `stream-json` output into a four-event stream for the browser. That gives the agent file tools and web
+  search with no integration code, and it runs on the Claude subscription the user already pays for.
+  ([ADR 0002](docs/adr/0002-claude-code-as-the-engine.md))
+- **Three permission modes, enforced by allow-lists rather than by the prompt.** In chat the agent may edit the vault.
+  Unattended, it may write only to its own folders, and anything it wants to change in the user's notes becomes a
+  proposal to accept or reject. For searches it gets no write tools at all: it returns data and the server validates and
+  writes. Each mode was tested by asking the agent to break it.
+  ([ADR 0003](docs/adr/0003-unattended-agent-writes-only-its-own-files.md))
+- **It says what it does not know.** Without a live price source, flight prices are shown in "reference mode": each
+  figure carries the page it was read on and that page's date, next to a ready-made Google Flights link for the real
+  price. Job listings mark every field the agent could not confirm.
+  ([ADR 0006](docs/adr/0006-opportunities-and-travel-without-connections.md))
+- **The prism shows the knowledge base and the agent's attention.** Each of the 30 most recent notes is a layer of a
+  wireframe prism drawn in Three.js. While the agent answers, the whole prism pulses, and the layers of the notes it is
+  reading light up as it reads them, because the server watches the CLI's tool calls.
 
-```bash
-bun server/server.ts
+## Tour
+
+### Chat with the notes
+
+![The prism pulsing while the agent answers, with the layers of the notes it read lit](docs/img/home-speaking.png)
+
+Ask a question and the agent searches the vault, reads what matters, and answers with clickable note names. It can create
+and edit notes when asked. Each day's conversation is saved as a note, and the agent resumes it.
+
+### Interviews
+
+![An interview process: steps as layers of a prism, the current one glowing, and the dossier on the right](docs/img/interviews.png)
+
+Each application is a process with ordered steps, dates and an outcome. One button sends the agent to research the
+company and write a dossier: what the company does, recent articles, a salary range with sources, likely questions for
+the current step, and questions to ask. Steps with a date appear on the home calendar.
+
+### Opportunities
+
+![A saved search with opportunities ranked by fit, and one opened with its reason and missing data](docs/img/opportunities.png)
+
+A saved search holds what you are looking for. The agent returns up to 8 opportunities ranked by fit in three levels,
+each with the reason written out, without duplicates, and with missing data flagged. Each one can be saved, discarded for
+good, or turned into an interview process. Nothing is ever sent to an employer.
+
+### Travel
+
+![A flight query in reference mode: price references as layers, the cheapest on top, and the detail with sources](docs/img/travel.png)
+
+A query builds the Google Flights link for your trip and collects reference prices from public pages. A route stores a
+trip and a price cap to watch. Until a price source is connected, everything on this screen is labelled as a reference.
+
+### Routines
+
+![The routines screen: three scheduled routines, the log of runs with duration and usage, and pending proposals](docs/img/routines.png)
+
+Three routines run every morning, in order: saved searches, dossier refresh for processes with a step in the next two
+days, and a morning brief that opens the day's conversation. The screen shows what ran, the result and what it used.
+A routine missed while the computer was off runs once at startup.
+
+### Skills
+
+![The skills screen: skill files on the left, the instructions editor in the center, connections and recent uses on the right](docs/img/skills.png)
+
+A skill is a file of instructions in the vault. The agent gets the list and reads the file when a request matches. Each
+use is recorded with the notes touched, and clicking a skill on the home screen lights those notes in the prism.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    pages["Browser: six static pages"]
+    server["Bun server on 127.0.0.1"]
+    claude["Claude Code CLI"]
+    vault[("Vault: Markdown files")]
+    obsidian["Obsidian"]
+    web["Public web"]
+
+    pages -- "JSON, NDJSON, SSE" --> server
+    server -- "reads and writes" --> vault
+    server -- "spawns per job, with a tool allow-list" --> claude
+    claude -- "reads, writes where allowed" --> vault
+    claude --> web
+    obsidian -- "edits the same files" --> vault
+    vault -. "file watcher" .-> server
 ```
 
-Depois abra http://localhost:8731. O servidor só atende a própria máquina.
+No database, no build step, no framework, no cloud component. The server has no dependencies beyond the Bun runtime; the
+pages are plain HTML, CSS and ES modules.
 
-- O cofre padrão é `~/Notas`. Para usar outro: `AETHER_COFRE=/caminho/do/cofre bun server/server.ts`.
-- Para trocar a porta: `AETHER_PORTA=9000`. Para subir sem o agendador de rotinas: `AETHER_SEM_ROTINAS=1`.
-- Precisa de internet na primeira vez: o Three.js e as fontes vêm de CDN.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full picture: a sequence diagram of one chat message, the permission
+modes, the scheduler's state machine, the data model and the lifecycle of an opportunity. The decisions are recorded in
+[docs/adr/](docs/adr), the vocabulary in [GLOSSARY.md](GLOSSARY.md), the routes in [docs/API.md](docs/API.md) and the file
+formats in [docs/VAULT.md](docs/VAULT.md).
 
-### Iniciar junto com o computador (Linux)
+## Quick start
+
+You need [Bun](https://bun.sh), [Claude Code](https://claude.com/claude-code) logged in with a Claude subscription, and a
+folder of Markdown notes.
+
+```bash
+git clone https://github.com/RobertoSaback/Aether.git
+cd Aether
+AETHER_VAULT=demo/vault AETHER_NO_ROUTINES=1 bun server/server.ts
+```
+
+That starts Aether on the demo vault shipped in this repository, with the scheduler off. The notes, the dossier, the
+opportunities and the flight references in it were produced by real agent runs. To use your own notes, point
+`AETHER_VAULT` at any folder of Markdown files (the default is `~/Notas`) and drop `AETHER_NO_ROUTINES`.
+
+Open http://localhost:8731. The first load needs internet access for Three.js and the fonts.
+
+To start the server at login on Linux:
 
 ```bash
 cp deploy/aether.service ~/.config/systemd/user/
@@ -29,80 +129,59 @@ systemctl --user daemon-reload
 systemctl --user enable --now aether.service
 ```
 
-Para ver o que o servidor está dizendo: `journalctl --user -u aether -f`. Depois de mudar o código do servidor:
-`systemctl --user restart aether`.
+### Configuration
 
-## O que funciona
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `AETHER_VAULT` | `~/Notas` | The folder of notes |
+| `AETHER_PORT` | `8731` | Port on `127.0.0.1` |
+| `AETHER_CLAUDE` | `claude` | Path to the Claude Code CLI |
+| `AETHER_NO_ROUTINES` | unset | Set to any value to start without the scheduler |
 
-- **Notas reais:** o prisma, a lista, as notas importantes e os projetos vêm do cofre. As 30 notas modificadas mais
-  recentemente são as camadas; as demais ficam na base. Editar uma nota no Obsidian atualiza a tela sozinho.
-- **Nova nota:** cria um arquivo `.md` na raiz do cofre e uma camada no topo do prisma.
-- **Prisma:** passar o mouse acende a camada; clicar seleciona.
-- **Calendário:** os pontos são os dias em que alguma nota foi modificada; clicar num dia acende as notas dele.
-- **Projetos:** toda nota com `tipo: projeto`; o andamento é a proporção de caixas `- [x]` marcadas.
-- **Notas importantes:** notas com `prioridade: alta`, `prioridade: média` ou `fixada: true`.
+`ANTHROPIC_API_KEY` is removed from the environment before the CLI is started, so usage always goes to the subscription
+and is never billed per token.
 
-- **Chat com o agente:** o chat fala com o Claude pelo Claude Code instalado na máquina, usando o login da assinatura. O
-  agente procura, lê, cria e edita notas no cofre e pesquisa na web. A resposta aparece ao vivo; enquanto ele trabalha, o
-  prisma inteiro pulsa e as camadas das notas que ele lê ou cita acendem. Esc interrompe.
-- **Conversas:** a conversa de cada dia fica em `Aether/Conversas/` no cofre e o agente lembra dela. "Nova conversa" começa
-  outra sem apagar a anterior. O botão ao lado troca o modelo (Sonnet por padrão).
+## What was measured
 
-- **Entrevistas** (menu do topo): cada candidatura é um Processo, guardado em `Entrevistas/` no cofre. As Etapas são as
-  camadas de um prisma: clicar numa a torna a atual, e dá para pôr data, renomear, reordenar, acrescentar e tirar. O
-  Processo fecha com um Desfecho (contratado, recusado ou desistência). As Etapas com data aparecem no calendário da tela
-  inicial.
-- **Dossiê:** um botão manda o agente pesquisar a empresa na web, cruzar com as suas notas e gravar o preparo no cofre:
-  a empresa, artigos e notícias, faixa salarial com fonte, perguntas prováveis para a etapa atual e o que perguntar.
+Each figure is from a single run with Claude Sonnet during development, so treat them as orders of magnitude. "Usage" is
+the cost the CLI reports for the job: what it would cost at API prices. On a subscription it is not a charge; it draws on
+the plan's usage limit.
 
-- **Oportunidades** (menu do topo): cada Busca guarda o que você procura. O agente pesquisa na web, compara com as suas
-  preferências e devolve até 8 oportunidades por aderência (alta, média, baixa, com o motivo), sem duplicatas e com os
-  dados que faltam marcados. Cada uma pode ser guardada, descartada (não volta mais) ou virar um Processo em Entrevistas.
-  Só leitura: o Aether nunca se candidata a nada.
-- **Viagens** (menu do topo): "Consultar agora" monta o link do Google Flights com a sua busca pronta e levanta preços de
-  referência em páginas públicas, cada um com fonte e data. "Acompanhar rota" guarda o trajeto e o teto e mostra como ligar
-  o alerta do Google Flights. Sem fonte de preços ligada, tudo aqui é referência, e a tela diz isso.
-- **Preferências:** o seu perfil de trabalho e os padrões de viagem ficam na nota `Aether/Preferências.md`, editável pelas
-  duas telas. Toda busca e toda consulta parte dela.
-- **Pelo chat:** pedir "procure freelas de…" ou "quanto está a passagem para…" faz o agente responder com um botão que abre
-  a tela certa já preenchida e rodando.
+| Job | Duration | Usage (USD-equivalent) |
+| --- | --- | --- |
+| A chat question answered from the notes | not timed | 0.02 to 0.06 |
+| Morning brief (the server gathers the facts first) | 5 s | 0.02 |
+| Flight query, 2 destinations, 6 references returned | 36 s | 0.11 |
+| Opportunity search, 2 results returned | 39 s | 0.13 |
+| Interview dossier, written to the vault | 41 s and 48 s | 0.15 |
 
-- **Rotinas** (menu do topo): o agente trabalha sozinho em horário marcado. Buscas de oportunidades (7h30), Dossiê em dia
-  (7h45, só para processos com etapa marcada nos próximos 2 dias) e Resumo da manhã (8h, que abre a conversa do dia). A
-  tela mostra o que rodou, o resultado e quanto pesou, e deixa mudar o horário, desligar ou rodar na hora. Uma rotina
-  perdida com o computador desligado roda uma vez ao ligar.
-- **Propostas:** numa rotina o agente não mexe nas suas notas. O que ele sugerir vira uma Proposta, que acrescenta um
-  trecho ao fim de uma nota só depois de você aceitar, na tela inicial ou na de Rotinas.
-- **Avisos:** um ponto vermelho no menu marca onde há novidade (oportunidades novas de aderência alta ou média, propostas
-  esperando, rotina com erro).
+The dossier figure is why the dossier routine only runs in the two days before a dated interview step instead of daily.
 
-- **Habilidades** (menu do topo): cada habilidade é um arquivo de instruções em `Aether/Habilidades/`, editável na tela
-  ou no Obsidian. O agente recebe a lista e lê o arquivo sozinho quando um pedido combina com a frase "quando usar". Cada
-  uso fica registrado com as notas tocadas; a coluna da tela inicial mostra as três mais usadas, e clicar numa acende
-  essas notas no prisma. A tela também lista as Conexões e o que cada uma exige; nenhuma está ligada.
+## Limitations
 
-## Limites do agente
+- **No connections are wired in.** There is no calendar, no e-mail, no Upwork and no live flight prices. Those are designed
+  for and listed on the Skills screen as "off"; see the [roadmap](ROADMAP.md).
+- **Web-only job search is thin.** Job sites block automated reading. A real search returned 2 listings, and the agent
+  could not open either to confirm the details. The screen says so.
+- **Flight prices are references, not quotes.** In one test the cheapest reference was R$ 3,533 while the live Google
+  Flights page showed R$ 4,623 for the requested dates.
+- **Tested through the API and headless screenshots.** The agent jobs, the scheduler and the permission modes were
+  exercised for real against a test vault. The screens were checked with headless Chrome captures; forms and buttons were
+  not clicked by a person in a browser during development.
+- **Linux only so far**, single user, and the agent only works while the computer is on and the Claude login is valid.
+- **No note reader.** Clicking a note selects its layer; to read it, use Obsidian or ask the agent.
 
-O agente só alcança arquivos dentro do cofre e não tem terminal. No chat, com você presente, ele edita o que você pedir. Sozinho, numa rotina, só escreve em `Aether/` e nos Dossiês; nas buscas e consultas roda sem nenhuma ferramenta de escrita. O chat precisa do [Claude Code](https://claude.com/claude-code)
-instalado e com login feito; se houver `ANTHROPIC_API_KEY` no ambiente, o servidor a ignora para não cobrar por token.
+## Repository
 
-## O que ainda não funciona
-
-- Nenhuma Conexão está ligada: sem agenda do Google, sem leitura de e-mail, sem Upwork e sem preços atuais de passagens.
-- Clicar numa nota não abre o texto dela (para ler, use o Obsidian ou peça ao agente).
-- As rotinas "ligações entre notas" e "revisão semanal" ficaram para depois de medir o uso das três primeiras.
-- Só foi usado no Linux.
-
-## Pastas
-
-| Pasta | O que tem |
+| Path | Contents |
 | --- | --- |
-| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code), `carreira.ts` (Processos, Etapas e Dossiês), `oportunidades.ts`, `viagens.ts`, `preferencias.ts`, `rotinas.ts` (agendador, Propostas e Avisos) e `habilidades.ts`. |
-| `app/` | As telas: `index.html` (início), `entrevistas.html`, `oportunidades.html`, `viagens.html`, `rotinas.html` e `habilidades.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
-| `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
-| `deploy/` | O serviço do systemd que inicia o Aether junto com o computador. |
-| `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |
-| `PLANO.md`, `GLOSSARY.md`, `docs/adr/` | O plano de desenvolvimento, o vocabulário do projeto e as decisões tomadas. |
-| `docs/` | O plano da página inicial, o registro dos passos, a comparação com a imagem de referência e uma gravação da página. |
+| `server/` | The local server: routing, the vault, the agent, and one module per feature |
+| `app/` | The six pages and their modules; `assets/prism.js` is the prism |
+| `scripts/` | One-off vault migration from the Portuguese structure to the English one |
+| `deploy/` | The systemd user unit |
+| `docs/` | Architecture, API, vault layout, decision records, and the [record of the build](docs/process) |
+| `design/` | The brief and the generated images and videos the first screen was built from |
+| `Assets/` | The two original references: a hand sketch and a diagram |
 
-As imagens e os vídeos de `design/` foram gerados por IA no canvas NeoStitch.
+The project was designed and built in conversation with Claude Code, phase by phase, with each phase approved before the
+next. [ROADMAP.md](ROADMAP.md) lists what is built, what was confirmed by testing and what is next.

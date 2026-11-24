@@ -1,0 +1,188 @@
+// Career: processes, steps and dossiers. Each process is a folder in Interviews/ with Process.md and, later, Dossier.md.
+// The server owns the format of Process.md: it reads the fields and rewrites the whole file on every change.
+import { readdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import { VAULT, split } from './vault.ts';
+import { one, fileName, writeDoc, yaml } from './cards.ts';
+import { language, t, Fail, LANGUAGE_NAME, type Lang } from './i18n.ts';
+
+const FOLDER = join(VAULT, 'Interviews');
+export const OUTCOMES = ['hired', 'rejected', 'withdrawn'];
+export const MODES = ['remote', 'hybrid', 'onsite'];
+export const defaultSteps = (lang: Lang) => t(lang, 'steps.default').split(', ');
+
+export type Step = { name: string; done: boolean; when: string };       // when: "YYYY-MM-DD", "YYYY-MM-DD HH:MM" or ""
+export type Process = {
+  id: string; company: string; role: string; country: string; currency: string; mode: string; link: string;
+  outcome: string; steps: Step[]; current: number; notes: string; created: string;
+  dossier: string | null; dossierAt: string | null;
+};
+
+// The id comes from the URL: it is only valid as the name of a direct subfolder of Interviews/.
+const validId = (id: string) => !!id && id === fileName(id) && !id.includes('..');
+const isWhen = (s: string) => /^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(s);
+
+function stepsOf(body: string): Step[] {
+  const lines: string[] = []; let inside = false;
+  for (const l of body.split('\n')) { const h = l.match(/^## (.+?)\s*$/); if (h) { inside = h[1].trim() === 'Steps'; continue; } if (inside) lines.push(l); }
+  const out: Step[] = [];
+  for (const l of lines) {
+    const m = l.match(/^\s*[-*]\s*\[( |x|X)\]\s*(.+?)\s*$/);
+    if (!m) continue;
+    const [name, when = ''] = m[2].split(/\s+·\s+/);
+    out.push({ name: name.trim(), done: m[1] !== ' ', when: isWhen(when.trim()) ? when.trim() : '' });
+  }
+  return out;
+}
+
+async function read(id: string): Promise<Process | null> {
+  let raw: string;
+  try { raw = await readFile(join(FOLDER, id, 'Process.md'), 'utf8'); } catch { return null; }
+  const { meta, body } = split(raw);
+  const steps = stepsOf(body);
+  const notes = body.match(/^## Notes[ \t]*\n([\s\S]*)$/m);
+  let dossier: string | null = null, dossierAt: string | null = null;
+  try {
+    const file = join(FOLDER, id, 'Dossier.md');
+    dossier = split(await readFile(file, 'utf8')).body.trim();
+    dossierAt = (await stat(file)).mtime.toISOString();
+  } catch {}
+  const outcome = one(meta.outcome).toLowerCase(), mode = one(meta.mode).toLowerCase();
+  return {
+    id, company: one(meta.company) || id, role: one(meta.role), country: one(meta.country), currency: one(meta.currency).toUpperCase(),
+    mode: MODES.includes(mode) ? mode : '', link: one(meta.link), outcome: OUTCOMES.includes(outcome) ? outcome : '',
+    steps, current: steps.findIndex(s => !s.done), notes: notes ? notes[1].trim() : '', created: one(meta.created), dossier, dossierAt,
+  };
+}
+
+async function write(p: Process) {
+  const lines = p.steps.map(s => `- [${s.done ? 'x' : ' '}] ${s.name}${s.when ? ` · ${s.when}` : ''}`);
+  await writeDoc(join(FOLDER, p.id, 'Process.md'), `---
+type: process
+company: ${yaml(p.company)}
+role: ${yaml(p.role)}
+country: ${p.country}
+currency: ${p.currency}
+mode: ${p.mode}
+link: ${p.link}
+outcome: ${p.outcome}
+created: ${p.created}
+tags: [career]
+---
+
+# ${p.company}${p.role ? ` — ${p.role}` : ''}
+
+Hiring process${p.role ? ` for ${p.role}` : ''} at ${p.company}. The preparation is in [[Interviews/${p.id}/Dossier|Dossier]].
+
+## Steps
+
+${lines.join('\n')}
+
+## Notes
+
+${p.notes.trim()}
+`);
+}
+
+export async function processes(): Promise<Process[]> {
+  let folders: string[] = [];
+  try { folders = (await readdir(FOLDER, { withFileTypes: true })).filter(e => e.isDirectory() && !e.name.startsWith('.')).map(e => e.name); } catch {}
+  const all = (await Promise.all(folders.map(read))).filter(Boolean) as Process[];
+  // Active ones first; inside each group, the most recently created on top.
+  return all.sort((a, b) => Number(!!a.outcome) - Number(!!b.outcome) || b.created.localeCompare(a.created));
+}
+export const process_ = (id: string) => (validId(id) ? read(id) : Promise.resolve(null));
+
+function cleanSteps(v: unknown): Step[] {
+  if (!Array.isArray(v)) throw new Fail('error.steps');
+  const out = v.map(s => ({ name: one(s?.name).replace(/·/g, '-').slice(0, 60), done: !!s?.done, when: isWhen(one(s?.when)) ? one(s.when) : '' })).filter(s => s.name);
+  if (out.length > 20) throw new Fail('error.steps_many');
+  return out;
+}
+const link = (v: unknown) => (/^https?:\/\//.test(one(v)) ? one(v).slice(0, 300) : '');
+const mode = (v: unknown) => { const m = one(v).toLowerCase(); return MODES.includes(m) ? m : ''; };
+
+export async function createProcess(d: any): Promise<Process> {
+  const company = one(d?.company).slice(0, 60), role = one(d?.role).slice(0, 80);
+  if (!company) throw new Fail('error.company');
+  const base = fileName(role ? `${company} - ${role}` : company);
+  if (!base) throw new Fail('error.company_invalid');
+  let id = base;
+  for (let k = 2; await read(id); k++) id = `${base} ${k}`;
+  await write({
+    id, company, role, country: one(d?.country).slice(0, 40), currency: one(d?.currency).toUpperCase().slice(0, 6), mode: mode(d?.mode), link: link(d?.link),
+    outcome: '', steps: defaultSteps(await language()).map(name => ({ name, done: false, when: '' })), current: 0,
+    notes: '', created: new Date().toISOString(), dossier: null, dossierAt: null,
+  });
+  return (await read(id))!;
+}
+
+export async function changeProcess(id: string, d: any): Promise<Process> {
+  const p = await process_(id);
+  if (!p) throw new Fail('error.process_missing');
+  if ('steps' in d) p.steps = cleanSteps(d.steps);
+  if ('notes' in d) p.notes = String(d.notes ?? '').replace(/\r/g, '').replace(/^## /gm, '### ').slice(0, 20000);
+  if ('outcome' in d) { const v = one(d.outcome).toLowerCase(); if (v && !OUTCOMES.includes(v)) throw new Fail('error.outcome'); p.outcome = v; }
+  for (const k of ['role', 'country'] as const) if (k in d) p[k] = one(d[k]).slice(0, 80);
+  if ('currency' in d) p.currency = one(d.currency).toUpperCase().slice(0, 6);
+  if ('mode' in d) p.mode = mode(d.mode);
+  if ('link' in d) p.link = link(d.link);
+  await write(p);
+  return (await read(id))!;
+}
+
+// The dated steps of every active process, for the calendar on the home screen.
+export async function agenda() {
+  const out: { day: string; when: string; step: string; company: string; id: string }[] = [];
+  for (const p of await processes()) {
+    if (p.outcome) continue;
+    for (const s of p.steps) if (s.when && !s.done) out.push({ day: s.when.slice(0, 10), when: s.when, step: s.name, company: p.company, id: p.id });
+  }
+  return out.sort((a, b) => a.when.localeCompare(b.when));
+}
+
+// The request the agent gets to build or update the dossier of a process.
+export function dossierPrompt(p: Process, lang: Lang): string {
+  const cur = p.current >= 0 ? p.steps[p.current] : null;
+  const file = `Interviews/${p.id}/Dossier.md`;
+  return `Build the preparation dossier for this hiring process and save it to "${file}"${p.dossier ? ' (the file already exists: read it, keep what still holds and update the rest)' : ''}.
+
+Process:
+- Company: ${p.company}
+- Role: ${p.role || '(not given)'}
+- Country: ${p.country || '(not given)'}
+- Currency: ${p.currency || '(not given)'}
+- Work mode: ${p.mode || '(not given)'}
+- Job posting: ${p.link || '(no link)'}
+- Current step: ${cur ? cur.name + (cur.when ? `, on ${cur.when}` : '') : 'all done'}
+- Steps: ${p.steps.map(s => s.name).join(', ')}
+
+How to do it:
+1. Read "Interviews/${p.id}/Process.md" (the user's notes are there) and look in the Vault for notes that help the preparation: interview questions, portfolio, projects, lessons learned.
+2. Search the web about the company${p.link ? ' and read the job posting' : ''}. A few well-chosen searches beat many.
+3. Save the file with exactly these sections. Keep the first heading as written; write the section headings and all the text in ${LANGUAGE_NAME[lang]}:
+
+# Dossier ${p.id}
+
+Updated on YYYY-MM-DD. One sentence saying what the company does.
+
+## The company
+What it does, size, product, where it stands now. 3 to 6 lines or items.
+
+## Articles and news
+3 to 6 items: - [title](link) (source, date): why it matters for the interview.
+
+## Salary range
+The range for this role${p.country ? ` in ${p.country}` : ''}${p.currency ? `, in ${p.currency}` : ''}, always stating the country, the currency, whether it is per month or per year and whether it is gross. Every number with the link to its source. If sources disagree, show both. If you find no reliable data for this company, say so and give the market range for the role, making clear that it is the market's. Never invent a number.
+
+## Likely questions
+5 to 8 questions for the current step (${cur ? cur.name : 'general'}), each with a hint for the answer that uses what is in the user's notes when there is something.
+
+## Questions to ask
+3 to 5 good questions for the user to ask this company.
+
+## Preparation
+A short list of "- [ ]" tasks for before the next step.
+
+Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]]. Do not change Process.md. When you finish, answer in the chat in two or three lines, in ${LANGUAGE_NAME[lang]}: the most important thing you found and what you could not find.`;
+}

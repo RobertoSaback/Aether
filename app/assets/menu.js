@@ -1,14 +1,30 @@
-// O menu do topo, igual em todas as telas, com o ponto de Aviso onde há novidade.
-const ITEMS = [['./', 'INÍCIO', null], ['entrevistas', 'ENTREVISTAS', null], ['oportunidades', 'OPORTUNIDADES', 'oportunidades'], ['viagens', 'VIAGENS', 'viagens'], ['rotinas', 'ROTINAS', 'rotinas'], ['habilidades', 'HABILIDADES', null]];
+// The top menu, the same on every screen: the six items, a Notice dot where something is new, and the language switch.
+import { t, lang, setLang } from './i18n.js';
+import { onVaultChange } from './common.js';
+
+// [href, i18n key, key in /api/notices that lights the dot]
+const ITEMS = [['./', 'nav.home', null], ['interviews', 'nav.interviews', null], ['opportunities', 'nav.opportunities', 'opportunities'], ['travel', 'nav.travel', 'travel'], ['routines', 'nav.routines', 'routines'], ['skills', 'nav.skills', null]];
 const nav = document.querySelector('.nav');
 const here = location.pathname.replace(/\.html$/, '').split('/').pop() || './';
-function draw(avisos = {}) {
-  nav.innerHTML = ITEMS.map(([href, name, key]) => `<a href="${href}"${(href === './' ? here === './' || here === 'index' : here === href) ? ' class="on"' : ''}>${name}${key && avisos[key] ? '<i title="Há novidade aqui"></i>' : ''}</a>`).join('');
+const isHere = href => (href === './' ? here === './' || here === 'index' : here === href);
+
+function draw(notices = {}) {
+  nav.innerHTML = ITEMS.map(([href, key, notice]) => `<a href="${href}"${isHere(href) ? ' class="on"' : ''}>${t(key)}${notice && notices[notice] ? `<i title="${t('nav.dot')}"></i>` : ''}</a>`).join('');
 }
 export async function refreshMenu() {
-  try { const a = await (await fetch('/api/avisos')).json(); draw(a); return a; } catch { draw(); return {}; }
+  try { const n = await (await fetch('/api/notices')).json(); draw(n); return n; } catch { draw(); return {}; }
 }
+
+// EN | PT, next to the connection light
+const top = document.querySelector('.top');
+if (top && !top.querySelector('.lang')) {
+  const box = document.createElement('div');
+  box.className = 'lang'; box.title = t('lang.title');
+  box.innerHTML = ['en', 'pt'].map(l => `<a data-lang="${l}"${l === lang ? ' class="on"' : ''}>${l.toUpperCase()}</a>`).join('<i></i>');
+  box.addEventListener('click', e => { const l = e.target.dataset.lang; if (l) setLang(l); });
+  top.append(box);
+}
+
 draw();
 refreshMenu();
-let quiet = null;
-new EventSource('/api/eventos').addEventListener('mudou', () => { clearTimeout(quiet); quiet = setTimeout(refreshMenu, 800); });
+onVaultChange(refreshMenu, 800);

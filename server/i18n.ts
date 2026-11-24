@@ -1,0 +1,95 @@
+// The few sentences the server itself shows the user (errors, routine log summaries, default step names), in English and Portuguese.
+// Structural text written into notes (headings, card fields) is always English; see docs/VAULT.md.
+import { join } from 'node:path';
+import { VAULT } from './vault.ts';
+import { readDoc, writeDoc, fields } from './cards.ts';
+
+export type Lang = 'en' | 'pt';
+const SETTINGS = join(VAULT, 'Aether', 'Settings.md');
+
+export async function language(): Promise<Lang> {
+  const doc = await readDoc(SETTINGS);
+  return doc && fields(doc.body)['language'] === 'pt' ? 'pt' : 'en';
+}
+export async function setLanguage(lang: unknown): Promise<Lang> {
+  const l: Lang = lang === 'pt' ? 'pt' : 'en';
+  await writeDoc(SETTINGS, `---\ntags: [aether]\n---\n\n# Settings\n\n- language: ${l}\n`);
+  return l;
+}
+export const LANGUAGE_NAME: Record<Lang, string> = { en: 'English', pt: 'Brazilian Portuguese' };
+
+const TEXT: Record<string, [string, string]> = {
+  'error.note_title': ['The note needs a title.', 'A nota precisa de um título.'],
+  'error.note_too_many': ['Too many notes already have that title.', 'Já existem notas demais com esse título.'],
+  'error.origin': ['Origin not allowed.', 'Origem não permitida.'],
+  'error.json': ['Send JSON.', 'Envie JSON.'],
+  'error.not_found': ['Not found.', 'Não existe.'],
+  'error.failed': ['Something failed.', 'Falhou.'],
+  'error.empty_message': ['Empty message.', 'Mensagem vazia.'],
+  'error.busy': ['The agent is still busy with the previous request.', 'O agente ainda está ocupado com o pedido anterior.'],
+  'error.no_claude': ['Claude Code was not found on this machine.', 'Não achei o Claude Code nesta máquina.'],
+  'error.timeout': ['The agent took more than {n} minutes and was stopped.', 'O agente demorou mais de {n} minutos e foi interrompido.'],
+  'error.no_reply': ['The agent could not answer.', 'O agente não conseguiu responder.'],
+  'error.stopped': ['Reply interrupted.', 'Resposta interrompida.'],
+  'error.exit': ['Claude Code stopped without answering (code {code}). {detail}', 'O Claude Code parou sem responder (código {code}). {detail}'],
+  'error.login': ['The Claude login expired. Open a terminal, run "claude" and use /login; then try again.', 'O login do Claude expirou. Abra um terminal, rode "claude" e use /login; depois tente de novo.'],
+  'error.bad_data': ['The agent did not return the data in the agreed format. Try running it again.', 'O agente não devolveu os dados no formato combinado. Tente rodar de novo.'],
+  'error.not_a_list': ['The agent did not return a list.', 'O agente não devolveu uma lista.'],
+  'error.process_missing': ['Process not found.', 'Processo não encontrado.'],
+  'error.company': ['Give the company name.', 'Diga o nome da empresa.'],
+  'error.company_invalid': ['Invalid company name.', 'Nome de empresa inválido.'],
+  'error.steps': ['Invalid steps.', 'Etapas inválidas.'],
+  'error.steps_many': ['Too many steps.', 'Etapas demais.'],
+  'error.outcome': ['Invalid outcome.', 'Desfecho inválido.'],
+  'error.search_missing': ['Search not found.', 'Busca não encontrada.'],
+  'error.query_text': ['Say what to look for.', 'Diga o que procurar.'],
+  'error.name': ['Invalid name.', 'Nome inválido.'],
+  'error.opportunity_missing': ['Opportunity not found.', 'Oportunidade não encontrada.'],
+  'error.state': ['Invalid state.', 'Estado inválido.'],
+  'error.query_missing': ['Query not found.', 'Consulta não encontrada.'],
+  'error.origin_missing': ['Say where you leave from.', 'Diga de onde você sai.'],
+  'error.destination_missing': ['Give at least one destination.', 'Diga pelo menos um destino.'],
+  'error.return_before': ['The return is before the departure.', 'A volta está antes da ida.'],
+  'error.route_ends': ['The route needs an origin and a destination.', 'A rota precisa de origem e destino.'],
+  'error.cap': ['Give the price cap: it decides when to notify you.', 'Diga o teto de preço: é ele que decide quando avisar.'],
+  'error.cap_invalid': ['Invalid cap.', 'Teto inválido.'],
+  'error.route_missing': ['Route not found.', 'Rota não encontrada.'],
+  'error.routine_missing': ['Routine not found.', 'Rotina não encontrada.'],
+  'error.time': ['Invalid time.', 'Hora inválida.'],
+  'error.routine_running': ['A routine is already running.', 'Já há uma rotina rodando.'],
+  'error.proposal_missing': ['Proposal not found.', 'Proposta não encontrada.'],
+  'error.proposal_decided': ['This proposal was already decided.', 'Esta proposta já foi decidida.'],
+  'error.proposal_target': ['The proposal target is not one of your notes.', 'O alvo da proposta não é uma nota sua.'],
+  'error.target_gone': ['The target note no longer exists.', 'A nota-alvo não existe mais.'],
+  'error.action': ['Invalid action.', 'Ação inválida.'],
+  'error.skill_missing': ['Skill not found.', 'Habilidade não encontrada.'],
+  'error.skill_name': ['Give the skill a name.', 'Dê um nome à habilidade.'],
+  'error.skill_exists': ['A skill with that name already exists.', 'Já existe uma habilidade com esse nome.'],
+  'error.empty_brief': ['The agent returned an empty brief.', 'O agente devolveu um resumo vazio.'],
+  'steps.default': ['Screening, Technical, Code review, Final, Offer', 'Triagem, Técnica, Code review, Final, Proposta'],
+  'skill.template': ['Write here, in direct sentences, how the agent should do this kind of work: where to start, what to check, in what format to deliver and what never to do.', 'Escreva aqui, em frases diretas, como o agente deve fazer este tipo de trabalho: por onde começar, o que conferir, em que formato entregar e o que nunca fazer.'],
+  'log.no_searches': ['No saved searches.', 'Nenhuma busca guardada.'],
+  'log.searches': ['{n} search(es), {added} new opportunity(ies).', '{n} busca(s), {added} oportunidade(s) nova(s).'],
+  'log.failures': [' Failures: {list}', ' Falhas: {list}'],
+  'log.busy_mid': ['The agent became busy in the middle of the run.', 'O agente ficou ocupado no meio da execução.'],
+  'log.no_steps': ['No step scheduled for the next {n} days.', 'Nenhuma etapa marcada para os próximos {n} dias.'],
+  'log.dossier': ['Dossier updated: {list}.', 'Dossiê atualizado: {list}.'],
+  'log.brief': ['Brief written.', 'Resumo escrito.'],
+  'log.brief_proposals': ['Brief written, with {n} proposal(s).', 'Resumo escrito, com {n} proposta(s).'],
+  'brief.title': ['Morning brief', 'Resumo da manhã'],
+  'brief.proposals': ['I left {n} proposal(s) for you to accept or reject.', 'Deixei {n} proposta(s) para você aceitar ou recusar.'],
+  'chat.no_reply': ['_(no reply)_', '_(sem resposta)_'],
+  'chat.error': ['_Error: {text}_', '_Erro: {text}_'],
+};
+// Translates a key; unknown keys come back as they are (so a plain message can pass through).
+export function t(lang: Lang, key: string, vars: Record<string, unknown> = {}): string {
+  const pair = TEXT[key];
+  const s = pair ? pair[lang === 'pt' ? 1 : 0] : key;
+  return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+}
+
+// An error whose message is a key of TEXT; the server translates it on the way out.
+export class Fail extends Error {
+  constructor(public key: string, public vars: Record<string, unknown> = {}) { super(key); }
+}
+export const say = (lang: Lang, e: any) => (e instanceof Fail ? t(lang, e.key, e.vars) : t(lang, e?.message || 'error.failed'));

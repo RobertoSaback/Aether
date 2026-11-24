@@ -1,0 +1,219 @@
+// The agent: the local Claude Code in non-interactive mode, on the user's subscription (docs/adr/0002).
+// It works inside the vault and nowhere else: it reads, creates and edits notes and searches the web. It runs no commands (docs/adr/0003).
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { join, relative, sep, isAbsolute, resolve } from 'node:path';
+import { VAULT, split } from './vault.ts';
+import { skillsAsText, recordUse } from './skills.ts';
+import { language, t, Fail, say, LANGUAGE_NAME, type Lang } from './i18n.ts';
+
+export const MODELS = ['sonnet', 'opus', 'fable'];
+const CLAUDE = process.env.AETHER_CLAUDE || 'claude';
+const LIMIT_MS = 5 * 60 * 1000;
+const FOLDER = join(VAULT, 'Aether', 'Conversations');
+const NEW = '<!-- new conversation -->';
+
+const RULES = `You are the Aether Agent, the user's personal assistant. You are inside the Vault: their folder of Markdown notes, the same one Obsidian opens.
+
+How to work:
+- Reply in the language of the user's latest message, even when the notes and the skills are written in another language. Do not announce which tools, files or skills you are about to use: start with the answer. Be direct and short: the reply shows in a narrow chat panel. Use short paragraphs and lists; never use tables or headings.
+- Before answering about what the user knows, thinks or planned, search the notes (Grep and Glob) and read the ones that matter. Do not invent the content of a note.
+- When you mention a note, write its title in double brackets, like this: [[Note title]]. The screen turns that into a link.
+- You can only reach files inside the Vault. There is no terminal.
+- Never delete notes or empty one. Only edit a note of the user when they ask.
+- New note: a .md file at the Vault root (or in the folder that makes sense), starting with "# Title". Use the header between "---" lines only when you need: "type: project", "priority: high" or "medium", "pinned: true", "tags: [a, b]".
+- Aether/Preferences.md holds the user's work profile and travel defaults: read it when the subject is work, jobs, freelance or travel.
+- Looking for jobs and freelance work, and checking flight prices, have their own screens. When the user asks for one of these, do not research it yourself: answer in one or two lines saying what will be looked for and end the reply with a line holding only the marker, exactly like this:
+  @@opportunities: what to look for, in one sentence with the criteria they gave@@
+  @@travel: origin=GRU; destinations=LIS,OPO; depart=2027-03-10; return=2027-03-24; passengers=1; cap=4500@@
+  For travel use three-letter airport codes when you know them, YYYY-MM-DD dates, and leave out what they did not say. The screen turns the marker into a button that opens the right screen already filled in.
+- The Aether/ folder is yours: Aether/Conversations keeps each day's conversation (check it when the user refers to something said before; today's may start with the morning brief, which you wrote yourself in a routine), Aether/Routines the results of routines, Aether/Proposals the changes you suggested that wait for approval.
+- For facts from outside the Vault, search the web and name the source.
+- Say what you really did: if you did not find it, say so.`;
+
+/* ---------------- the day's conversation, kept in the vault ---------------- */
+const pad = (v: number) => String(v).padStart(2, '0');
+const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const todayFile = () => join(FOLDER, `${today()}.md`);
+
+type Message = { who: 'me' | 'ai'; time: string; text: string };
+async function readConversation(): Promise<{ session: string; model: string; messages: Message[]; raw: string }> {
+  let raw = '';
+  try { raw = await readFile(todayFile(), 'utf8'); } catch { return { session: '', model: '', messages: [], raw: '' }; }
+  const { meta, body } = split(raw);
+  const current = body.slice(body.lastIndexOf(NEW) + 1);            // only what comes after the last "new conversation"
+  const messages: Message[] = [];
+  const parts = current.split(/^## (You|Aether) · (\d\d:\d\d)[ \t]*$/m);     // [before, who, time, text, who, time, text…]
+  for (let i = 1; i + 2 < parts.length; i += 3) messages.push({ who: parts[i] === 'You' ? 'me' : 'ai', time: parts[i + 1], text: parts[i + 2].trim() });
+  return { session: typeof meta.session === 'string' ? meta.session : '', model: typeof meta.model === 'string' ? meta.model : '', messages, raw };
+}
+async function writeConversation(session: string, model: string, append: string) {
+  await mkdir(FOLDER, { recursive: true });
+  const { raw } = await readConversation();
+  const body = raw ? split(raw).body : `# Conversation of ${today()}\n`;
+  await writeFile(todayFile(), `---\nsession: ${session}\nmodel: ${model}\n---\n${body.replace(/^\n+/, '\n').trimEnd()}\n${append}`);
+}
+export async function conversation() {
+  const c = await readConversation();
+  return { messages: c.messages, model: MODELS.includes(c.model) ? c.model : MODELS[0], models: MODELS, busy };
+}
+export async function newConversation() {
+  const c = await readConversation();
+  if (c.raw) await writeConversation('', c.model, `\n${NEW}\n`);
+}
+
+/* ---------------- one run of the agent ---------------- */
+export let busy = false;
+type Event = Record<string, unknown>;
+type Send = (e: Event) => void;
+
+// The path of a file the agent touched, as a note id (relative to the vault), or null when it is not a note.
+function noteId(path: unknown): string | null {
+  if (typeof path !== 'string' || !path.toLowerCase().endsWith('.md')) return null;
+  const rel = relative(VAULT, isAbsolute(path) ? path : resolve(VAULT, path));
+  if (rel.startsWith('..') || isAbsolute(rel)) return null;
+  return rel.split(sep).join('/');
+}
+
+// Runs Claude Code once; sends "text" and "step" events while it works and returns the result.
+async function run(o: { text: string; model: string; session?: string; signal: AbortSignal; send: Send; limitMs?: number; readOnly?: boolean; quiet?: boolean; unattended?: boolean; lang: Lang }) {
+  let reply = '', session = '', error = '', cost = 0, finished = false;
+  const used = new Set<string>(), touched = new Set<string>();   // skills read and notes touched in this job
+  const rules = `${RULES}${await skillsAsText()}\n\nToday is ${today()}, ${clock()}.`;
+  const args = [
+    '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+    '--model', MODELS.includes(o.model) ? o.model : MODELS[0],
+    // In read-only mode the agent does not even get the writing tools: the server writes the result.
+    '--tools', o.readOnly ? 'Read,Glob,Grep,WebSearch,WebFetch' : 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch',
+    // Unattended (in a routine) the agent only writes in its own folders and in dossiers (docs/adr/0003); in chat, anywhere in the vault.
+    '--allowedTools', ...(o.readOnly ? [] : o.unattended
+      ? [`Edit(/${VAULT}/Aether/**)`, `Write(/${VAULT}/Aether/**)`, `Edit(/${VAULT}/Interviews/**/Dossier.md)`, `Write(/${VAULT}/Interviews/**/Dossier.md)`]
+      : [`Edit(/${VAULT}/**)`, `Write(/${VAULT}/**)`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
+    '--permission-mode', 'dontAsk',
+    '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',     // no connections for now
+    '--disable-slash-commands', '--setting-sources', '',
+    '--append-system-prompt', rules,
+  ];
+  if (o.session) args.push('--resume', o.session);
+  const env = { ...process.env };
+  delete env.ANTHROPIC_API_KEY; delete env.ANTHROPIC_AUTH_TOKEN;   // with an API key the usage would be billed per token
+  let proc;
+  try { proc = Bun.spawn([CLAUDE, ...args], { cwd: VAULT, env, stdin: new Blob([o.text]), stdout: 'pipe', stderr: 'pipe' }); }
+  catch (e: any) { return { reply, session, cost, error: e?.code === 'ENOENT' ? t(o.lang, 'error.no_claude') : (e?.message || t(o.lang, 'error.failed')) }; }
+  const kill = () => { try { proc.kill(); } catch {} };
+  o.signal.addEventListener('abort', kill);
+  const limit = o.limitMs || LIMIT_MS;
+  const timer = setTimeout(() => { error = t(o.lang, 'error.timeout', { n: Math.round(limit / 60000) }); kill(); }, limit);
+
+  const handle = (line: string) => {
+    let d: any; try { d = JSON.parse(line); } catch { return; }
+    if (d.session_id) session = d.session_id;
+    if (d.type === 'stream_event') {
+      const ev = d.event;
+      if (ev?.type === 'content_block_delta' && ev.delta?.type === 'text_delta') { reply += ev.delta.text; if (!o.quiet) o.send({ type: 'text', delta: ev.delta.text }); }
+      // Between one tool and the next the agent often writes a loose sentence: separate it from what follows.
+      if (ev?.type === 'content_block_start' && ev.content_block?.type === 'text' && reply && !reply.endsWith('\n')) { reply += '\n\n'; if (!o.quiet) o.send({ type: 'text', delta: '\n\n' }); }
+    } else if (d.type === 'assistant') {
+      for (const b of d.message?.content || []) {
+        if (b.type !== 'tool_use') continue;
+        const action = b.name === 'Read' ? 'reading' : b.name === 'Edit' || b.name === 'Write' ? 'writing' : b.name === 'WebSearch' ? 'searching_web' : b.name === 'WebFetch' ? 'opening' : 'searching_notes';
+        const target = b.name === 'WebSearch' ? b.input?.query : b.name === 'WebFetch' ? String(b.input?.url || '').replace(/^https?:\/\/(www\.)?/, '').split('/')[0] : undefined;
+        const note = noteId(b.input?.file_path);
+        const skill = note?.match(/^Aether\/Skills\/(.+)\.md$/);
+        if (skill && skill[1] !== 'Uses') { if (b.name === 'Read') used.add(skill[1]); }
+        else if (note && !note.startsWith('Aether/')) touched.add(note);
+        const usingSkill = !!skill && skill[1] !== 'Uses' && b.name === 'Read';
+        o.send({ type: 'step', action: usingSkill ? 'using_skill' : action, note, target: usingSkill ? skill![1] : target, skill: usingSkill ? skill![1] : undefined });
+      }
+    } else if (d.type === 'result') {
+      finished = true; cost = d.total_cost_usd || 0;
+      if (d.is_error) error = String(d.result || t(o.lang, 'error.no_reply'));
+      else if (!reply && d.result) { reply = String(d.result); if (!o.quiet) o.send({ type: 'text', delta: reply }); }
+    }
+  };
+  const dec = new TextDecoder(); let rest = '';
+  for await (const chunk of proc.stdout as any) {
+    rest += dec.decode(chunk, { stream: true });
+    let i; while ((i = rest.indexOf('\n')) >= 0) { handle(rest.slice(0, i)); rest = rest.slice(i + 1); }
+  }
+  if (rest.trim()) handle(rest);
+  const code = await proc.exited;
+  clearTimeout(timer); o.signal.removeEventListener('abort', kill);
+  if (!finished && !error) {
+    const detail = (await new Response(proc.stderr).text()).trim().split('\n').pop() || '';
+    error = o.signal.aborted ? t(o.lang, 'error.stopped') : t(o.lang, 'error.exit', { code, detail }).trim();
+  }
+  if (used.size && !error) { try { await recordUse([...used], [...touched]); } catch {} }
+  if (error && /login|log in|authenticat|credential|oauth|401/i.test(error)) error = t(o.lang, 'error.login');
+  return { reply, session, cost, error };
+}
+
+// Wraps a run in a stream of JSON lines for the page; only one run at a time.
+function stream(work: (send: Send, lang: Lang) => Promise<void>): ReadableStream<Uint8Array> {
+  const enc = new TextEncoder();
+  return new ReadableStream({
+    async start(out) {
+      const send: Send = e => { try { out.enqueue(enc.encode(JSON.stringify(e) + '\n')); } catch {} };
+      const lang = await language();
+      if (busy) { send({ type: 'error', text: t(lang, 'error.busy') }); out.close(); return; }
+      busy = true;
+      try { await work(send, lang); }
+      catch (e: any) { send({ type: 'error', text: say(lang, e) }); }
+      finally { busy = false; try { out.close(); } catch {} }
+    },
+  });
+}
+
+/* ---------------- one chat message ---------------- */
+export function ask(text: string, model: string, signal: AbortSignal) {
+  return stream(async (send, lang) => {
+    const started = clock();
+    const c = await readConversation();
+    if (!MODELS.includes(model)) model = MODELS[0];
+    const r = await run({ text, model, session: c.session, signal, send, lang });
+    // The conversation stays in the vault even on error, so the record matches what the screen showed.
+    const block = `\n## You · ${started}\n\n${text.trim()}\n\n## Aether · ${clock()}\n\n${(r.reply.trim() || t(lang, 'chat.no_reply'))}${r.error ? `\n\n${t(lang, 'chat.error', { text: r.error })}` : ''}\n`;
+    await writeConversation(r.error && !r.reply ? c.session : r.session, model, block);
+    send(r.error ? { type: 'error', text: r.error } : { type: 'done', cost: r.cost, time: clock() });
+  });
+}
+
+/* ---------------- a one-off job (a dossier, a search, a travel query): it does not enter the conversation ---------------- */
+// readOnly: the agent only researches and returns data. after: receives the reply and may return extra fields for the "done" event.
+export function job(text: string | ((lang: Lang) => string | Promise<string>), signal: AbortSignal, o: { readOnly?: boolean; after?: (reply: string) => Promise<Record<string, unknown> | void> } = {}) {
+  return stream(async (send, lang) => {
+    const prompt = typeof text === 'function' ? await text(lang) : text;
+    const r = await run({ text: prompt, model: MODELS[0], signal, send, limitMs: 10 * 60 * 1000, readOnly: o.readOnly, quiet: o.readOnly, lang });
+    if (r.error) { send({ type: 'error', text: r.error }); return; }
+    const extra = o.after ? await o.after(r.reply) : undefined;
+    send({ type: 'done', cost: r.cost, time: clock(), ...(extra || {}) });
+  });
+}
+
+// The agent returns data as a JSON block at the end of the reply; this finds and reads it.
+export function jsonFromReply(reply: string): any {
+  const fenced = [...reply.matchAll(/```(?:json)?\s*\n([\s\S]*?)```/g)].map(m => m[1]);
+  const candidates = [...fenced.reverse(), reply.slice(Math.max(0, reply.search(/[\[{]/)))];
+  for (const c of candidates) { try { return JSON.parse(c.trim()); } catch {} }
+  throw new Fail('error.bad_data');
+}
+
+/* ---------------- the agent working alone, in a routine ---------------- */
+// Returns null when the agent is busy (the routine tries again on the next minute).
+export async function alone(text: string, o: { readOnly?: boolean } = {}): Promise<{ reply: string; error: string; cost: number } | null> {
+  if (busy) return null;
+  busy = true;
+  const lang = await language();
+  try {
+    const r = await run({ text, model: MODELS[0], signal: new AbortController().signal, send: () => {}, limitMs: 10 * 60 * 1000, readOnly: o.readOnly, unattended: !o.readOnly, quiet: true, lang });
+    return { reply: r.reply, error: r.error, cost: r.cost };
+  } catch (e: any) { return { reply: '', error: say(lang, e), cost: 0 }; }
+  finally { busy = false; }
+}
+// A message from the agent that opens the day's conversation (the morning brief).
+export async function openConversation(text: string) {
+  const c = await readConversation();
+  await writeConversation(c.session, c.model || MODELS[0], `\n## Aether · ${clock()}\n\n${text.trim()}\n`);
+}
+// What each job prompt appends so generated documents come out in the user's language.
+export const writeIn = (lang: Lang) => `Write everything the user will read in ${LANGUAGE_NAME[lang]}.`;

@@ -1,23 +1,18 @@
-// A folha de Preferências: mostra uma seção da nota Aether/Preferências.md como formulário.
-import { $, el, esc } from './comum.js';
+// The Preferences sheet: shows one section of the note Aether/Preferences.md as a form.
+import { $, el, esc, api } from './common.js';
+import { t } from './i18n.js';
 
-const TITLES = { trabalho: 'PREFERÊNCIAS DE TRABALHO', viagens: 'PREFERÊNCIAS DE VIAGEM' };
-const HELP = {
-  trabalho: 'Toda busca de oportunidades parte daqui. Cada busca pode ter ajustes próprios, que valem mais que estes.',
-  viagens: 'Toda consulta de passagens nasce com estes valores preenchidos. Você muda o que quiser em cada consulta.',
-};
-export async function loadPrefs() { return (await (await fetch('/api/preferencias')).json()); }
-// abre a folha; onSave recebe as preferências novas
+export const loadPrefs = () => api('preferences');
+// opens the sheet for 'work' or 'travel'; onSave receives the new values
 export async function openPrefs(section, onSave) {
-  const { valores, campos } = await loadPrefs();
+  const { values, fields } = await loadPrefs();
   const back = el('div', 'sheet-back');
-  const form = el('form', 'sheet', `<h2>${TITLES[section]}</h2><p>${HELP[section]} Fica guardado na nota <i>Aether/Preferências</i> do cofre.</p>`);
+  const form = el('form', 'sheet', `<h2>${t(`prefs.${section}.title`)}</h2><p>${t(`prefs.${section}.help`)} ${t('prefs.where')}</p>`);
   form.autocomplete = 'off';
-  Object.keys(campos[section]).forEach(k => {
-    const f = el('label', 'f', `<span>${esc(k)}</span><input name="${esc(k)}" value="${esc(valores[section][k] || '')}" placeholder="${esc(campos[section][k])}" maxlength="300">`);
-    form.append(f);
+  fields[section].forEach(k => {
+    form.append(el('label', 'f', `<span>${esc(t('pf.' + k))}</span><input name="${esc(k)}" value="${esc(values[section][k] || '')}" placeholder="${esc(t(`pf.${k}.hint`))}" maxlength="300">`));
   });
-  form.append(el('div', 'duo', '<button type="button" class="ghost">CANCELAR</button><button class="solid">SALVAR</button>'));
+  form.append(el('div', 'duo', `<button type="button" class="ghost">${t('common.cancel')}</button><button class="solid">${t('common.save')}</button>`));
   back.append(form);
   $('#stage').append(back);
   const close = () => back.remove();
@@ -26,10 +21,8 @@ export async function openPrefs(section, onSave) {
   form.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    const r = await fetch('/api/preferencias', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ [section]: Object.fromEntries(new FormData(form)) }) });
-    const out = await r.json();
-    close();
-    onSave?.(out.valores);
+    try { const out = await api('preferences', 'PUT', { [section]: Object.fromEntries(new FormData(form)) }); close(); onSave?.(out.values); }
+    catch (err) { alert(err.message); }
   });
   $('input', form).focus();
 }

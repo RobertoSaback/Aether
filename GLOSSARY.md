@@ -1,114 +1,112 @@
 # Aether
 
-Assistente pessoal de um usuário só, que organiza ideias sobre um cofre de notas e mostra o conhecimento como um prisma de camadas.
+A single-user personal assistant that organizes ideas on top of a vault of notes and shows that knowledge as a prism of layers.
 
 ## Language
 
-### Conhecimento
+### Knowledge
 
-**Cofre**:
-A pasta de arquivos de texto que guarda todas as notas; é a única fonte da verdade do Aether.
-_Avoid_: banco de notas, base, vault
+**Vault**:
+The folder of text files that holds every note; the only source of truth in Aether.
+_Avoid_: database, store, notes folder
 
-**Nota**:
-Um arquivo de texto do Cofre, escrito pelo usuário ou pelo Agente.
-_Avoid_: documento, item, registro
+**Note**:
+One text file in the Vault, written by the user or by the Agent.
+_Avoid_: document, item, record
 
-**Camada**:
-Uma Nota visível no Prisma. Só as notas modificadas mais recentemente viram camadas; as demais ficam na Base.
-_Avoid_: layer, fatia, nível
+**Layer**:
+A Note that is visible in the Prism. Only the most recently modified notes are layers; the rest sit in the Base.
+_Avoid_: slice, level, tier
 
-**Prisma**:
-A forma central da tela, feita de Camadas empilhadas da mais antiga (embaixo) à mais recente (em cima).
-_Avoid_: core, cubo, torre
+**Prism**:
+The central shape on screen, made of Layers stacked from the oldest (bottom) to the newest (top).
+_Avoid_: core, cube, tower
 
 **Base**:
-A parte de baixo do Prisma que representa todas as Notas que não são Camadas no momento.
-_Avoid_: arquivo, resto
+The bottom of the Prism, standing for every Note that is not a Layer right now.
+_Avoid_: archive, rest
 
-**Projeto**:
-Uma Nota marcada como projeto, cujo andamento é a proporção de tarefas concluídas dentro dela.
+**Project**:
+A Note marked as a project, whose progress is the share of completed tasks inside it.
 
-### Agente
+### Agent
 
-**Agente**:
-A parte pensante do Aether, que conversa com o usuário e executa Rotinas.
-_Avoid_: bot, assistente, IA
+**Agent**:
+The thinking part of Aether, which talks to the user and runs Routines.
+_Avoid_: bot, assistant, AI
 
-**Rotina**:
-Um trabalho que o Agente faz sozinho em horário marcado, sem o usuário presente.
-_Avoid_: job, tarefa agendada, cron
+**Routine**:
+A job the Agent does on its own at a set time, with the user absent.
+_Avoid_: job, scheduled task, cron
 
-**Proposta**:
-Uma mudança em notas do usuário sugerida pelo Agente, que só vale depois de aceita.
-_Avoid_: sugestão, pendência
+**Proposal**:
+A change to one of the user's notes suggested by the Agent, which only takes effect once accepted.
+_Avoid_: suggestion, pending change
 
-**Conversa**:
-A troca de mensagens de um dia entre o usuário e o Agente, guardada no Cofre mas nunca mostrada como Camada.
-_Avoid_: chat (é o painel), histórico, sessão
+**Conversation**:
+One day's exchange of messages between the user and the Agent, kept in the Vault but never shown as a Layer.
+_Avoid_: chat (that is the panel), history, session
 
-**Habilidade**:
-Um arquivo de instruções guardado no Cofre que ensina o Agente a fazer um tipo de trabalho e diz quais Conexões ele pode usar.
-_Avoid_: skill, agente, ferramenta, plugin
+**Skill**:
+A file of instructions kept in the Vault that teaches the Agent how to do one kind of work and names the Connections it may use.
+_Avoid_: agent, tool, plugin
 
-**Conexão**:
-Um serviço externo que o Agente alcança para ler ou agir fora do Cofre, como a agenda ou o e-mail.
-_Avoid_: MCP, integração, conector
+**Connection**:
+An outside service the Agent reaches to read or act beyond the Vault, such as a calendar or a mailbox.
+_Avoid_: MCP, integration, connector
 
-### Carreira
+**Notice**:
+Something new that Aether shows inside itself (in the menu, on the screen and in the morning brief), once per piece of news.
+_Avoid_: notification, alert, push
 
-**Processo**:
-Uma candidatura a uma vaga em uma empresa, do primeiro contato até o desfecho.
-_Avoid_: entrevista (é uma Etapa), candidatura, vaga
+**Preferences**:
+The Vault note holding the user's work profile and travel defaults, which every Search and Query starts from.
+_Avoid_: profile, settings, config
 
-**Etapa**:
-Um passo de um Processo, em ordem (por exemplo triagem, técnica, code review, final, proposta).
-_Avoid_: fase, rodada
+### Career
 
-**Dossiê**:
-O material de preparo de um Processo: artigos sobre a empresa, faixa salarial com fonte, perguntas prováveis e anotações.
-_Avoid_: pesquisa, ficha
+**Process**:
+One application to one role at one company, from first contact to its Outcome.
+_Avoid_: interview (that is a Step), application, job
 
-**Desfecho**:
-O fim de um Processo: contratado, recusado ou desistência.
-_Avoid_: status final, resultado
+**Step**:
+One stage of a Process, in order (for example screening, technical, code review, final, offer).
+_Avoid_: phase, round, stage
 
-**Oportunidade**:
-Uma vaga ou projeto freelance que o usuário ainda está avaliando; vira um Processo quando ele decide se candidatar.
-_Avoid_: vaga (é só um tipo), lead, job
+**Dossier**:
+The preparation material for a Process: articles about the company, a sourced salary range, likely questions and notes.
+_Avoid_: research, brief, file
 
-**Busca**:
-Um conjunto de critérios guardado que o Agente usa para procurar Oportunidades, junto com o que ele já achou.
-_Avoid_: alerta, filtro, pesquisa
+**Outcome**:
+How a Process ends: hired, rejected or withdrawn.
+_Avoid_: final status, result
 
-**Aderência**:
-O quanto uma Oportunidade combina com as Preferências, em três níveis (alta, média, baixa) e sempre com o motivo escrito.
-_Avoid_: nota, score, match
+**Opportunity**:
+A job or freelance project the user is still weighing; it becomes a Process when they decide to apply.
+_Avoid_: job (only one kind), lead, listing
 
-### Viagens
+**Search**:
+A saved set of criteria the Agent uses to look for Opportunities, together with what it has found so far.
+_Avoid_: alert, filter, query (that is Travel)
 
-**Consulta**:
-Uma pergunta única sobre passagens: origem, destinos, datas, passageiros e limites, respondida na hora.
-_Avoid_: busca (é de Oportunidades), cotação, pesquisa
+**Fit**:
+How well an Opportunity matches the Preferences, in three levels (high, medium, low), always with the reason written out.
+_Avoid_: score, rating, match
 
-**Rota**:
-Um trajeto que o usuário pediu para acompanhar ao longo do tempo, com um Teto.
-_Avoid_: alerta, acompanhamento, trecho
+### Travel
 
-**Teto**:
-O preço máximo que o usuário aceita pagar numa Rota ou Consulta; preço igual ou abaixo dele gera Aviso.
-_Avoid_: limite, alvo, orçamento
+**Query**:
+A one-off question about flights: origin, destinations, dates, passengers and limits, answered on the spot.
+_Avoid_: search (that is Opportunities), quote, lookup
 
-**Referência**:
-Um preço de passagem lido numa página pública, com fonte e data, que não é o preço atual.
-_Avoid_: preço, cotação, estimativa
+**Route**:
+A trip the user asked to keep watching over time, with a Cap.
+_Avoid_: alert, tracker, leg
 
-### Geral
+**Cap**:
+The highest price the user accepts on a Route or Query; a price at or below it raises a Notice.
+_Avoid_: limit, target, budget
 
-**Preferências**:
-A nota do Cofre com o perfil de trabalho e os padrões de viagem do usuário, de onde toda Busca e Consulta parte.
-_Avoid_: perfil, configurações, settings
-
-**Aviso**:
-Uma novidade que o Aether mostra dentro dele mesmo (no menu, na tela e no resumo da manhã), uma vez só por novidade.
-_Avoid_: notificação, alerta, push
+**Reference**:
+A flight price read on a public page, with its source and date, which is not the current price.
+_Avoid_: price, quote, estimate

@@ -1,8 +1,8 @@
-// Prisma de camadas do Aether: cada nota é uma malha que ondula como mar.
-// Three.js, câmera ortográfica isométrica. O brilho sai num segundo canvas (2D), borrado em CSS.
+// Aether's layered prism: every note is a mesh that ripples like the sea.
+// Three.js, isometric orthographic camera. The glow is drawn on a second (2D) canvas and blurred in CSS.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
 
-const ELEV = Math.asin(0.457);   // medido na imagem: meia-altura / meia-largura do losango
+const ELEV = Math.asin(0.457);   // measured on the reference image: half-height / half-width of the rhombus
 const AZIM = Math.PI / 4;
 
 const VERT = /* glsl */`
@@ -44,8 +44,8 @@ function gridGeometry(half, n) {
     const a = -half + i * step;
     for (let j = 0; j < n; j++) {
       const b0 = -half + j * step, b1 = b0 + step;
-      pts.push(a, 0, b0, a, 0, b1);   // linhas ao longo de z
-      pts.push(b0, 0, a, b1, 0, a);   // linhas ao longo de x
+      pts.push(a, 0, b0, a, 0, b1);   // lines along z
+      pts.push(b0, 0, a, b1, 0, a);   // lines along x
     }
   }
   const g = new THREE.BufferGeometry();
@@ -53,7 +53,7 @@ function gridGeometry(half, n) {
   return g;
 }
 
-const srgb = hex => new THREE.Color(hex).convertLinearToSRGB(); // material cru: a cor vai como está no hex
+const srgb = hex => new THREE.Color(hex).convertLinearToSRGB(); // raw material: the colour goes out exactly as the hex says
 const RAMP = [[0, '#d3231a'], [0.35, '#dc4733'], [0.6, '#e88a68'], [0.8, '#f0b48c'], [1, '#f3d2a8']];
 function ramp(f) {
   for (let i = 1; i < RAMP.length; i++) {
@@ -99,7 +99,7 @@ export function createPrism(opts) {
     u.uHalf = { value: half }; u.uFill = { value: 0 };
     const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false });
     const lines = new THREE.LineSegments(geo, mat);
-    // a folha preta por baixo das linhas: cada camada esconde as de trás
+    // the black sheet under the lines: each layer hides the ones behind it
     const fu = { ...u, uFill: { value: 1 } };
     const fill = new THREE.Mesh(fillGeo, new THREE.ShaderMaterial({ uniforms: fu, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthTest: false, side: THREE.DoubleSide }));
     const mesh = new THREE.Group();
@@ -124,7 +124,7 @@ export function createPrism(opts) {
   for (let i = 0; i < count; i++) state.layers.push(makeLayer(i, yOf(i, count)));
   restyle();
 
-  // a caixa: arestas da frente fortes, as de trás fracas, e o contorno pontilhado de fora
+  // the box: strong front edges, faint back edges, and the dotted outline outside
   if (frame) {
     const y0 = -tall / 2 - pad[0], y1 = tall / 2 + pad[1], h = half;
     const c = { front: [h, h], right: [h, -h], left: [-h, h], back: [-h, -h] };
@@ -169,18 +169,18 @@ export function createPrism(opts) {
   }
   resize();
 
-  // tela (px do palco) de um ponto do mundo
+  // screen position (stage px) of a world point
   const v = new THREE.Vector3();
   function toScreen(x, y, z) {
     v.set(x, y, z).project(camera);
     return [(v.x + 1) / 2 * width, (1 - v.y) / 2 * height];
   }
-  const W = half * Math.SQRT2, H = W * Math.sin(ELEV);          // meia-largura e meia-altura do losango
+  const W = half * Math.SQRT2, H = W * Math.sin(ELEV);          // half-width and half-height of the rhombus
   const anchor = (i, side = 'right') => {
     const L = state.layers[i]; if (!L) return null;
     return side === 'right' ? toScreen(half, L.mesh.position.y, -half) : toScreen(-half, L.mesh.position.y, half);
   };
-  // a camada sob o cursor: a mais alta cujo losango contém o ponto
+  // the layer under the cursor: the topmost one whose rhombus contains the point
   function pick(px, py) {
     for (let i = state.layers.length - 1; i >= 0; i--) {
       const [sx, sy] = toScreen(0, state.layers[i].mesh.position.y, 0);
@@ -188,7 +188,7 @@ export function createPrism(opts) {
     }
     return -1;
   }
-  // ponto do plano da camada sob o cursor (inverso da projeção)
+  // the point on the layer's plane under the cursor (inverse projection)
   function unproject(px, py, y) {
     const [sx, sy] = toScreen(0, y, 0);
     const a = (px - sx) / Math.SQRT1_2, b = (py - sy) / (Math.SQRT1_2 * Math.sin(ELEV));
@@ -199,22 +199,22 @@ export function createPrism(opts) {
   function frameTick(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     state.time += dt * speed;
-    const k = 1 - Math.pow(0.001, dt);          // suavização independente de fps
+    const k = 1 - Math.pow(0.001, dt);          // smoothing that does not depend on the frame rate
     state.speak += ((state.speaking ? 1 : 0) - state.speak) * k * 0.8;
     state.layers.forEach((L, i) => {
       const sel = state.selected.has(i);
       const target = sel ? 1 : (state.hover === i ? 0.42 : 0);
       L.glow += (target - L.glow) * k * 1.6;
       const breath = sel ? 0.9 + 0.1 * Math.sin(state.time * 1.6) : 1;
-      // o Agente falando: uma onda de brilho sobe pelo prisma inteiro, por baixo do brilho das camadas acesas
+      // the agent speaking: a wave of light climbs the whole prism, underneath the glow of the lit layers
       const wave = state.speak * (0.2 + 0.16 * Math.sin(state.time * 3.4 - i * 0.6));
       L.u.uGlow.value = Math.max(L.glow * breath, wave) * L.appear;
       L.u.uAlpha.value = alpha * L.appear;
       L.u.uAmp.value = amp * (1 + 0.45 * L.glow);
       L.u.uTime.value = state.time;
-      let open = 0;                                 // a camada acesa abre espaço: as de cima sobem, as de baixo descem
+      let open = 0;                                 // a lit layer makes room: the ones above rise, the ones below sink
       state.layers.forEach((S, j) => { if (j !== i && S.glow > 0.01) open += (i > j ? spread : -spread * 0.45) * S.glow; });
-      open /= Math.max(1, state.selected.size * 0.6);   // com várias camadas acesas, cada uma abre menos, para o prisma caber na caixa
+      open /= Math.max(1, state.selected.size * 0.6);   // with several layers lit, each opens less, so the prism still fits its box
       L.mesh.position.y += (L.targetY + open - L.mesh.position.y) * k;
       L.appear += (1 - L.appear) * k * 0.7;
       if (state.mouse) {
@@ -231,7 +231,7 @@ export function createPrism(opts) {
       renderer.render(scene, camera);
       glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
       glowCtx.drawImage(renderer.domElement, 0, 0, glowCanvas.width, glowCanvas.height);
-      if (haloCtx) {                                 // o halo largo e avermelhado: a mesma imagem, tingida
+      if (haloCtx) {                                 // the wide reddish halo: the same image, tinted
         const w = glowCanvas2.width, h = glowCanvas2.height;
         haloCtx.globalCompositeOperation = 'source-over';
         haloCtx.clearRect(0, 0, w, h);
@@ -256,7 +256,7 @@ export function createPrism(opts) {
     speak(on) { state.speaking = !!on; },
     pointer(px, py) { state.mouse = px == null ? null : [px, py]; return px == null ? -1 : pick(px, py); },
     pick, anchor, toScreen, resize,
-    // onde o cursor está no prisma: a camada e o ponto (x, z) nela, de -1 a 1
+    // where the cursor is on the prism: the layer and the (x, z) point on it, from -1 to 1
     locate(px, py) {
       const i = pick(px, py); if (i < 0) return null;
       const [x, z] = unproject(px, py, state.layers[i].mesh.position.y);
@@ -270,7 +270,7 @@ export function createPrism(opts) {
       restyle();
       return n;
     },
-    // troca o número de camadas de uma vez (o Cofre mudou); as que já existem ficam onde estão
+    // sets the number of layers in one go (the vault changed); the existing ones stay where they are
     setCount(n) {
       n = Math.max(1, n);
       while (state.layers.length > n) {

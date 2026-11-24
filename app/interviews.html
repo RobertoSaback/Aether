@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title data-i18n="title.interviews">Aether — Interviews</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&family=Saira:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/interviews.css">
+<link rel="stylesheet" href="assets/flows.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <a class="logo" href="./" aria-label="Aether"><svg viewBox="0 0 16 17"><path d="M1 16.5 8 .8 15 16.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>ETHER</span></a>
+    <i class="dash"></i>
+    <div class="tagline" data-i18n="tagline">YOUR PERSONAL AI AGENT</div>
+    <nav class="nav"></nav>
+    <i class="rule"></i>
+    <div class="conn"><i></i><span id="conn" data-i18n="conn.ok">CONNECTION STABLE</span></div>
+  </header>
+
+  <!-- left: the Processes -->
+  <section class="panel procs">
+    <h2 data-i18n="int.title">PROCESSES</h2>
+    <button class="new" id="new" data-i18n="int.new">+&nbsp; NEW PROCESS</button>
+    <form class="form" id="form" autocomplete="off" hidden>
+      <input name="company" data-i18n-placeholder="int.f.company" placeholder="Company" maxlength="60" required>
+      <input name="role" data-i18n-placeholder="int.f.role" placeholder="Role" maxlength="80">
+      <div class="duo">
+        <input name="country" data-i18n-placeholder="int.f.country" placeholder="Country" maxlength="40" list="countries">
+        <input name="currency" data-i18n-placeholder="int.f.currency" placeholder="Currency" value="BRL" maxlength="6" list="currencies">
+      </div>
+      <select name="mode"><option value="remote" data-i18n="mode.remote">Remote</option><option value="hybrid" data-i18n="mode.hybrid">Hybrid</option><option value="onsite" data-i18n="mode.onsite">On-site</option></select>
+      <input name="link" data-i18n-placeholder="int.f.link" placeholder="Link to the posting (optional)" maxlength="300" type="url">
+      <div class="duo"><button type="button" class="ghost" id="cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="common.create">CREATE</button></div>
+    </form>
+    <div class="plist" id="plist"></div>
+  </section>
+
+  <!-- centre: the open Process -->
+  <section class="panel proc" id="proc">
+    <h2 id="p-company"></h2>
+    <div class="sub" id="p-role"></div>
+    <div class="state" id="p-state"></div>
+    <div class="meta" id="p-meta"></div>
+    <div class="axis-title" data-i18n="int.axis">PROCESS<br>STEPS</div>
+    <div class="acts" id="p-acts"></div>
+    <div class="ends" id="p-ends"></div>
+    <h3 data-i18n="int.notes">NOTES</h3><span class="saved" id="p-saved"></span>
+    <textarea id="p-notes" data-i18n-placeholder="int.notes.ph" placeholder="Names, impressions, what they asked, what was agreed…" spellcheck="false"></textarea>
+  </section>
+  <div class="blank" id="blank"><b data-i18n="int.blank.title">NO PROCESSES YET</b><span data-i18n="int.blank.text">Every application becomes a Process, with its Steps in order and a prep Dossier put together by the agent.<br>Start with “+ New process”.</span></div>
+
+  <canvas id="halo" class="gl halo"></canvas>
+  <canvas id="glow" class="gl glow"></canvas>
+  <canvas id="prism" class="gl"></canvas>
+  <div class="steps" id="steps"></div>
+
+  <!-- right: the Dossier -->
+  <section class="panel dossier" id="dossier">
+    <h2 data-i18n="dos.title">DOSSIER</h2>
+    <div class="sub" id="d-when"></div>
+    <button class="new" id="d-go"></button>
+    <div class="work" id="d-work" hidden></div>
+    <div class="doc" id="d-doc"></div>
+  </section>
+
+  <datalist id="currencies"><option value="BRL"><option value="USD"><option value="EUR"><option value="GBP"><option value="CAD"></datalist>
+  <datalist id="countries"></datalist>
+</div>
+<script type="module" src="assets/menu.js"></script>
+<script type="module" src="assets/interviews.js"></script>
+</body>
+</html>

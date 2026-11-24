@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title data-i18n="title.skills">Aether — Skills</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&family=Saira:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/interviews.css">
+<link rel="stylesheet" href="assets/flows.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <a class="logo" href="./" aria-label="Aether"><svg viewBox="0 0 16 17"><path d="M1 16.5 8 .8 15 16.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>ETHER</span></a>
+    <i class="dash"></i>
+    <div class="tagline" data-i18n="tagline">YOUR PERSONAL AI AGENT</div>
+    <nav class="nav"></nav>
+    <i class="rule"></i>
+    <div class="conn"><i></i><span id="conn" data-i18n="conn.ok">CONNECTION STABLE</span></div>
+  </header>
+
+  <!-- left: the Skills -->
+  <section class="panel procs">
+    <h2 data-i18n="sk.title">SKILLS</h2>
+    <button class="new" id="new" data-i18n="sk.new">+&nbsp; NEW SKILL</button>
+    <form class="form" id="form" autocomplete="off" hidden>
+      <input name="name" data-i18n-placeholder="sk.f.name" placeholder="Name (e.g. Studies)" maxlength="40" required>
+      <input name="description" data-i18n-placeholder="sk.f.description" placeholder="When to use it, in one sentence" maxlength="200">
+      <div class="duo"><button type="button" class="ghost" id="cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="common.create">CREATE</button></div>
+    </form>
+    <div class="plist" id="plist"></div>
+  </section>
+
+  <!-- centre: the open Skill -->
+  <section class="panel main" id="main">
+    <h2 id="k-name"></h2>
+    <span class="seal corner" id="k-uses"></span>
+    <form class="sform" id="sform" autocomplete="off">
+      <label class="w3"><span data-i18n="sk.l.description">WHEN TO USE (THE AGENT DECIDES BY THIS SENTENCE)</span><input name="description" maxlength="200"></label>
+      <label><span data-i18n="sk.l.verbs">THREE VERBS, FOR THE HOME SCREEN</span><input name="verbs" maxlength="60" data-i18n-placeholder="sk.l.verbs.ph" placeholder="EXPLORE, ANALYSE, SYNTHESISE"></label>
+      <label class="w2"><span data-i18n="sk.l.connections">CONNECTIONS IT MAY USE</span><div class="picks" id="k-conn"></div></label>
+      <label class="w3 grow"><span data-i18n="sk.l.instructions">INSTRUCTIONS (THE AGENT READS THIS BEFORE STARTING)</span><textarea name="instructions" spellcheck="false"></textarea></label>
+    </form>
+    <span class="saved low" id="k-saved"></span>
+    <div class="foot narrow" id="k-foot"></div>
+  </section>
+
+  <!-- right: Connections and uses -->
+  <section class="panel side" id="side">
+    <h2 data-i18n="sk.side">CONNECTIONS AND USES</h2>
+    <div class="detail tall" id="detail"></div>
+  </section>
+</div>
+<script type="module" src="assets/menu.js"></script>
+<script type="module" src="assets/skills.js"></script>
+</body>
+</html>

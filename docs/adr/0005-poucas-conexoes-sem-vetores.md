@@ -1,3 +1,0 @@
-# Poucas Conexões e nenhuma busca por vetores no começo
-
-O Agente lê e escreve notas mexendo direto nos arquivos do Cofre e pesquisa na web com a busca embutida do Claude Code; não há MCP de Obsidian nem de busca. O Aether começa sem nenhuma Conexão e precisa funcionar assim; as candidatas (Google Calendar, Gmail, Firecrawl) ficam pendentes até o usuário decidir ligá-las. Também não há índice de vetores: o Agente procura nas notas por texto. Escolhemos o mínimo porque cada Conexão é mais uma coisa que quebra e que gasta cota; a busca por texto deve ser revista quando o Cofre passar de alguns milhares de notas.

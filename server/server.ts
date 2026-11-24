@@ -1,162 +1,159 @@
-// Servidor local do Aether: serve a página (app/) e a API do Cofre. Só escuta em 127.0.0.1.
+// Aether's local server: serves the pages (app/) and the vault API. It only listens on 127.0.0.1. See docs/API.md.
 import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
-import { COFRE, estado, criarNota } from './cofre.ts';
-import { conversa, novaConversa, perguntar, trabalhar, jsonDaResposta } from './agente.ts';
-import { preferencias, gravarPreferencias, CAMPOS } from './preferencias.ts';
-import { buscas, busca, criarBusca, mudarBusca, mudarOportunidade, pedidoDeBusca, receberBusca } from './oportunidades.ts';
-import { habilidades, criarHabilidade, mudarHabilidade, usos, CONEXOES } from './habilidades.ts';
-import { painel, mudarRotina, rodar, rodando, decidirProposta, avisos, agendar } from './rotinas.ts';
-import { consultas, consulta, criarConsulta, pedidoDeConsulta, receberConsulta, rotas, criarRota, mudarRota, linkDaRota, FONTE_DE_PRECOS } from './viagens.ts';
-import { processos, processo, criarProcesso, mudarProcesso, agenda, pedidoDeDossie, ETAPAS_PADRAO, DESFECHOS, MODALIDADES } from './carreira.ts';
+import { VAULT, state, createNote } from './vault.ts';
+import { conversation, newConversation, ask, job, jsonFromReply } from './agent.ts';
+import { preferences, savePreferences, FIELDS } from './preferences.ts';
+import { searches, search, createSearch, changeSearch, changeOpportunity, searchPrompt, receiveSearch, SOURCE } from './opportunities.ts';
+import { skills, createSkill, changeSkill, uses, CONNECTIONS } from './skills.ts';
+import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
+import { queries, query, createQuery, queryPrompt, receiveQuery, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
+import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, defaultSteps, OUTCOMES, MODES } from './career.ts';
+import { language, setLanguage, say, Fail } from './i18n.ts';
 
-const PORTA = Number(process.env.AETHER_PORTA || 8731);
+const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
 
-try { if (!(await stat(COFRE)).isDirectory()) throw 0; }
-catch { console.error(`Não achei o cofre em ${COFRE}. Crie a pasta ou defina AETHER_COFRE.`); process.exit(1); }
+try { if (!(await stat(VAULT)).isDirectory()) throw 0; }
+catch { console.error(`Vault not found at ${VAULT}. Create the folder or set AETHER_VAULT.`); process.exit(1); }
 
-/* ---- avisa a página quando o Cofre muda (por exemplo, uma nota editada no Obsidian) ---- */
-const ouvintes = new Set<ReadableStreamDefaultController>();
+/* ---- tell the page when the vault changes (for example, a note edited in Obsidian) ---- */
+const listeners = new Set<ReadableStreamDefaultController>();
 const enc = new TextEncoder();
-let espera: Timer | null = null;
-watch(COFRE, { recursive: true }, (_ev, nome) => {
-  if (nome && String(nome).split(sep).some(p => p.startsWith('.'))) return;   // .obsidian e afins
-  if (espera) clearTimeout(espera);
-  espera = setTimeout(() => { for (const c of ouvintes) { try { c.enqueue(enc.encode('event: mudou\ndata: 1\n\n')); } catch { ouvintes.delete(c); } } }, 250);
+let wait: Timer | null = null;
+const tell = (text: string) => { for (const c of listeners) { try { c.enqueue(enc.encode(text)); } catch { listeners.delete(c); } } };
+watch(VAULT, { recursive: true }, (_ev, name) => {
+  if (name && String(name).split(sep).some(p => p.startsWith('.'))) return;   // .obsidian and the like
+  if (wait) clearTimeout(wait);
+  wait = setTimeout(() => tell('event: changed\ndata: 1\n\n'), 250);
 });
-setInterval(() => { for (const c of ouvintes) { try { c.enqueue(enc.encode(': vivo\n\n')); } catch { ouvintes.delete(c); } } }, 25000);
+setInterval(() => tell(': alive\n\n'), 25000);
 
-const ehJson = (req: Request) => (req.headers.get('content-type') || '').includes('application/json');
-const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const isJson = (req: Request) => (req.headers.get('content-type') || '').includes('application/json');
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const ndjson = (s: ReadableStream) => new Response(s, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
 
-// só a própria página pode falar com a API: barra outros sites e DNS rebinding
-function daCasa(req: Request): boolean {
+// Only the page itself may talk to the API: this blocks other sites and DNS rebinding.
+function local(req: Request): boolean {
   const host = (req.headers.get('host') || '').replace(/:\d+$/, '');
   if (host !== 'localhost' && host !== '127.0.0.1') return false;
-  const origem = req.headers.get('origin');
-  if (origem) { try { const h = new URL(origem).hostname; if (h !== 'localhost' && h !== '127.0.0.1') return false; } catch { return false; } }
+  const origin = req.headers.get('origin');
+  if (origin) { try { const h = new URL(origin).hostname; if (h !== 'localhost' && h !== '127.0.0.1') return false; } catch { return false; } }
   return true;
+}
+
+async function api(req: Request, url: URL): Promise<Response> {
+  const lang = await language();
+  const path = url.pathname, method = req.method;
+  const body = async () => { if (!isJson(req)) throw new Fail('error.json'); return req.json(); };
+  const missing = (key: string) => json({ error: say(lang, new Fail(key)) }, 404);
+  const id = (s: string) => decodeURIComponent(s);
+  let m: RegExpMatchArray | null;
+
+  // vault and home screen
+  if (path === '/api/state' && method === 'GET') return json({ ...(await state()), agenda: await agenda(), skills: (await skills()).slice(0, 3).map(s => ({ id: s.id, name: s.name, verbs: s.verbs, uses: s.uses, notes: s.notes })) });
+  if (path === '/api/notes' && method === 'POST') { const d = await body(); const created = await createNote(String(d.title ?? ''), String(d.text ?? '')); return json({ created, state: await state() }, 201); }
+  if (path === '/api/notices' && method === 'GET') return json(await notices());
+  if (path === '/api/settings' && method === 'GET') return json({ lang });
+  if (path === '/api/settings' && method === 'PUT') return json({ lang: await setLanguage((await body()).lang) });
+  if (path === '/api/events' && method === 'GET') {
+    let ctrl: ReadableStreamDefaultController;
+    const s = new ReadableStream({ start(c) { ctrl = c; listeners.add(c); c.enqueue(enc.encode(': connected\n\n')); }, cancel() { listeners.delete(ctrl); } });
+    return new Response(s, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
+  }
+
+  // chat
+  if (path === '/api/conversation' && method === 'GET') return json(await conversation());
+  if (path === '/api/conversation/new' && method === 'POST') { await newConversation(); return json(await conversation()); }
+  if (path === '/api/chat' && method === 'POST') {
+    const d = await body();
+    if (!String(d.text ?? '').trim()) throw new Fail('error.empty_message');
+    return ndjson(ask(String(d.text).slice(0, 8000), String(d.model ?? ''), req.signal));
+  }
+
+  // interviews
+  if (path === '/api/processes' && method === 'GET') return json({ processes: await processes(), defaults: defaultSteps(lang), outcomes: OUTCOMES, modes: MODES });
+  if (path === '/api/processes' && method === 'POST') return json(await createProcess(await body()), 201);
+  if ((m = path.match(/^\/api\/processes\/([^/]+)(\/dossier)?$/))) {
+    if (!m[2] && method === 'GET') { const p = await process_(id(m[1])); return p ? json(p) : missing('error.process_missing'); }
+    if (!m[2] && method === 'PATCH') return json(await changeProcess(id(m[1]), await body()));
+    if (m[2] && method === 'POST') {
+      const p = await process_(id(m[1]));
+      return p ? ndjson(job(l => dossierPrompt(p, l), req.signal)) : missing('error.process_missing');
+    }
+  }
+
+  // preferences
+  if (path === '/api/preferences' && method === 'GET') return json({ values: await preferences(), fields: FIELDS });
+  if (path === '/api/preferences' && method === 'PUT') return json({ values: await savePreferences(await body()), fields: FIELDS });
+
+  // opportunities
+  if (path === '/api/searches' && method === 'GET') return json({ searches: await searches(), source: SOURCE });
+  if (path === '/api/searches' && method === 'POST') return json(await createSearch(await body()), 201);
+  if ((m = path.match(/^\/api\/searches\/([^/]+)(\/run|\/opportunities)?$/))) {
+    const sid = id(m[1]);
+    if (!m[2] && method === 'PATCH') return json(await changeSearch(sid, await body()));
+    if (m[2] === '/opportunities' && method === 'PATCH') return json(await changeOpportunity(sid, await body()));
+    if (m[2] === '/run' && method === 'POST') {
+      const s = await search(sid);
+      return s ? ndjson(job(l => searchPrompt(s, l), req.signal, { readOnly: true, after: async r => receiveSearch(sid, jsonFromReply(r)) })) : missing('error.search_missing');
+    }
+  }
+
+  // travel
+  if (path === '/api/travel' && method === 'GET') return json({ queries: await queries(lang), routes: await routes(lang), priceSource: PRICE_SOURCE });
+  if (path === '/api/travel/queries' && method === 'POST') return json(await createQuery(await body(), lang), 201);
+  if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/run$/)) && method === 'POST') {
+    const qid = id(m[1]), q = await query(qid, lang);
+    return q ? ndjson(job(l => queryPrompt(q, l), req.signal, { readOnly: true, after: async r => receiveQuery(qid, jsonFromReply(r)) })) : missing('error.query_missing');
+  }
+  if (path === '/api/travel/routes' && method === 'POST') return json(await createRoute(await body(), lang), 201);
+  if ((m = path.match(/^\/api\/travel\/routes\/([^/]+)$/)) && method === 'PATCH') return json(await changeRoute(id(m[1]), await body(), lang));
+
+  // routines and proposals
+  if (path === '/api/routines' && method === 'GET') return json(await panel());
+  if ((m = path.match(/^\/api\/routines\/([a-z]+)(\/run)?$/))) {
+    if (!m[2] && method === 'PATCH') { await changeRoutine(m[1], await body()); return json(await panel()); }
+    if (m[2] && method === 'POST') {
+      if (running) return json({ error: say(lang, new Fail('error.routine_running')) }, 409);
+      // Runs in the background; the page follows it through the vault-changed event.
+      runRoutine(m[1]).then(ok => { if (!ok) console.error('routine did not start: agent busy'); }).catch(e => console.error('routine:', e));
+      await new Promise(r => setTimeout(r, 150));
+      return json(await panel(), 202);
+    }
+  }
+  if ((m = path.match(/^\/api\/proposals\/([^/]+)$/)) && method === 'POST') { await decideProposal(id(m[1]), String((await body()).action || '')); return json(await panel()); }
+
+  // skills
+  if (path === '/api/skills' && method === 'GET') return json({ skills: await skills(), connections: CONNECTIONS, uses: (await uses()).slice(0, 30) });
+  if (path === '/api/skills' && method === 'POST') return json({ id: await createSkill(await body()) }, 201);
+  if ((m = path.match(/^\/api\/skills\/([^/]+)$/)) && method === 'PUT') { await changeSkill(id(m[1]), await body()); return json({ ok: true }); }
+
+  return missing('error.not_found');
 }
 
 Bun.serve({
   hostname: '127.0.0.1',
-  port: PORTA,
+  port: PORT,
   idleTimeout: 0,
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
-      if (!daCasa(req)) return json({ erro: 'Origem não permitida.' }, 403);
-      try {
-        if (url.pathname === '/api/estado' && req.method === 'GET') return json({ ...(await estado()), agenda: await agenda(), habilidades: (await habilidades()).slice(0, 3).map(h => ({ id: h.id, nome: h.nome, verbos: h.verbos, usos: h.usos, notas: h.notas })) });
-        if (url.pathname === '/api/notas' && req.method === 'POST') {
-          if (!(req.headers.get('content-type') || '').includes('application/json')) return json({ erro: 'Envie JSON.' }, 415);
-          const { titulo, texto } = await req.json();
-          const arquivo = await criarNota(String(titulo ?? ''), String(texto ?? ''));
-          return json({ criada: arquivo, estado: await estado() }, 201);
-        }
-        if (url.pathname === '/api/conversa' && req.method === 'GET') return json(await conversa());
-        if (url.pathname === '/api/conversa/nova' && req.method === 'POST') { await novaConversa(); return json(await conversa()); }
-        if (url.pathname === '/api/chat' && req.method === 'POST') {
-          if (!(req.headers.get('content-type') || '').includes('application/json')) return json({ erro: 'Envie JSON.' }, 415);
-          const { texto, modelo } = await req.json();
-          if (!String(texto ?? '').trim()) return json({ erro: 'Mensagem vazia.' }, 400);
-          return new Response(perguntar(String(texto).slice(0, 8000), String(modelo ?? ''), req.signal), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
-        }
-        if (url.pathname === '/api/processos' && req.method === 'GET') return json({ processos: await processos(), padrao: ETAPAS_PADRAO, desfechos: DESFECHOS, modalidades: MODALIDADES });
-        if (url.pathname === '/api/processos' && req.method === 'POST') {
-          if (!ehJson(req)) return json({ erro: 'Envie JSON.' }, 415);
-          return json(await criarProcesso(await req.json()), 201);
-        }
-        const mp = url.pathname.match(/^\/api\/processos\/([^/]+)(\/dossie)?$/);
-        if (mp) {
-          const id = decodeURIComponent(mp[1]);
-          if (!mp[2] && req.method === 'GET') { const p = await processo(id); return p ? json(p) : json({ erro: 'Processo não encontrado.' }, 404); }
-          if (!mp[2] && req.method === 'PATCH') { if (!ehJson(req)) return json({ erro: 'Envie JSON.' }, 415); return json(await mudarProcesso(id, await req.json())); }
-          if (mp[2] && req.method === 'POST') {
-            const p = await processo(id);
-            if (!p) return json({ erro: 'Processo não encontrado.' }, 404);
-            return new Response(trabalhar(pedidoDeDossie(p), req.signal), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
-          }
-        }
-        const corpo = async () => { if (!ehJson(req)) throw new Error('Envie JSON.'); return req.json(); };
-        const fluxoNd = (f: ReadableStream) => new Response(f, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
-        const nd = (e: string) => { if (!e) return; throw new Error(e); };
-
-        if (url.pathname === '/api/preferencias' && req.method === 'GET') return json({ valores: await preferencias(), campos: CAMPOS });
-        if (url.pathname === '/api/preferencias' && req.method === 'PUT') return json({ valores: await gravarPreferencias(await corpo()), campos: CAMPOS });
-
-        if (url.pathname === '/api/buscas' && req.method === 'GET') return json({ buscas: await buscas(), fonte: 'busca na web' });
-        if (url.pathname === '/api/buscas' && req.method === 'POST') return json(await criarBusca(await corpo()), 201);
-        const mb = url.pathname.match(/^\/api\/buscas\/([^/]+)(\/rodar|\/oportunidades)?$/);
-        if (mb) {
-          const id = decodeURIComponent(mb[1]);
-          if (!mb[2] && req.method === 'PATCH') return json(await mudarBusca(id, await corpo()));
-          if (mb[2] === '/oportunidades' && req.method === 'PATCH') return json(await mudarOportunidade(id, await corpo()));
-          if (mb[2] === '/rodar' && req.method === 'POST') {
-            const b = await busca(id);
-            if (!b) return json({ erro: 'Busca não encontrada.' }, 404);
-            return fluxoNd(trabalhar(await pedidoDeBusca(b), req.signal, { leitura: true, depois: async (r, e) => { nd(e); return receberBusca(id, jsonDaResposta(r)); } }));
-          }
-        }
-
-        if (url.pathname === '/api/viagens' && req.method === 'GET') {
-          const rs = await rotas();
-          return json({ consultas: await consultas(), rotas: rs.map(r => ({ ...r, link: linkDaRota(r) })), fonteDePrecos: FONTE_DE_PRECOS });
-        }
-        if (url.pathname === '/api/viagens/consultas' && req.method === 'POST') return json(await criarConsulta(await corpo()), 201);
-        const mc = url.pathname.match(/^\/api\/viagens\/consultas\/([^/]+)\/rodar$/);
-        if (mc && req.method === 'POST') {
-          const id = decodeURIComponent(mc[1]), c = await consulta(id);
-          if (!c) return json({ erro: 'Consulta não encontrada.' }, 404);
-          return fluxoNd(trabalhar(await pedidoDeConsulta(c), req.signal, { leitura: true, depois: async (r, e) => { nd(e); return receberConsulta(id, jsonDaResposta(r)); } }));
-        }
-        if (url.pathname === '/api/viagens/rotas' && req.method === 'POST') { const rs = await criarRota(await corpo()); return json(rs.map(r => ({ ...r, link: linkDaRota(r) })), 201); }
-        const mr = url.pathname.match(/^\/api\/viagens\/rotas\/([^/]+)$/);
-        if (mr && req.method === 'PATCH') { const rs = await mudarRota(decodeURIComponent(mr[1]), await corpo()); return json(rs.map(r => ({ ...r, link: linkDaRota(r) }))); }
-
-        if (url.pathname === '/api/habilidades' && req.method === 'GET') return json({ habilidades: await habilidades(), conexoes: CONEXOES, usos: (await usos()).slice(0, 30) });
-        if (url.pathname === '/api/habilidades' && req.method === 'POST') { const id = await criarHabilidade(await corpo()); return json({ id }, 201); }
-        const mh = url.pathname.match(/^\/api\/habilidades\/([^/]+)$/);
-        if (mh && req.method === 'PUT') { await mudarHabilidade(decodeURIComponent(mh[1]), await corpo()); return json({ ok: true }); }
-        if (url.pathname === '/api/avisos' && req.method === 'GET') { const a = await avisos(); return json({ oportunidades: a.oportunidades, viagens: a.viagens, propostas: a.propostas, rotinas: a.rotinas }); }
-        if (url.pathname === '/api/rotinas' && req.method === 'GET') return json(await painel());
-        const mt = url.pathname.match(/^\/api\/rotinas\/([a-z]+)(\/rodar)?$/);
-        if (mt && !mt[2] && req.method === 'PATCH') { await mudarRotina(mt[1], await corpo()); return json(await painel()); }
-        if (mt && mt[2] && req.method === 'POST') {
-          if (rodando) return json({ erro: 'Já há uma rotina rodando.' }, 409);
-          // roda em segundo plano; a tela acompanha pelo aviso de mudança no Cofre
-          rodar(mt[1]).then(ok => { if (!ok) console.error('rotina não começou: agente ocupado'); }).catch(e => console.error('rotina:', e));
-          await new Promise(r => setTimeout(r, 150));
-          return json(await painel(), 202);
-        }
-        const mpp = url.pathname.match(/^\/api\/propostas\/([^/]+)$/);
-        if (mpp && req.method === 'POST') { await decidirProposta(decodeURIComponent(mpp[1]), String((await corpo()).acao || '')); return json(await painel()); }
-
-        if (url.pathname === '/api/eventos' && req.method === 'GET') {
-          let ctrl: ReadableStreamDefaultController;
-          const corpo = new ReadableStream({
-            start(c) { ctrl = c; ouvintes.add(c); c.enqueue(enc.encode(': ligado\n\n')); },
-            cancel() { ouvintes.delete(ctrl); },
-          });
-          return new Response(corpo, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });
-        }
-        return json({ erro: 'Não existe.' }, 404);
-      } catch (e: any) {
-        return json({ erro: e?.message || 'Falhou.' }, 400);
-      }
+      if (!local(req)) return json({ error: say('en', new Fail('error.origin')) }, 403);
+      try { return await api(req, url); }
+      catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Fail && e.key === 'error.json' ? 415 : 400); }
     }
-    // arquivos da página
-    let caminho = decodeURIComponent(url.pathname);
-    if (caminho.endsWith('/')) caminho += 'index.html';
-    else if (!/\.[a-z0-9]+$/i.test(caminho)) caminho += '.html';
-    const alvo = normalize(join(APP, caminho));
-    if (!alvo.startsWith(APP + sep)) return new Response('Não existe.', { status: 404 });
-    const arq = Bun.file(alvo);
-    if (!(await arq.exists())) return new Response('Não existe.', { status: 404 });
-    return new Response(arq, { headers: { 'cache-control': 'no-cache' } });
+    // the pages: "/interviews" serves interviews.html
+    let path = decodeURIComponent(url.pathname);
+    if (path.endsWith('/')) path += 'index.html';
+    else if (!/\.[a-z0-9]+$/i.test(path)) path += '.html';
+    const target = normalize(join(APP, path));
+    if (!target.startsWith(APP + sep)) return new Response('Not found.', { status: 404 });
+    const file = Bun.file(target);
+    if (!(await file.exists())) return new Response('Not found.', { status: 404 });
+    return new Response(file, { headers: { 'cache-control': 'no-cache' } });
   },
 });
-agendar();
-console.log(`Aether em http://localhost:${PORTA}  ·  cofre: ${COFRE}`);
+schedule();
+console.log(`Aether at http://localhost:${PORT}  ·  vault: ${VAULT}`);

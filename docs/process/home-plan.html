@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Plan — Aether</title>
+<style>body{background:#000;color:#efe3cf;font:15px/1.55 system-ui,sans-serif;margin:0;padding:40px;max-width:900px}h1{font-weight:400;letter-spacing:.3em;font-size:18px}li{margin:6px 0}b{color:#ff5a45;font-weight:500}small{color:#9a8f7e}</style>
+<h1>PLAN — AETHER HOME SCREEN (IMAGE AET-030 + VIDEO AET-038)</h1>
+<ol>
+<li>Background — <b>DOM</b>: pure black in CSS. Static.</li>
+<li>Header (logo, tagline, menu, "connection stable") — <b>DOM</b>: text; the connection dot pulses.</li>
+<li>Calendar — <b>DOM</b>: HTML grid. Clicking a day selects it; the arrows change the month.</li>
+<li>Important notes — <b>DOM</b>: 4 cards. Hovering or clicking lights the note's layer in the prism.</li>
+<li>Project progress — <b>DOM</b>: 3 bars. They fill on load.</li>
+<li>"Knowledge core" panel (title, counters, scale, legend, footer) — <b>DOM</b>: text and SVG. The counters follow the number of layers.</li>
+<li>Hexagonal prism with 24 mesh layers — <b>3D</b>: geometry built in Three.js, isometric camera. Each layer ripples like the sea, out of phase with the one below; the selected layer glows and breathes.</li>
+<li>Glow of the selected layer — <b>Shader</b>: bloom on a second canvas.</li>
+<li>Layer labels (6, with a guide line) — <b>DOM</b>: SVG + HTML. Clicking a label selects the layer.</li>
+<li>Skills (3 small prisms) — <b>3D</b>: the same mesh, in miniature. Clicking a skill lights the layers linked to it.</li>
+<li>Notes (list + "New note") — <b>DOM</b>: creating a note adds a row to the list and a new layer on top of the prism.</li>
+<li>Chat — <b>DOM</b>: a real input; the agent answers with canned replies and lights the layer it cites.</li>
+<li>Icons (pin, arrows, send, avatar) — <b>DOM</b>: inline SVG, a single stroke.</li>
+</ol>
+<p><b>Phase 1:</b> the prism (7) with the glow (8), alone, in place. <b>Phase 2:</b> everything else.</p>
+<p><small>Ignored from the video: the glow that blows out and erases neighbouring layers; the mesh that fuses at the top.</small></p>
