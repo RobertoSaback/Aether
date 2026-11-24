@@ -39,6 +39,7 @@ Depois abra http://localhost:8000. Precisa de internet na primeira vez: o Three.
 | `app/` | A página: `index.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
 | `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
 | `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |
-| `docs/` | O plano, o registro dos passos, a comparação com a imagem de referência e uma gravação da página. |
+| `PLANO.md`, `GLOSSARY.md`, `docs/adr/` | O plano de desenvolvimento, o vocabulário do projeto e as decisões tomadas. |
+| `docs/` | O plano da página inicial, o registro dos passos, a comparação com a imagem de referência e uma gravação da página. |
 
 As imagens e os vídeos de `design/` foram gerados por IA no canvas NeoStitch.
