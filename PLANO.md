@@ -85,9 +85,9 @@ Cada fase termina com uma aprovação do usuário.
 
 1. **Servidor e Cofre (feita e aprovada).** Criar o Cofre em `~/Notas` com as pastas e notas de exemplo. O Prisma, a lista de notas, as notas
    importantes e os Projetos mostram notas reais. "Nova nota" cria um arquivo.
-2. **Chat de verdade (feita, aguardando aprovação).** O Agente responde pelo Claude Code, lê e cria notas, a resposta aparece ao vivo e o Prisma brilha
+2. **Chat de verdade (feita e aprovada).** O Agente responde pelo Claude Code, lê e cria notas, a resposta aparece ao vivo e o Prisma brilha
    enquanto ele fala. Conversas salvas por dia.
-3. **Entrevistas.** Tela de Processos, Etapas e Dossiê.
+3. **Entrevistas (feita, aguardando aprovação).** Tela de Processos, Etapas e Dossiê.
 4. **Rotinas e Propostas.** Agendador, as duas primeiras Rotinas, tela de Rotinas, lista de Propostas, início automático.
 5. **Habilidades.** Habilidades como arquivos no Cofre e tela de Habilidades, que já lista as Conexões como "não ligada".
 
@@ -97,6 +97,7 @@ As Conexões ficam fora das fases, pendentes da decisão do usuário.
 
 - O servidor vê cada arquivo que o Agente lê ou escreve durante a resposta, e é assim que as Camadas acendem.
 - O Agente fica preso ao Cofre: nos testes, ler e escrever fora dele foi negado.
+- Montar um Dossiê levou 41 segundos e gastou o equivalente a 15 centavos de dólar da cota.
 - Uma pergunta simples ao Sonnet gastou o equivalente a 2 a 3 centavos de dólar da cota.
 
 ## A confirmar durante a construção

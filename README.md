@@ -36,6 +36,13 @@ Depois abra http://localhost:8731. O servidor só atende a própria máquina.
 - **Conversas:** a conversa de cada dia fica em `Aether/Conversas/` no cofre e o agente lembra dela. "Nova conversa" começa
   outra sem apagar a anterior. O botão ao lado troca o modelo (Sonnet por padrão).
 
+- **Entrevistas** (menu do topo): cada candidatura é um Processo, guardado em `Entrevistas/` no cofre. As Etapas são as
+  camadas de um prisma: clicar numa a torna a atual, e dá para pôr data, renomear, reordenar, acrescentar e tirar. O
+  Processo fecha com um Desfecho (contratado, recusado ou desistência). As Etapas com data aparecem no calendário da tela
+  inicial.
+- **Dossiê:** um botão manda o agente pesquisar a empresa na web, cruzar com as suas notas e gravar o preparo no cofre:
+  a empresa, artigos e notícias, faixa salarial com fonte, perguntas prováveis para a etapa atual e o que perguntar.
+
 ## Limites do agente
 
 O agente só alcança arquivos dentro do cofre e não tem terminal. O chat precisa do [Claude Code](https://claude.com/claude-code)
@@ -45,14 +52,14 @@ instalado e com login feito; se houver `ANTHROPIC_API_KEY` no ambiente, o servid
 
 - As três habilidades são fixas e só acendem as notas com a tag de mesmo nome.
 - Clicar numa nota não abre o texto dela; "Ver todas", "Ver todos" e o menu do topo não abrem outras telas.
-- Entrevistas, rotinas e propostas: fases 3 e 4 do [plano](PLANO.md).
+- Rotinas e propostas: fase 4 do [plano](PLANO.md).
 
 ## Pastas
 
 | Pasta | O que tem |
 | --- | --- |
-| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas) e `agente.ts` (o chat pelo Claude Code). |
-| `app/` | A página: `index.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
+| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code) e `carreira.ts` (Processos, Etapas e Dossiês). |
+| `app/` | As telas: `index.html` (início) e `entrevistas.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
 | `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
 | `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |
 | `PLANO.md`, `GLOSSARY.md`, `docs/adr/` | O plano de desenvolvimento, o vocabulário do projeto e as decisões tomadas. |

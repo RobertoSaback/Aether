@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Aether — Entrevistas</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&family=Saira:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/entrevistas.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <header class="top">
+    <a class="logo" href="./" aria-label="Aether"><svg viewBox="0 0 16 17"><path d="M1 16.5 8 .8 15 16.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>ETHER</span></a>
+    <i class="dash"></i>
+    <div class="tagline">SEU AGENTE PESSOAL DE IA</div>
+    <nav class="nav"><a href="./">INÍCIO</a><a class="on" href="entrevistas">ENTREVISTAS</a></nav>
+    <i class="rule"></i>
+    <div class="conn"><i></i><span id="conn">CONEXÃO ESTÁVEL</span></div>
+  </header>
+
+  <!-- esquerda: os Processos -->
+  <section class="panel procs">
+    <h2>PROCESSOS</h2>
+    <button class="new" id="novo">+&nbsp; NOVO PROCESSO</button>
+    <form class="form" id="form" autocomplete="off" hidden>
+      <input name="empresa" placeholder="Empresa" maxlength="60" required>
+      <input name="vaga" placeholder="Vaga" maxlength="80">
+      <div class="duo">
+        <input name="pais" placeholder="País" value="Brasil" maxlength="40" list="paises">
+        <input name="moeda" placeholder="Moeda" value="BRL" maxlength="6" list="moedas">
+      </div>
+      <select name="modalidade"><option value="remoto">Remoto</option><option value="híbrido">Híbrido</option><option value="presencial">Presencial</option></select>
+      <input name="link" placeholder="Link do anúncio (opcional)" maxlength="300" type="url">
+      <div class="duo"><button type="button" class="ghost" id="cancelar">CANCELAR</button><button class="solid">CRIAR</button></div>
+    </form>
+    <div class="plist" id="plist"></div>
+  </section>
+
+  <!-- centro: o Processo aberto -->
+  <section class="panel proc" id="proc">
+    <h2 id="p-empresa"></h2>
+    <div class="sub" id="p-vaga"></div>
+    <div class="state" id="p-state"></div>
+    <div class="meta" id="p-meta"></div>
+    <div class="axis-title">ETAPAS<br>DO PROCESSO</div>
+    <div class="acts" id="p-acts"></div>
+    <div class="ends" id="p-ends"></div>
+    <h3>ANOTAÇÕES</h3><span class="saved" id="p-saved"></span>
+    <textarea id="p-notes" placeholder="Nomes, impressões, o que perguntaram, o que ficou combinado…" spellcheck="false"></textarea>
+  </section>
+  <div class="vazio" id="vazio">
+    <b>NENHUM PROCESSO AINDA</b>
+    Cada candidatura vira um Processo, com as Etapas em ordem e um Dossiê de preparo montado pelo agente.<br>Comece por “+ Novo processo”.
+  </div>
+
+  <canvas id="halo" class="gl halo"></canvas>
+  <canvas id="glow" class="gl glow"></canvas>
+  <canvas id="prism" class="gl"></canvas>
+  <div class="steps" id="steps"></div>
+
+  <!-- direita: o Dossiê -->
+  <section class="panel dossie" id="dossie">
+    <h2>DOSSIÊ</h2>
+    <div class="sub" id="d-when"></div>
+    <button class="new" id="d-go">MONTAR DOSSIÊ</button>
+    <div class="work" id="d-work" hidden></div>
+    <div class="doc" id="d-doc"></div>
+  </section>
+
+  <datalist id="moedas"><option value="BRL"><option value="USD"><option value="EUR"><option value="GBP"><option value="CAD"></datalist>
+  <datalist id="paises"><option value="Brasil"><option value="Estados Unidos"><option value="Portugal"><option value="Alemanha"><option value="Reino Unido"><option value="Canadá"></datalist>
+</div>
+<script type="module" src="assets/entrevistas.js"></script>
+</body>
+</html>

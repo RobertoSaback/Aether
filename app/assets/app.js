@@ -1,18 +1,12 @@
 // Aether — a tela inicial. Os dados vêm do Cofre pelo servidor local (/api); o prisma é o prism.js.
 import { createPrism } from './prism.js';
 
-const $ = (s, el = document) => el.querySelector(s);
-const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+import { $, el, esc, plain, pad2, clock, MONTHS, MON3, fitStage, md as mdBase, readStream } from './comum.js';
 const stage = $('#stage');
 
 /* ---------------- dados ---------------- */
 // notes = as Camadas: o índice é a posição no prisma (0 = a mais antiga, embaixo). base = as notas que não couberam.
 let notes = [], base = [], dados = null;
-const MONTHS = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
-const MON3 = MONTHS.map(m => m.slice(0, 3));
-const pad2 = v => String(v).padStart(2, '0');
-const clock = (d = new Date()) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const dayKey = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 // o servidor manda a nota como está no Cofre; a tela usa estes nomes
@@ -126,15 +120,8 @@ function bind(node, id) {
 }
 
 /* ---------------- o cursor no prisma ---------------- */
-let scale = 1;
-function fit() {
-  scale = Math.min(innerWidth / 1536, innerHeight / 864);
-  stage.style.transform = `translate(${(innerWidth - 1536 * scale) / 2}px, ${(innerHeight - 864 * scale) / 2}px) scale(${scale})`;
-  prism.resize(scale);
-  SKILLS.forEach(s => s.mini.resize(scale));
-}
-addEventListener('resize', fit); fit();
-const local = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
+const getScale = fitStage(stage, k => { prism.resize(k); SKILLS.forEach(s => s.mini.resize(k)); });
+const local = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / getScale(), (e.clientY - r.top) / getScale()]; };
 
 const hit = $('#hit'), xyz = $('#xyz');
 const XYZ0 = 'X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00';
@@ -213,7 +200,7 @@ function drawStats() {
 /* ---------------- calendário (os pontos são os dias em que alguma nota foi modificada) ---------------- */
 const now = new Date();
 const TODAY = { d: now.getDate(), m: now.getMonth(), y: now.getFullYear() };
-const cal = { m: TODAY.m, y: TODAY.y, sel: { ...TODAY }, days: new Set() };
+const cal = { m: TODAY.m, y: TODAY.y, sel: { ...TODAY }, days: new Set(), steps: new Map() };   // steps: dia → Etapas de entrevista
 function drawCal() {
   $('#cal-title').textContent = `${MONTHS[cal.m]} ${cal.y}`;
   const box = $('#cal-days'); box.innerHTML = '';
@@ -228,6 +215,8 @@ function drawCal() {
     c.style.height = rows > 5 ? '31.5px' : '';
     if (m !== cal.m) c.classList.add('out');
     else if (cal.days.has(key)) c.classList.add('dot');
+    const steps = cal.steps.get(key);
+    if (steps) { c.classList.add('step'); c.title = steps.map(e => `${e.empresa}: ${e.etapa}${e.quando.length > 10 ? ' às ' + e.quando.slice(11) : ''}`).join('\n'); }
     if (d === cal.sel.d && m === cal.sel.m && y === cal.sel.y) c.classList.add('on');
     c.addEventListener('click', () => {
       cal.sel = { d, m, y };
@@ -235,6 +224,7 @@ function drawCal() {
       drawCal();
       const found = notes.map((n, i) => (n.day === key ? i : -1)).filter(i => i >= 0);
       if (found.length) select(found.slice(-3));
+      else if (steps) location.href = 'entrevistas#' + encodeURIComponent(steps[0].id);
     });
     box.append(c);
   }
@@ -256,6 +246,8 @@ function render(novo, { fresh = null } = {}) {
   stage.classList.toggle('vazio', !notes.length);
   SKILLS.forEach(s => { s.layers = notes.map((n, i) => (n.tags.includes(s.id) ? i : -1)).filter(i => i >= 0); });
   cal.days = new Set([...notes, ...base].map(n => n.day));
+  cal.steps = new Map();
+  (novo.agenda || []).forEach(e => cal.steps.set(e.dia, [...(cal.steps.get(e.dia) || []), e]));
   buildCallouts(); drawAxis(); drawImportant(); drawProjects(); drawList(fresh); drawStats(); drawCal();
   let sel = keep.map(layerOf).filter(i => i >= 0);
   if (!sel.length && first && notes.length) sel = [notes.length - 1];
@@ -313,28 +305,7 @@ function listen() {
 const msgs = $('#msgs'), chatInput = $('#chat-input'), modelEl = $('#chat-model');
 const chat = { busy: false, model: 'sonnet', models: ['sonnet'], abort: null };
 const byTitle = t => { const k = plain(t.trim()); return [...notes, ...base].find(n => plain(n.title) === k || plain(n.id.replace(/\.md$/, '').split('/').pop()) === k); };
-const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-// o Markdown que o Agente usa: negrito, código, links, [[notas]] e listas
-function inline(t) {
-  return esc(t)
-    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => { const n = byTitle(a); return n ? `<mark data-go="${esc(n.id)}">${b || a}</mark>` : `<i>${b || a}</i>`; })
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/(^|[\s(])_([^_\s][^_]*)_(?=$|[\s.,;:)!?])/g, '$1<em>$2</em>');
-}
-function md(text) {
-  const out = []; let list = null;
-  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
-  for (const raw of text.replace(/\r/g, '').split('\n')) {
-    const l = raw.trim();
-    const ul = l.match(/^[-*•]\s+(.*)$/), ol = l.match(/^\d+[.)]\s+(.*)$/), h = l.match(/^#{1,6}\s+(.*)$/);
-    if (ul || ol) { const kind = ul ? 'ul' : 'ol'; if (list !== kind) { close(); out.push(`<${kind}>`); list = kind; } out.push(`<li>${inline((ul || ol)[1])}</li>`); continue; }
-    close();
-    if (!l) continue;
-    out.push(h ? `<p><b>${inline(h[1])}</b></p>` : `<p>${inline(l)}</p>`);
-  }
-  close();
-  return out.join('');
-}
+const md = text => mdBase(text, t => byTitle(t)?.id || null);
 function fill(m, html, time) {
   m.innerHTML = `${html}${time ? `<time>${time}</time>` : ''}`;
   m.querySelectorAll('mark[data-go]').forEach(k => k.addEventListener('click', () => { const i = layerOf(k.dataset.go); if (i >= 0) select([i]); }));
@@ -390,28 +361,17 @@ async function ask(text) {
   try {
     const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto: text, modelo: chat.model }), signal: chat.abort.signal });
     if (!r.ok) throw new Error((await r.json()).erro);
-    const reader = r.body.getReader(), dec = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const { value, done: end } = await reader.read();
-      if (end) break;
-      buf += dec.decode(value, { stream: true });
-      let i;
-      while ((i = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, i); buf = buf.slice(i + 1);
-        if (!line.trim()) continue;
-        const ev = JSON.parse(line);
-        if (ev.tipo === 'texto') { reply += ev.delta; step = ''; }
-        else if (ev.tipo === 'passo') {
-          const n = ev.nota && [...notes, ...base].find(k => k.id === ev.nota);
-          step = n ? `${ev.acao} ${n.title}` : ev.acao;
-          if (ev.nota) { cited.push(ev.nota); light(); }
-        }
-        else if (ev.tipo === 'fim') done = ev;
-        else if (ev.tipo === 'erro') error = ev.texto;
-        paint();
+    await readStream(r, ev => {
+      if (ev.tipo === 'texto') { reply += ev.delta; step = ''; }
+      else if (ev.tipo === 'passo') {
+        const n = ev.nota && [...notes, ...base].find(k => k.id === ev.nota);
+        step = n ? `${ev.acao} ${n.title}` : ev.alvo ? `${ev.acao}: ${ev.alvo}` : ev.acao;
+        if (ev.nota) { cited.push(ev.nota); light(); }
       }
-    }
+      else if (ev.tipo === 'fim') done = ev;
+      else if (ev.tipo === 'erro') error = ev.texto;
+      paint();
+    });
   } catch (e) { error = e.name === 'AbortError' ? 'Resposta interrompida.' : (e.message || 'Não consegui falar com o servidor do Aether.'); }
   chat.abort = null;
   await load();                                                      // o Agente pode ter criado ou mudado notas
@@ -438,14 +398,6 @@ $('#chat-clear').addEventListener('click', async () => {
   await fetch('/api/conversa/nova', { method: 'POST' });
   loadChat();
 });
-
-/* ---------------- menu (ainda sem telas próprias: só troca a habilidade ativa) ---------------- */
-const NAV = { PENSAR: 'pesquisa', ORGANIZAR: 'agenda', CRIAR: 'escrita' };
-document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => {
-  document.querySelectorAll('.nav a').forEach(b => b.classList.toggle('on', b === a));
-  const s = SKILLS.find(k => k.id === NAV[a.textContent]);
-  if (s) select(s.layers, { skill: s.id }); else if (notes.length) select([notes.length - 1]);
-}));
 
 drawCal();
 await load();

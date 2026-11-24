@@ -221,3 +221,9 @@ svg { display: block; }
 .msg .err { color: var(--red); }
 .falando .conn i { animation: blink .9s infinite; }
 .msg em { font-style: normal; color: var(--dim); }
+
+/* ---- menu com telas de verdade; Etapas de entrevista no calendário ---- */
+.nav a, a.logo { color: inherit; text-decoration: none; cursor: pointer; }
+.nav a:hover, .nav a.on { color: var(--cream); }
+.day.step b { box-shadow: inset 0 0 0 1px var(--red); }
+.day.step.on b { box-shadow: 0 0 0 1px var(--red); }

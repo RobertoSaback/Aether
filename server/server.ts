@@ -3,7 +3,8 @@ import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { COFRE, estado, criarNota } from './cofre.ts';
-import { conversa, novaConversa, perguntar } from './agente.ts';
+import { conversa, novaConversa, perguntar, trabalhar } from './agente.ts';
+import { processos, processo, criarProcesso, mudarProcesso, agenda, pedidoDeDossie, ETAPAS_PADRAO, DESFECHOS, MODALIDADES } from './carreira.ts';
 
 const PORTA = Number(process.env.AETHER_PORTA || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -22,6 +23,7 @@ watch(COFRE, { recursive: true }, (_ev, nome) => {
 });
 setInterval(() => { for (const c of ouvintes) { try { c.enqueue(enc.encode(': vivo\n\n')); } catch { ouvintes.delete(c); } } }, 25000);
 
+const ehJson = (req: Request) => (req.headers.get('content-type') || '').includes('application/json');
 const json = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 
 // só a própria página pode falar com a API: barra outros sites e DNS rebinding
@@ -42,7 +44,7 @@ Bun.serve({
     if (url.pathname.startsWith('/api/')) {
       if (!daCasa(req)) return json({ erro: 'Origem não permitida.' }, 403);
       try {
-        if (url.pathname === '/api/estado' && req.method === 'GET') return json(await estado());
+        if (url.pathname === '/api/estado' && req.method === 'GET') return json({ ...(await estado()), agenda: await agenda() });
         if (url.pathname === '/api/notas' && req.method === 'POST') {
           if (!(req.headers.get('content-type') || '').includes('application/json')) return json({ erro: 'Envie JSON.' }, 415);
           const { titulo, texto } = await req.json();
@@ -56,6 +58,22 @@ Bun.serve({
           const { texto, modelo } = await req.json();
           if (!String(texto ?? '').trim()) return json({ erro: 'Mensagem vazia.' }, 400);
           return new Response(perguntar(String(texto).slice(0, 8000), String(modelo ?? ''), req.signal), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+        }
+        if (url.pathname === '/api/processos' && req.method === 'GET') return json({ processos: await processos(), padrao: ETAPAS_PADRAO, desfechos: DESFECHOS, modalidades: MODALIDADES });
+        if (url.pathname === '/api/processos' && req.method === 'POST') {
+          if (!ehJson(req)) return json({ erro: 'Envie JSON.' }, 415);
+          return json(await criarProcesso(await req.json()), 201);
+        }
+        const mp = url.pathname.match(/^\/api\/processos\/([^/]+)(\/dossie)?$/);
+        if (mp) {
+          const id = decodeURIComponent(mp[1]);
+          if (!mp[2] && req.method === 'GET') { const p = await processo(id); return p ? json(p) : json({ erro: 'Processo não encontrado.' }, 404); }
+          if (!mp[2] && req.method === 'PATCH') { if (!ehJson(req)) return json({ erro: 'Envie JSON.' }, 415); return json(await mudarProcesso(id, await req.json())); }
+          if (mp[2] && req.method === 'POST') {
+            const p = await processo(id);
+            if (!p) return json({ erro: 'Processo não encontrado.' }, 404);
+            return new Response(trabalhar(pedidoDeDossie(p), req.signal), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
+          }
         }
         if (url.pathname === '/api/eventos' && req.method === 'GET') {
           let ctrl: ReadableStreamDefaultController;
@@ -73,6 +91,7 @@ Bun.serve({
     // arquivos da página
     let caminho = decodeURIComponent(url.pathname);
     if (caminho.endsWith('/')) caminho += 'index.html';
+    else if (!/\.[a-z0-9]+$/i.test(caminho)) caminho += '.html';
     const alvo = normalize(join(APP, caminho));
     if (!alvo.startsWith(APP + sep)) return new Response('Não existe.', { status: 404 });
     const arq = Bun.file(alvo);
