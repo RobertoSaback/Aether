@@ -4,38 +4,43 @@ Dashboard de um agente pessoal de IA. No centro, um prisma de arame onde cada no
 a selecionada brilha. À esquerda: calendário, notas importantes e andamento de projetos. À direita: notas e chat. Entre o centro
 e a direita, três habilidades em prismas pequenos.
 
-![Tela do Aether](docs/final.png)
+![Tela do Aether](docs/fase1.png)
 
 ## Como abrir
 
-A página usa módulos JavaScript, então precisa de um servidor local (abrir o arquivo direto não funciona):
+Precisa do [Bun](https://bun.sh) e de um cofre de notas (uma pasta com arquivos `.md`, a mesma que o Obsidian abre).
 
 ```bash
-cd app
-python3 -m http.server 8000
+bun server/server.ts
 ```
 
-Depois abra http://localhost:8000. Precisa de internet na primeira vez: o Three.js e as fontes vêm de CDN.
+Depois abra http://localhost:8731. O servidor só atende a própria máquina.
+
+- O cofre padrão é `~/Notas`. Para usar outro: `AETHER_COFRE=/caminho/do/cofre bun server/server.ts`.
+- Para trocar a porta: `AETHER_PORTA=9000`.
+- Precisa de internet na primeira vez: o Three.js e as fontes vêm de CDN.
 
 ## O que funciona
 
-- **Prisma central:** 24 camadas, uma por nota. Passar o mouse acende a camada; clicar seleciona.
-- **Habilidades:** clicar numa habilidade acende as camadas ligadas a ela.
-- **Nova nota:** cria uma linha na lista e uma camada nova no topo do prisma.
-- **Calendário:** troca de mês; clicar num dia acende as notas daquela data.
-- **Chat:** respostas prontas, sem modelo por trás. Entende "prioridades", "anote: …", "quantas notas", o nome de uma
-  habilidade e busca por palavras das notas.
+- **Notas reais:** o prisma, a lista, as notas importantes e os projetos vêm do cofre. As 30 notas modificadas mais
+  recentemente são as camadas; as demais ficam na base. Editar uma nota no Obsidian atualiza a tela sozinho.
+- **Nova nota:** cria um arquivo `.md` na raiz do cofre e uma camada no topo do prisma.
+- **Prisma:** passar o mouse acende a camada; clicar seleciona.
+- **Calendário:** os pontos são os dias em que alguma nota foi modificada; clicar num dia acende as notas dele.
+- **Projetos:** toda nota com `tipo: projeto`; o andamento é a proporção de caixas `- [x]` marcadas.
+- **Notas importantes:** notas com `prioridade: alta`, `prioridade: média` ou `fixada: true`.
 
 ## O que ainda não funciona
 
-- O chat não fala com um agente real.
-- Nada é salvo: recarregar a página volta ao estado inicial.
-- "Ver todas", "Ver todos" e o menu do topo não abrem outras telas.
+- O chat usa respostas prontas; o agente de verdade é a Fase 2 do [plano](PLANO.md).
+- As três habilidades são fixas e só acendem as notas com a tag de mesmo nome.
+- Clicar numa nota não abre o texto dela; "Ver todas", "Ver todos" e o menu do topo não abrem outras telas.
 
 ## Pastas
 
 | Pasta | O que tem |
 | --- | --- |
+| `server/` | O servidor local: `server.ts` (página e API) e `cofre.ts` (leitura e escrita das notas). |
 | `app/` | A página: `index.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
 | `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
 | `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |

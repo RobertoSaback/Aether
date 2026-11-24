@@ -194,3 +194,12 @@ svg { display: block; }
 .entry button { position: absolute; right: 13px; top: 11px; width: 18px; height: 18px; color: var(--text); transition: color .2s, transform .2s; }
 .entry button:hover { color: var(--red); transform: translateX(2px); }
 .entry button svg { width: 18px; height: 16px; }
+
+/* ---- dados do Cofre ---- */
+.empty { padding: 12px 4px; font-size: 11.5px; line-height: 16px; color: var(--dim); }
+.note.base, .card.base, .prow.base { cursor: default; }
+.note.base::before { background: transparent; border: 1px solid var(--dim); width: 4px; height: 4px; }
+.note.base .t { color: #d6cdbb; }
+.prow[data-layer] { cursor: pointer; }
+.prow.on span { color: #fff; }
+#st-sync.bad { color: var(--red); }

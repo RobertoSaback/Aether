@@ -1,60 +1,37 @@
-// Aether — o dashboard vivo. Tudo o que se mexe é código: o prisma (prism.js) e as interações daqui.
+// Aether — a tela inicial. Os dados vêm do Cofre pelo servidor local (/api); o prisma é o prism.js.
 import { createPrism } from './prism.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const stage = $('#stage');
 
 /* ---------------- dados ---------------- */
-// uma nota = uma camada; o índice é a posição no prisma (0 = base, a mais antiga)
-const N = (title, date, desc, skill) => ({ title, date, desc, skill });
-const notes = [
-  N('Ideias soltas', '02 MAR', 'Fragmentos para revisitar depois.', 'escrita'),
-  N('Projetos futuros', '03 ABR', 'O que pode virar projeto no próximo ano.', 'agenda'),
-  N('Memórias e insights', '04 MAR', 'Coisas que eu não quero esquecer.', 'escrita'),
-  N('Rascunhos de projetos', '09 MAR', 'Primeiras versões e esboços.', 'escrita'),
-  N('Experimentos de IA', '12 MAR', 'Testes com modelos e prompts.', 'pesquisa'),
-  N('Referências visuais', '05 ABR', 'Coleção de interfaces e diagramas.', 'pesquisa'),
-  N('Inspirações', '18 MAR', 'Artistas, estúdios e trabalhos de referência.', 'pesquisa'),
-  N('Ferramentas e workflows', '03 ABR', 'Avaliar novas ferramentas de IA.', 'pesquisa'),
-  N('Aprendizados da semana', '23 MAR', 'O que funcionou e o que não funcionou.', 'escrita'),
-  N('Metas de longo prazo', '05 ABR', 'Onde quero estar em 5 anos?', 'agenda'),
-  N('Estratégia de conteúdo', '27 MAR', 'Temas e formatos para publicar.', 'escrita'),
-  N('Leitura: sistemas complexos', '10 ABR', 'Notas sobre emergência e redes.', 'pesquisa'),
-  N('Notas de criação', '29 MAR', 'Processo criativo, passo a passo.', 'escrita'),
-  N('Sistema de notas', '08 ABR', 'Tipos, tags e conexões entre ideias.', 'agenda'),
-  N('Organização do estúdio', '01 ABR', 'Pastas, arquivos e rotinas.', 'agenda'),
-  N('Planejamento Q2', '16 ABR', 'Revisar metas e definir próximos passos do Aether.', 'escrita'),
-  N('Organizar portfólio', '10 ABR', 'Selecionar projetos e atualizar descrições.', 'agenda'),
-  N('Hábitos e rotina', '06 ABR', 'Manhãs, blocos de foco e descanso.', 'agenda'),
-  N('Leitura: Naval Ravikant', '12 ABR', 'Resumo dos principais aprendizados.', 'pesquisa'),
-  N('Mapa de contatos', '09 ABR', 'Quem procurar para cada assunto.', 'agenda'),
-  N('Pesquisa sobre IA', '12 ABR', 'Agentes, memória e ferramentas.', 'pesquisa'),
-  N('Aprendizados de hoje', '15 ABR', 'Disciplina é liberdade no longo prazo.', 'escrita'),
-  N('Reflexões sobre foco', '16 ABR', 'Disciplina é liberdade no longo prazo.', 'escrita'),
-  N('Ideias para o estúdio', '14 ABR', 'Explorar referências visuais e direções criativas.', 'escrita'),
-];
-const LIST_ORDER = [22, 15, 23, 18, 16, 13, 9, 7];          // a ordem da imagem; o resto vem depois
-const CALLOUTS = [23, 20, 15, 11, 5, 1];                     // as camadas com rótulo fixo
-const IMPORTANT = [[15, 'ALTA'], [23, ''], [18, 'MÉDIA'], [16, '']];
-const SKILLS = [
-  { id: 'pesquisa', name: 'PESQUISA', verbs: ['EXPLORAR', 'ANALISAR', 'SINTETIZAR'], top: 77, layers: [20, 11] },
-  { id: 'escrita', name: 'ESCRITA', verbs: ['PLANEJAR', 'ESTRUTURAR', 'CRIAR'], top: 283, layers: [15] },
-  { id: 'agenda', name: 'AGENDA', verbs: ['ORGANIZAR', 'PRIORIZAR', 'LEMBRAR'], top: 494, layers: [16, 9] },
-];
-const PROJECTS = [['Aether', 62], ['Portfólio', 38], ['Estúdio', 81]];
-const TODAY = { d: 16, m: 3, y: 2025 };
+// notes = as Camadas: o índice é a posição no prisma (0 = a mais antiga, embaixo). base = as notas que não couberam.
+let notes = [], base = [], dados = null;
 const MONTHS = ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 const MON3 = MONTHS.map(m => m.slice(0, 3));
+const pad2 = v => String(v).padStart(2, '0');
+const clock = (d = new Date()) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const dayKey = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const short = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
+// o servidor manda a nota como está no Cofre; a tela usa estes nomes
+const view = n => { const d = new Date(n.modificada); return { ...n, title: n.titulo, desc: n.resumo, when: d, date: `${pad2(d.getDate())} ${MON3[d.getMonth()]}`, day: dayKey(d) }; };
+
+// as três habilidades ainda são fixas (viram arquivos do Cofre na Fase 5); cada uma acende as notas com a tag de mesmo nome
+const SKILLS = [
+  { id: 'pesquisa', name: 'PESQUISA', verbs: ['EXPLORAR', 'ANALISAR', 'SINTETIZAR'], top: 77, layers: [] },
+  { id: 'escrita', name: 'ESCRITA', verbs: ['PLANEJAR', 'ESTRUTURAR', 'CRIAR'], top: 283, layers: [] },
+  { id: 'agenda', name: 'AGENDA', verbs: ['ORGANIZAR', 'PRIORIZAR', 'LEMBRAR'], top: 494, layers: [] },
+];
 
 /* ---------------- prisma ---------------- */
 const prism = createPrism({
   canvas: $('#prism'), glowCanvas: $('#glow'), glowCanvas2: $('#halo'),
-  width: 1536, height: 864, center: [692, 422], layers: notes.length,
+  width: 1536, height: 864, center: [692, 422], layers: 1,
 });
 
-const state = { selected: [15], skill: 'escrita', hover: -1 };
+const state = { selected: [], skill: null, hover: -1 };
 
 /* ---------------- habilidades ---------------- */
 const skillsEl = $('#skills');
@@ -79,20 +56,27 @@ SKILLS.forEach(s => {
 
 /* ---------------- rótulos de camada ---------------- */
 const calloutsEl = $('#callouts');
-const calloutHtml = n => `<span class="t">${esc(n.title).replace(': sistemas ', ': sistemas<br>')}<span class="d">${n.date}</span></span>`;
-const callouts = CALLOUTS.map(i => {
-  const c = el('div', 'callout', calloutHtml(notes[i]));
-  c.addEventListener('click', () => select([i]));
-  c.addEventListener('pointerenter', () => setHover(i));
-  c.addEventListener('pointerleave', () => setHover(-1));
-  calloutsEl.append(c);
-  return { i, c };
-});
-const temp = { i: -1, c: el('div', 'callout temp') };          // o rótulo que aparece na camada sem rótulo fixo
+const calloutHtml = n => `<span class="t">${esc(short(n.title, 22))}<span class="d">${n.date}</span></span>`;
+let callouts = [];                                              // até seis camadas com rótulo fixo, espalhadas pela altura
+const temp = { i: -1, c: el('div', 'callout temp') };           // o rótulo que aparece na camada sem rótulo fixo
 calloutsEl.append(temp.c);
+const hasFixed = i => callouts.some(k => k.i === i);
+function buildCallouts() {
+  callouts.forEach(k => k.c.remove());
+  const n = notes.length;
+  const picks = [...new Set([0.04, 0.22, 0.48, 0.65, 0.85, 1].map(f => Math.round(f * (n - 1))))].filter(i => i >= 0 && i < n);
+  callouts = picks.map(i => {
+    const c = el('div', 'callout', calloutHtml(notes[i]));
+    c.addEventListener('click', () => select([i]));
+    c.addEventListener('pointerenter', () => setHover(i));
+    c.addEventListener('pointerleave', () => setHover(-1));
+    calloutsEl.append(c);
+    return { i, c };
+  });
+  temp.i = -1;
+}
 function showTemp() {
-  const fixed = i => CALLOUTS.includes(i);
-  const want = state.hover >= 0 && !fixed(state.hover) ? state.hover : (state.selected.find(i => !fixed(i)) ?? -1);
+  const want = state.hover >= 0 && !hasFixed(state.hover) ? state.hover : (state.selected.find(i => !hasFixed(i)) ?? -1);
   if (want !== temp.i && want >= 0) temp.c.innerHTML = calloutHtml(notes[want]);
   temp.i = want;
   temp.c.classList.toggle('show', want >= 0);
@@ -124,9 +108,21 @@ function select(list, { skill = null } = {}) {
   showTemp();
 }
 function setHover(i) {
+  if (i >= notes.length) i = -1;
   state.hover = i;
   prism.hover(i);
   showTemp();
+}
+const layerOf = id => notes.findIndex(n => n.id === id);
+// liga um elemento da tela a uma nota: se ela é uma Camada, acende e seleciona; se está na Base, só fica marcada como tal
+function bind(node, id) {
+  const i = layerOf(id);
+  if (i < 0) { node.classList.add('base'); node.title = 'Esta nota está na base do prisma: não é uma das camadas recentes.'; return node; }
+  node.dataset.layer = i;
+  node.addEventListener('click', () => select([i]));
+  node.addEventListener('pointerenter', () => setHover(i));
+  node.addEventListener('pointerleave', () => setHover(-1));
+  return node;
 }
 
 /* ---------------- o cursor no prisma ---------------- */
@@ -141,87 +137,160 @@ addEventListener('resize', fit); fit();
 const local = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale]; };
 
 const hit = $('#hit'), xyz = $('#xyz');
+const XYZ0 = 'X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00';
 const f2 = v => (v < 0 ? '-' : '') + Math.abs(v).toFixed(2);
 hit.addEventListener('pointermove', e => {
   const p = local(e);
-  const at = prism.locate(...p);
+  const at = notes.length ? prism.locate(...p) : null;
   prism.pointer(...p);
   setHover(at ? at.i : -1);
   hit.style.cursor = at ? 'pointer' : 'default';
-  xyz.innerHTML = at ? `X: ${f2(at.x)}&nbsp;&nbsp; Y: ${f2((at.i + 1) / notes.length)}&nbsp;&nbsp; Z: ${f2(at.z)}` : 'X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00';
+  xyz.innerHTML = at ? `X: ${f2(at.x)}&nbsp;&nbsp; Y: ${f2((at.i + 1) / notes.length)}&nbsp;&nbsp; Z: ${f2(at.z)}` : XYZ0;
 });
-hit.addEventListener('pointerleave', () => { prism.pointer(null); setHover(-1); xyz.innerHTML = 'X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00'; });
+hit.addEventListener('pointerleave', () => { prism.pointer(null); setHover(-1); xyz.innerHTML = XYZ0; });
 hit.addEventListener('click', e => { const i = prism.pick(...local(e)); if (i >= 0) select([i]); });
 
 /* ---------------- escala de camadas ---------------- */
 function drawAxis() {
   const n = notes.length, axis = $('#axis');
-  const y = v => 600 - (v - 1) * (444 / (n - 1));              // relativo ao painel (topo em 51)
+  const y = v => (n > 1 ? 600 - (v - 1) * (444 / (n - 1)) : 378);   // relativo ao painel (topo em 51)
+  const step = n > 12 ? 3 : n > 6 ? 2 : 1;
   const labels = new Set([1, n]);
-  for (let v = 3; v < n - 1; v += 3) labels.add(v);
+  for (let v = 1 + step; v < n - 1; v += step) labels.add(v);
   axis.innerHTML = '';
   for (let v = 1; v <= n; v++) {
     const t = el('i', labels.has(v) ? 'maj' : ''); t.style.top = y(v) + 'px'; axis.append(t);
     if (labels.has(v)) { const s = el('span', '', v); s.style.top = y(v) + 'px'; axis.append(s); }
   }
 }
-drawAxis();
 
-/* ---------------- notas importantes e projetos ---------------- */
+/* ---------------- notas importantes, projetos, lista ---------------- */
 const pinSvg = '<svg class="pin"><use href="#i-pin"/></svg>';
-IMPORTANT.forEach(([i, tag]) => {
-  const n = notes[i];
-  const c = el('div', 'card', `${pinSvg}<div class="t">${esc(n.title)}${tag ? `<span class="tag ${tag === 'ALTA' ? 'alta' : ''}">${tag}</span>` : ''}</div><div class="d">${esc(n.desc)}</div><span class="date">${n.date}</span>`);
-  c.dataset.layer = i;
-  c.addEventListener('click', () => select([i]));
-  c.addEventListener('pointerenter', () => setHover(i));
-  c.addEventListener('pointerleave', () => setHover(-1));
-  $('#imp-cards').append(c);
-});
-PROJECTS.forEach(([name, pct]) => {
-  const r = el('div', 'prow', `<span>${name}</span><div class="bar"><i></i></div><em>${pct}%</em>`);
-  $('#proj-rows').append(r);
-  setTimeout(() => { $('i', r).style.width = pct + '%'; }, 250);
-});
-
-/* ---------------- lista de notas ---------------- */
-const listEl = $('#note-list');
-function noteRow(i) {
-  const n = notes[i];
-  const r = el('div', 'note', `<div class="t">${esc(n.title)}</div><div class="d">${esc(n.desc)}</div><span class="date">${n.date}</span>`);
-  r.dataset.layer = i;
-  r.addEventListener('click', () => select([i]));
-  r.addEventListener('pointerenter', () => setHover(i));
-  r.addEventListener('pointerleave', () => setHover(-1));
-  return r;
+const empty = text => el('div', 'empty', text);
+function drawImportant() {
+  const box = $('#imp-cards'); box.innerHTML = '';
+  const all = [...notes, ...base];
+  dados.importantes.forEach(id => {
+    const n = all.find(k => k.id === id); if (!n) return;
+    const tag = n.prioridade ? n.prioridade.toUpperCase() : '';
+    const c = el('div', 'card', `${pinSvg}<div class="t">${esc(n.title)}${tag ? `<span class="tag ${tag === 'ALTA' ? 'alta' : ''}">${tag}</span>` : ''}</div><div class="d">${esc(n.desc)}</div><span class="date">${n.date}</span>`);
+    box.append(bind(c, id));
+  });
+  if (!box.children.length) box.append(empty('Nenhuma nota com prioridade ou fixada.'));
 }
-[...LIST_ORDER, ...notes.map((_, i) => i).filter(i => !LIST_ORDER.includes(i)).reverse()].forEach(i => listEl.append(noteRow(i)));
+function drawProjects() {
+  const box = $('#proj-rows'); box.innerHTML = '';
+  dados.projetos.slice(0, 3).forEach(p => {
+    const r = el('div', 'prow', `<span>${esc(short(p.nome, 22))}</span><div class="bar"><i></i></div><em>${p.pct}%</em>`);
+    r.title = p.total ? `${p.feitas} de ${p.total} tarefas` : 'Sem tarefas marcadas na nota';
+    box.append(bind(r, p.id));
+    requestAnimationFrame(() => requestAnimationFrame(() => { $('i', r).style.width = p.pct + '%'; }));
+  });
+  if (!box.children.length) box.append(empty('Nenhuma nota com tipo: projeto.'));
+}
+const listEl = $('#note-list');
+function noteRow(n) {
+  return bind(el('div', 'note', `<div class="t">${esc(n.title)}</div><div class="d">${esc(n.desc)}</div><span class="date">${n.date}</span>`), n.id);
+}
+function drawList(fresh) {
+  const draft = $('.note.draft', listEl);
+  listEl.innerHTML = '';
+  if (draft) listEl.append(draft);
+  [...notes].reverse().forEach(n => { const r = noteRow(n); if (n.id === fresh) r.classList.add('fresh'); listEl.append(r); });
+  base.forEach(n => listEl.append(noteRow(n)));
+  if (!notes.length) listEl.append(empty('O cofre está vazio. Crie a primeira nota.'));
+}
+function drawStats() {
+  const kb = dados.bytes / 1024;
+  $('#st-layers').textContent = notes.length;
+  $('#st-vec').textContent = dados.ligacoes.toLocaleString('pt-BR');
+  $('#tt-notes').textContent = dados.total.toLocaleString('pt-BR');
+  $('#tt-vol').textContent = kb >= 1024 ? (kb / 1024).toFixed(1).replace('.', ',') + ' MB' : (dados.bytes ? Math.max(1, Math.round(kb)) : 0) + ' KB';
+  const d = dados.atualizado && new Date(dados.atualizado);
+  $('#tt-upd').innerHTML = d ? `${pad2(d.getDate())} ${MON3[d.getMonth()]} ${d.getFullYear()}&nbsp;&nbsp;${clock(d)}` : '—';
+}
 
-const pad2 = v => String(v).padStart(2, '0');
-const clock = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
-let vectors = 1248, volume = 1.2;
-function createNote(title, desc = 'Nota criada agora.') {
-  title = title.trim().replace(/\s+/g, ' ').slice(0, 60);
+/* ---------------- calendário (os pontos são os dias em que alguma nota foi modificada) ---------------- */
+const now = new Date();
+const TODAY = { d: now.getDate(), m: now.getMonth(), y: now.getFullYear() };
+const cal = { m: TODAY.m, y: TODAY.y, sel: { ...TODAY }, days: new Set() };
+function drawCal() {
+  $('#cal-title').textContent = `${MONTHS[cal.m]} ${cal.y}`;
+  const box = $('#cal-days'); box.innerHTML = '';
+  const first = new Date(cal.y, cal.m, 1).getDay();
+  const count = new Date(cal.y, cal.m + 1, 0).getDate();
+  const rows = Math.ceil((first + count) / 7);
+  box.style.gridAutoRows = rows > 5 ? '31.5px' : '37.5px';
+  for (let k = 0; k < rows * 7; k++) {
+    const dt = new Date(cal.y, cal.m, k - first + 1);
+    const d = dt.getDate(), m = dt.getMonth(), y = dt.getFullYear(), key = dayKey(dt);
+    const c = el('div', 'day', `<b>${d}</b>`);
+    c.style.height = rows > 5 ? '31.5px' : '';
+    if (m !== cal.m) c.classList.add('out');
+    else if (cal.days.has(key)) c.classList.add('dot');
+    if (d === cal.sel.d && m === cal.sel.m && y === cal.sel.y) c.classList.add('on');
+    c.addEventListener('click', () => {
+      cal.sel = { d, m, y };
+      if (m !== cal.m) { cal.m = m; cal.y = y; }
+      drawCal();
+      const found = notes.map((n, i) => (n.day === key ? i : -1)).filter(i => i >= 0);
+      if (found.length) select(found.slice(-3));
+    });
+    box.append(c);
+  }
+}
+const stepMonth = s => { const d = new Date(cal.y, cal.m + s, 1); cal.m = d.getMonth(); cal.y = d.getFullYear(); drawCal(); };
+$('#cal-prev').addEventListener('click', () => stepMonth(-1));
+$('#cal-next').addEventListener('click', () => stepMonth(1));
+
+/* ---------------- o Cofre na tela ---------------- */
+let lastJson = '';
+// redesenha tudo o que depende das notas; a seleção acompanha as notas, não as posições
+function render(novo, { fresh = null } = {}) {
+  const keep = fresh ? [fresh] : state.selected.map(i => notes[i]?.id).filter(Boolean);
+  const first = !dados;
+  dados = novo;
+  notes = novo.camadas.map(view);
+  base = novo.base.map(view);
+  prism.setCount(notes.length);
+  stage.classList.toggle('vazio', !notes.length);
+  SKILLS.forEach(s => { s.layers = notes.map((n, i) => (n.tags.includes(s.id) ? i : -1)).filter(i => i >= 0); });
+  cal.days = new Set([...notes, ...base].map(n => n.day));
+  buildCallouts(); drawAxis(); drawImportant(); drawProjects(); drawList(fresh); drawStats(); drawCal();
+  let sel = keep.map(layerOf).filter(i => i >= 0);
+  if (!sel.length && first && notes.length) sel = [notes.length - 1];
+  select(sel, { skill: sel.length ? state.skill : null });
+}
+const sync = $('#st-sync');
+const setSync = (text, bad = false) => { sync.textContent = text; sync.classList.toggle('bad', bad); };
+async function load() {
+  try {
+    const r = await fetch('/api/estado');
+    if (!r.ok) throw new Error((await r.json()).erro);
+    const text = await r.text();
+    if (text !== lastJson) { lastJson = text; render(JSON.parse(text)); }
+    setSync('SINCRONIZADO');
+  } catch { setSync('SEM O COFRE', true); }
+}
+async function createNote(title, body = '') {
+  title = title.trim().replace(/\s+/g, ' ').slice(0, 80);
   if (!title) return -1;
   title = title[0].toUpperCase() + title.slice(1);
-  notes.push(N(title, `${pad2(TODAY.d)} ${MON3[TODAY.m]}`, desc, state.skill || 'escrita'));
-  const i = prism.addLayer();
-  const sk = SKILLS.find(s => s.id === notes[i].skill); if (sk && state.skill) sk.layers.push(i);
-  const row = noteRow(i); row.classList.add('fresh');
-  listEl.prepend(row); listEl.scrollTop = 0;
-  vectors += 52; volume += 0.05;
-  $('#st-layers').textContent = notes.length; $('#tt-notes').textContent = notes.length;
-  $('#st-vec').textContent = vectors.toLocaleString('pt-BR');
-  $('#tt-vol').textContent = volume.toFixed(2).replace(/0$/, '') + ' MB';
-  $('#tt-upd').innerHTML = `${pad2(TODAY.d)} ${MON3[TODAY.m]} ${TODAY.y}&nbsp;&nbsp;${clock()}`;
-  const sync = $('#st-sync'); sync.textContent = 'SINCRONIZANDO…'; setTimeout(() => { sync.textContent = 'SINCRONIZADO'; }, 1400);
-  drawAxis();
-  select([i], { skill: state.skill });
-  return i;
+  setSync('SINCRONIZANDO…');
+  try {
+    const r = await fetch('/api/notas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ titulo: title, texto: body }) });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.erro);
+    lastJson = JSON.stringify(out.estado);
+    render(out.estado, { fresh: out.criada });
+    listEl.scrollTop = 0;
+    setSync('SINCRONIZADO');
+    return layerOf(out.criada);
+  } catch (e) { setSync('NÃO SALVOU', true); return -1; }
 }
 $('#new-note').addEventListener('click', () => {
   if ($('.note.draft')) return $('.note.draft input').focus();
-  const d = el('div', 'note draft', '<input placeholder="Título da nota" maxlength="60"><div class="d">Enter cria a camada · Esc cancela</div>');
+  const d = el('div', 'note draft', '<input placeholder="Título da nota" maxlength="80"><div class="d">Enter cria a nota no cofre · Esc cancela</div>');
   listEl.prepend(d); listEl.scrollTop = 0;
   const input = $('input', d);
   input.focus();
@@ -232,86 +301,57 @@ $('#new-note').addEventListener('click', () => {
   input.addEventListener('blur', () => setTimeout(() => { if (d.isConnected && !input.value.trim()) d.remove(); }, 150));
 });
 
-/* ---------------- calendário ---------------- */
-const cal = { m: TODAY.m, y: TODAY.y, sel: { ...TODAY } };
-const APRIL_DOTS = new Set([1, 3, 5, 7, 8, 10, 11, 14, 15, 17, 18, 21, 23, 25, 26, 28]);
-const hasDot = (d, m, y) => (m === 3 && y === 2025 ? APRIL_DOTS.has(d) : (d * 7 + m * 3 + y) % 5 < 2);
-function drawCal() {
-  $('#cal-title').textContent = `${MONTHS[cal.m]} ${cal.y}`;
-  const box = $('#cal-days'); box.innerHTML = '';
-  const first = new Date(cal.y, cal.m, 1).getDay();
-  const count = new Date(cal.y, cal.m + 1, 0).getDate();
-  const rows = Math.ceil((first + count) / 7);
-  box.style.gridAutoRows = rows > 5 ? '31.5px' : '37.5px';
-  for (let k = 0; k < rows * 7; k++) {
-    const dt = new Date(cal.y, cal.m, k - first + 1);
-    const d = dt.getDate(), m = dt.getMonth(), y = dt.getFullYear();
-    const c = el('div', 'day', `<b>${d}</b>`);
-    c.style.height = rows > 5 ? '31.5px' : '';
-    if (m !== cal.m) c.classList.add('out');
-    else if (hasDot(d, m, y)) c.classList.add('dot');
-    if (d === cal.sel.d && m === cal.sel.m && y === cal.sel.y) c.classList.add('on');
-    c.addEventListener('click', () => {
-      cal.sel = { d, m, y };
-      if (m !== cal.m) { cal.m = m; cal.y = y; }
-      drawCal();
-      const key = `${pad2(d)} ${MON3[m]}`;
-      const found = y === 2025 ? notes.map((n, i) => (n.date === key ? i : -1)).filter(i => i >= 0) : [];
-      if (found.length) select(found.slice(-3));
-    });
-    box.append(c);
-  }
+// o servidor avisa quando o Cofre muda por fora (uma nota editada no Obsidian, por exemplo)
+function listen() {
+  const es = new EventSource('/api/eventos');
+  es.addEventListener('mudou', load);
+  es.onopen = load;
+  es.onerror = () => setSync('SEM O COFRE', true);
 }
-const stepMonth = s => { const d = new Date(cal.y, cal.m + s, 1); cal.m = d.getMonth(); cal.y = d.getFullYear(); drawCal(); };
-$('#cal-prev').addEventListener('click', () => stepMonth(-1));
-$('#cal-next').addEventListener('click', () => stepMonth(1));
-drawCal();
 
-/* ---------------- chat (respostas prontas: não há um modelo por trás) ---------------- */
+/* ---------------- chat (respostas prontas: o Agente de verdade chega na Fase 2) ---------------- */
 const msgs = $('#msgs');
 function say(who, html, time = clock()) {
   const m = el('div', `msg ${who}`, `${html}<time>${time}</time>`);
   msgs.append(m);
-  m.querySelectorAll('mark[data-go]').forEach(k => k.addEventListener('click', () => select([+k.dataset.go])));
+  m.querySelectorAll('mark[data-go]').forEach(k => k.addEventListener('click', () => { const i = layerOf(k.dataset.go); if (i >= 0) select([i]); }));
   msgs.scrollTop = msgs.scrollHeight;
   return m;
 }
-const go = i => `<mark data-go="${i}">${esc(notes[i].title)}</mark>`;
+const go = n => `<mark data-go="${esc(n.id)}">${esc(n.title)}</mark>`;
 const plain = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-function answer(text) {
+async function answer(text) {
   const q = plain(text);
   const note = q.match(/^(?:anote|anota|anotar|nova nota|crie uma nota|cria uma nota|criar nota|lembre|lembrar)\s*(?:de|que|:|-)?\s*(.+)$/);
   if (note) {
     const title = text.replace(/^[^:\s]+(\s+(uma\s+)?nota)?\s*(de|que|:|-)?\s*/i, '');
-    const i = createNote(title, 'Criada pelo chat.');
-    return i < 0 ? 'Me diga o título da nota. Por exemplo: “anote: revisar o orçamento”.' : `Anotado. A nota “${esc(notes[i].title)}” virou uma camada nova no topo do prisma.`;
+    const i = await createNote(title, 'Criada pelo chat.');
+    return i < 0 ? 'Não consegui criar a nota. Me diga o título, por exemplo: “anote: revisar o orçamento”.' : `Anotado. A nota ${go(notes[i])} foi salva no cofre e virou a camada do topo do prisma.`;
   }
-  if (/prioridad/.test(q)) {
-    select([15, 16, 23]);
-    return `Com base nas suas notas e agenda, suas principais prioridades hoje são:<ol><li>Finalizar o ${go(15)}</li><li>Revisar: ${go(16)}</li><li>Estudar as ${go(23)}</li></ol>`;
+  if (/prioridad|importante/.test(q)) {
+    const imp = dados.importantes.map(id => notes.find(n => n.id === id)).filter(Boolean);
+    if (!imp.length) return 'Nenhuma nota está marcada com prioridade ou fixada.';
+    select(imp.map(n => layerOf(n.id)));
+    return `Estas são as notas marcadas como importantes no cofre:<ol>${imp.map(n => `<li>${go(n)}</li>`).join('')}</ol>`;
   }
-  if (/quebr|passos|menores|por onde/.test(q)) {
-    select([15]);
-    return `Claro. Para o ${go(15)}:<ol><li>Listar as metas do trimestre</li><li>Dar um prazo para cada uma</li><li>Marcar a revisão na agenda</li></ol>`;
-  }
-  if (/quantas|total de notas|quantos/.test(q)) return `Você tem ${notes.length} notas, uma por camada. A mais recente é ${go(notes.length - 1)}.`;
+  if (/quantas|total de notas|quantos/.test(q)) return notes.length ? `O cofre tem ${dados.total} notas; ${notes.length} são camadas do prisma. A mais recente é ${go(notes[notes.length - 1])}.` : 'O cofre está vazio.';
   const skill = SKILLS.find(s => q.includes(s.id));
-  if (skill) { select(skill.layers, { skill: skill.id }); return `Ativei a habilidade ${skill.name}. Acendi no prisma as notas ligadas a ela: ${skill.layers.map(go).join(', ')}.`; }
+  if (skill) {
+    select(skill.layers, { skill: skill.id });
+    return skill.layers.length ? `Acendi no prisma as notas com a tag “${skill.id}”: ${skill.layers.map(i => go(notes[i])).join(', ')}.` : `Nenhuma nota tem a tag “${skill.id}”.`;
+  }
   const words = q.split(/[^a-z0-9]+/).filter(w => w.length > 3);
   let best = -1, score = 0;
   notes.forEach((n, i) => { const t = plain(n.title + ' ' + n.desc); const s = words.filter(w => t.includes(w)).length; if (s > score || (s === score && s > 0 && i > best)) { best = i; score = s; } });
-  if (best >= 0) { select([best]); return `Encontrei a nota ${go(best)}, de ${notes[best].date}: “${esc(notes[best].desc)}” Ela está acesa no prisma.`; }
-  return 'Não achei isso nas suas notas. Nesta versão eu só consulto e crio notas: tente “quais são minhas prioridades?” ou “anote: …”.';
+  if (best >= 0) { select([best]); return `Encontrei a nota ${go(notes[best])}, de ${notes[best].date}: “${esc(notes[best].desc)}” Ela está acesa no prisma.`; }
+  return 'Não achei isso nos títulos das notas. Por enquanto eu só procuro por título, listo as importantes e crio notas (“anote: …”).';
 }
 function seedChat() {
   msgs.innerHTML = '';
-  say('me', 'Quais são minhas principais prioridades hoje?', '14:20');
-  say('ai', 'Com base nas suas notas e agenda, suas principais prioridades hoje são:<ol><li>Finalizar o planejamento do Q2</li><li>Revisar o portfólio</li><li>Estudar as referências para o estúdio</li></ol>', '14:21');
-  say('me', 'Ótimo. Pode me ajudar a quebrar a primeira tarefa em passos menores?', '14:22');
-  msgs.querySelectorAll('.msg').forEach(m => { m.style.animation = 'none'; });
+  say('ai', 'As notas desta tela já vêm do seu cofre. O chat ainda usa respostas prontas: o agente de verdade chega na próxima fase. Tente “quais são as importantes?” ou “anote: …”.');
 }
 seedChat();
-$('#chat-form').addEventListener('submit', e => {
+$('#chat-form').addEventListener('submit', async e => {
   e.preventDefault();
   const input = $('#chat-input'), text = input.value.trim();
   if (!text) return;
@@ -319,17 +359,20 @@ $('#chat-form').addEventListener('submit', e => {
   say('me', esc(text));
   const typing = el('div', 'msg ai typing', '<span>•</span><span>•</span><span>•</span>');
   msgs.append(typing); msgs.scrollTop = msgs.scrollHeight;
-  setTimeout(() => { typing.remove(); say('ai', answer(text)); }, 850);
+  const [reply] = await Promise.all([answer(text), new Promise(r => setTimeout(r, 600))]);
+  typing.remove(); say('ai', reply);
 });
-$('#chat-clear').addEventListener('click', () => { msgs.innerHTML = ''; });
+$('#chat-clear').addEventListener('click', seedChat);
 
-/* ---------------- menu ---------------- */
+/* ---------------- menu (ainda sem telas próprias: só troca a habilidade ativa) ---------------- */
 const NAV = { PENSAR: 'pesquisa', ORGANIZAR: 'agenda', CRIAR: 'escrita' };
 document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => {
   document.querySelectorAll('.nav a').forEach(b => b.classList.toggle('on', b === a));
   const s = SKILLS.find(k => k.id === NAV[a.textContent]);
-  if (s) select(s.layers, { skill: s.id }); else select([notes.length - 1]);
+  if (s) select(s.layers, { skill: s.id }); else if (notes.length) select([notes.length - 1]);
 }));
 
-select([15], { skill: 'escrita' });
-window.aether = { prism, select, createNote, notes };
+drawCal();
+await load();
+listen();
+window.aether = { prism, select, createNote, load, get notes() { return notes; }, get dados() { return dados; } };

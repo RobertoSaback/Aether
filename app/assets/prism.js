@@ -265,6 +265,18 @@ export function createPrism(opts) {
       restyle();
       return n;
     },
+    // troca o número de camadas de uma vez (o Cofre mudou); as que já existem ficam onde estão
+    setCount(n) {
+      n = Math.max(1, n);
+      while (state.layers.length > n) {
+        const L = state.layers.pop();
+        scene.remove(L.mesh); L.lines.material.dispose(); L.fill.material.dispose();
+      }
+      while (state.layers.length < n) { const L = makeLayer(state.layers.length, tall / 2 + 70); L.appear = 0; state.layers.push(L); }
+      state.selected = new Set([...state.selected].filter(i => i < n));
+      if (state.hover >= n) state.hover = -1;
+      restyle();
+    },
     stop() { cancelAnimationFrame(raf); },
   };
 }

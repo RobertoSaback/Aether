@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Aether — seu agente pessoal de IA</title>
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,7 +34,7 @@
   <!-- esquerda -->
   <section class="panel cal" id="cal">
     <h2>CALENDÁRIO</h2>
-    <div class="month"><button id="cal-prev" title="Mês anterior"><svg><use href="#i-prev"/></svg></button><span id="cal-title">ABRIL 2025</span><button id="cal-next" title="Próximo mês"><svg><use href="#i-next"/></svg></button></div>
+    <div class="month"><button id="cal-prev" title="Mês anterior"><svg><use href="#i-prev"/></svg></button><span id="cal-title"></span><button id="cal-next" title="Próximo mês"><svg><use href="#i-next"/></svg></button></div>
     <div class="dow"><span>DOM</span><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span></div>
     <div class="days" id="cal-days"></div>
   </section>
@@ -52,13 +53,13 @@
   <section class="panel core" id="core">
     <h2>CORE DE CONHECIMENTO</h2>
     <div class="sub">SUAS NOTAS, EM CAMADAS</div>
-    <div class="stats"><span><b id="st-layers">24</b> CAMADAS</span><i></i><span><b id="st-vec">1.248</b> VETORES</span><i></i><span id="st-sync">SINCRONIZADO</span></div>
+    <div class="stats"><span><b id="st-layers">0</b> CAMADAS</span><i></i><span><b id="st-vec">0</b> LIGAÇÕES</span><i></i><span id="st-sync">SINCRONIZADO</span></div>
     <div class="axis-title">CAMADAS<br>DE NOTAS</div>
     <div class="axis" id="axis"></div>
     <div class="legend"><i></i><span class="a">MAIS RECENTE<br>(TOPO)</span><span class="b">MAIS ANTIGA<br>(BASE)</span></div>
     <div class="motto">CADA NOTA É UMA CAMADA<br>O CONHECIMENTO EVOLUI COM VOCÊ</div>
     <div class="xyz" id="xyz">X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00</div>
-    <dl class="totals"><dt>TOTAL DE NOTAS</dt><dd id="tt-notes">24</dd><dt>ÚLTIMA ATUALIZAÇÃO</dt><dd id="tt-upd">16 ABR 2025&nbsp;&nbsp;14:27</dd><dt>VOLUME</dt><dd id="tt-vol">1.2 MB</dd></dl>
+    <dl class="totals"><dt>TOTAL DE NOTAS</dt><dd id="tt-notes">0</dd><dt>ÚLTIMA ATUALIZAÇÃO</dt><dd id="tt-upd">—</dd><dt>VOLUME</dt><dd id="tt-vol">—</dd></dl>
   </section>
 
   <canvas id="halo" class="gl halo"></canvas>
