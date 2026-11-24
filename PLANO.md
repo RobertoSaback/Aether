@@ -58,7 +58,7 @@ O menu antigo (Pensar, Organizar, Criar, Evoluir) sai.
 
 | Rotina | Quando | O que faz | Fase |
 | --- | --- | --- | --- |
-| Resumo da manhã | Todo dia, 8h | Agenda do dia, Etapas próximas, notas importantes paradas. Abre a Conversa do dia | 4 |
+| Resumo da manhã | Todo dia, 8h | Etapas próximas, notas importantes paradas, Projetos parados; a agenda do dia entra quando houver a Conexão de calendário. Abre a Conversa do dia | 4 |
 | Dossiê em dia | Todo dia, só com Processo ativo | Notícias novas da empresa; lembrete de preparo 2 dias antes de cada Etapa | 4 |
 | Ligações entre notas | A cada poucas horas | Propõe links entre notas novas e antigas | Depois |
 | Revisão semanal | Domingo | O que entrou, o que parou, o que virou Projeto | Depois |
@@ -68,11 +68,14 @@ das duas primeiras.
 
 ## Conexões
 
-| Conexão | Para quê | Fase |
+**Pendente.** Nenhuma Conexão será ligada agora; o usuário decide quando ligar cada uma. O Aether é construído para funcionar
+sem elas e ganhar cada uma depois, sem refazer telas.
+
+| Conexão candidata | Para quê | Enquanto não existe |
 | --- | --- | --- |
-| Google Calendar | Calendário da tela inicial e resumo da manhã | 5 |
-| Gmail | Achar convites de entrevista | Depois da fase 3 |
-| Firecrawl | Ler páginas que a busca embutida não consegue | Só se precisar |
+| Google Calendar | Compromissos no calendário da tela inicial e no resumo da manhã | O calendário mostra só as datas das notas e das Etapas |
+| Gmail | Achar convites de entrevista | O usuário cadastra Processos e Etapas à mão ou pelo chat |
+| Firecrawl | Ler páginas que a busca embutida não consegue | O Dossiê usa só a busca embutida |
 
 Notas e busca na web não precisam de Conexão.
 
@@ -86,11 +89,14 @@ Cada fase termina com uma aprovação do usuário.
    enquanto ele fala. Conversas salvas por dia.
 3. **Entrevistas.** Tela de Processos, Etapas e Dossiê.
 4. **Rotinas e Propostas.** Agendador, as duas primeiras Rotinas, tela de Rotinas, lista de Propostas, início automático.
-5. **Calendário e Habilidades.** Google Calendar na tela inicial; Habilidades como arquivos no Cofre e tela de Habilidades.
+5. **Habilidades.** Habilidades como arquivos no Cofre e tela de Habilidades, que já lista as Conexões como "não ligada".
+
+As Conexões ficam fora das fases, pendentes da decisão do usuário.
 
 ## A confirmar durante a construção
 
-- Se os conectores de Calendar e Gmail da conta funcionam no modo não interativo; se não, usar um servidor MCP local do Google.
+- Quando as Conexões forem ligadas: se os conectores de Calendar e Gmail da conta funcionam no modo não interativo; se não,
+  usar um servidor MCP local do Google.
 - Quanto de cota cada Rotina gasta, e se execuções simultâneas dividem o mesmo limite.
 - Como o servidor descobre, durante a resposta, quais notas o Agente está lendo (para acender as Camadas).
 
