@@ -56,12 +56,16 @@ O menu antigo (Pensar, Organizar, Criar, Evoluir) sai.
 
 ## Rotinas
 
-| Rotina | Quando | O que faz | Fase |
+| Rotina | Quando | O que faz | Estado |
 | --- | --- | --- | --- |
-| Resumo da manhã | Todo dia, 8h | Etapas próximas, notas importantes paradas, Projetos parados; a agenda do dia entra quando houver a Conexão de calendário. Abre a Conversa do dia | 4 |
-| Dossiê em dia | Todo dia, só com Processo ativo | Notícias novas da empresa; lembrete de preparo 2 dias antes de cada Etapa | 4 |
+| Buscas de oportunidades | Todo dia, 7h30 | Roda cada Busca guardada e marca as Oportunidades novas | Feita |
+| Dossiê em dia | Todo dia, 7h45 | Atualiza o Dossiê dos Processos com Etapa marcada para hoje ou os próximos 2 dias | Feita |
+| Resumo da manhã | Todo dia, 8h | Etapas próximas, o que está parado e as novidades; abre a Conversa do dia e pode deixar até 2 Propostas | Feita |
 | Ligações entre notas | A cada poucas horas | Propõe links entre notas novas e antigas | Depois |
 | Revisão semanal | Domingo | O que entrou, o que parou, o que virou Projeto | Depois |
+
+O Dossiê em dia não roda todo dia para todo Processo ativo, como no desenho inicial: só nos dias que antecedem uma Etapa com
+data. Num mês com 4 etapas isso reduz o uso de cerca de US$ 9 equivalentes para cerca de US$ 1,20.
 
 Uma Rotina perdida com o computador desligado roda uma vez ao ligar. As duas últimas só entram depois de medir o gasto de cota
 das duas primeiras.
@@ -83,7 +87,7 @@ em [docs/adr/0006](docs/adr/0006-oportunidades-e-viagens-sem-conexoes.md).
   nova só avisa com Aderência alta ou média, uma vez. Rota avisa quando o preço chega ao Teto ou cai 10% desde o último
   Aviso, e só de novo se cair mais.
 
-Feito, aguardando aprovação: Preferências, as duas telas e o início pelo chat, tudo sob demanda. Entram com a Fase 4: Buscas
+Feito: Preferências, as duas telas e o início pelo chat, tudo sob demanda. Entram com a Fase 4: Buscas
 rodando uma vez por dia e os Avisos.
 
 ## Conexões
@@ -114,7 +118,7 @@ Cada fase termina com uma aprovação do usuário.
 2. **Chat de verdade (feita e aprovada).** O Agente responde pelo Claude Code, lê e cria notas, a resposta aparece ao vivo e o Prisma brilha
    enquanto ele fala. Conversas salvas por dia.
 3. **Entrevistas (feita e aprovada).** Tela de Processos, Etapas e Dossiê.
-4. **Rotinas e Propostas.** Agendador, as duas primeiras Rotinas, tela de Rotinas, lista de Propostas, início automático.
+4. **Rotinas e Propostas (feita, aguardando aprovação).** Agendador, as duas primeiras Rotinas, tela de Rotinas, lista de Propostas, início automático.
 5. **Habilidades.** Habilidades como arquivos no Cofre e tela de Habilidades, que já lista as Conexões como "não ligada".
 
 As Conexões ficam fora das fases, pendentes da decisão do usuário.
@@ -123,6 +127,8 @@ As Conexões ficam fora das fases, pendentes da decisão do usuário.
 
 - O servidor vê cada arquivo que o Agente lê ou escreve durante a resposta, e é assim que as Camadas acendem.
 - O Agente fica preso ao Cofre: nos testes, ler e escrever fora dele foi negado.
+- O Resumo da manhã levou 5 segundos e 2 centavos. O agendador disparou sozinho uma Rotina na hora marcada e não a repetiu.
+- Numa Rotina, o Agente foi barrado ao editar e ao criar notas do usuário, e conseguiu escrever em `Aether/` e num Dossiê.
 - Uma Busca de oportunidades levou 39 segundos e 13 centavos; uma Consulta de passagens, 36 segundos e 11 centavos.
 - O link gerado para o Google Flights abre a busca certa, com origem, destino, datas e moeda.
 - Sites de vagas costumam barrar a leitura automática: a Busca pela web acha poucos anúncios e nem sempre consegue abri-los.

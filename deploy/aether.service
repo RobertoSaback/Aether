@@ -1,0 +1,14 @@
+[Unit]
+Description=Aether, assistente pessoal (servidor local)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/Projects/Aether
+ExecStart=/usr/bin/bun server/server.ts
+Restart=on-failure
+RestartSec=5
+# o Claude Code fica em ~/.local/bin
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target

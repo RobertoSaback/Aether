@@ -7,7 +7,7 @@ export const COFRE = process.env.AETHER_COFRE || join(homedir(), 'Notas');
 export const MAX_CAMADAS = 30;
 // pastas do Agente cujas notas nunca viram Camada
 // e as notas de dados das telas de Oportunidades e Viagens, que encheriam o prisma de resultados de pesquisa
-const FORA_DO_PRISMA = ['Aether/Conversas/', 'Aether/Habilidades/', 'Aether/Propostas/', 'Aether/Preferências.md', 'Oportunidades/', 'Viagens/'];
+const FORA_DO_PRISMA = ['Aether/Conversas/', 'Aether/Habilidades/', 'Aether/Propostas/', 'Aether/Preferências.md', 'Aether/Rotinas/Rotinas.md', 'Aether/Rotinas/Registro.md', 'Oportunidades/', 'Viagens/'];
 
 export type Nota = {
   id: string;            // caminho relativo ao Cofre, com "/"

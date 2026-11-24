@@ -24,7 +24,7 @@ Como trabalhar:
   @@oportunidades: o que procurar, em uma frase com os critérios que ele deu@@
   @@viagens: origem=GRU; destinos=LIS,OPO; ida=2027-03-10; volta=2027-03-24; passageiros=1; teto=4500@@
   Em viagens use códigos de aeroporto de três letras quando souber, datas AAAA-MM-DD e deixe de fora o que ele não disse. A tela transforma o marcador num botão que abre a tela certa já preenchida.
-- A pasta Aether/ é sua: Aether/Conversas guarda as conversas de cada dia (consulte quando o usuário se referir a algo dito antes), Aether/Rotinas os resultados das rotinas.
+- A pasta Aether/ é sua: Aether/Conversas guarda as conversas de cada dia (consulte quando o usuário se referir a algo dito antes, e a de hoje pode começar com o resumo da manhã, que você mesmo escreveu numa rotina), Aether/Rotinas os resultados das rotinas, Aether/Propostas as mudanças que você sugeriu e esperam aceite.
 - Para fatos de fora do Cofre, pesquise na web e diga a fonte.
 - Diga o que você fez de verdade: se não achou, diga que não achou.`;
 
@@ -74,14 +74,17 @@ function idDaNota(caminho: unknown): string | null {
 }
 
 // roda o Claude Code uma vez; manda os eventos "texto" e "passo" enquanto ele trabalha e devolve o resultado
-async function executar(o: { texto: string; modelo: string; sessao?: string; sinal: AbortSignal; manda: Manda; limiteMs?: number; leitura?: boolean; mudo?: boolean }) {
+async function executar(o: { texto: string; modelo: string; sessao?: string; sinal: AbortSignal; manda: Manda; limiteMs?: number; leitura?: boolean; mudo?: boolean; sozinho?: boolean }) {
   let resposta = '', sessao = '', erro = '', custo = 0, fim = false;
   const args = [
     '-p', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--model', MODELOS.includes(o.modelo) ? o.modelo : MODELOS[0],
     // em modo de leitura o Agente nem recebe as ferramentas de escrita: quem grava o resultado é o servidor
     '--tools', o.leitura ? 'Read,Glob,Grep,WebSearch,WebFetch' : 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch',
-    '--allowedTools', ...(o.leitura ? [] : [`Edit(/${COFRE}/**)`, `Write(/${COFRE}/**)`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
+    // sozinho (numa Rotina) o Agente só escreve nas pastas dele e nos Dossiês (docs/adr/0003); no chat, no Cofre inteiro
+    '--allowedTools', ...(o.leitura ? [] : o.sozinho
+      ? [`Edit(/${COFRE}/Aether/**)`, `Write(/${COFRE}/Aether/**)`, `Edit(/${COFRE}/Entrevistas/**/Dossiê.md)`, `Write(/${COFRE}/Entrevistas/**/Dossiê.md)`]
+      : [`Edit(/${COFRE}/**)`, `Write(/${COFRE}/**)`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
     '--permission-mode', 'dontAsk',
     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',     // nenhuma Conexão por enquanto
     '--disable-slash-commands', '--setting-sources', '',
@@ -181,4 +184,21 @@ export function jsonDaResposta(resposta: string): any {
   const candidatos = [...cercas.reverse(), resposta.slice(resposta.search(/[\[{]/))];
   for (const c of candidatos) { try { return JSON.parse(c.trim()); } catch {} }
   throw new Error('O agente não devolveu os dados no formato combinado. Tente rodar de novo.');
+}
+
+/* ---------------- o Agente trabalhando sozinho, numa Rotina ---------------- */
+// devolve null se o Agente está ocupado (a Rotina tenta de novo no próximo minuto)
+export async function sozinho(texto: string, o: { leitura?: boolean } = {}): Promise<{ resposta: string; erro: string; custo: number } | null> {
+  if (ocupado) return null;
+  ocupado = true;
+  try {
+    const r = await executar({ texto, modelo: MODELOS[0], sinal: new AbortController().signal, manda: () => {}, limiteMs: 10 * 60 * 1000, leitura: o.leitura, sozinho: !o.leitura, mudo: true });
+    return { resposta: r.resposta, erro: r.erro, custo: r.custo };
+  } catch (e: any) { return { resposta: '', erro: e?.message || 'Falhou.', custo: 0 }; }
+  finally { ocupado = false; }
+}
+// uma mensagem do Agente que abre a Conversa do dia (o resumo da manhã)
+export async function abrirConversa(texto: string) {
+  const c = await lerConversa();
+  await gravarConversa(c.sessao, c.modelo || MODELOS[0], `\n## Aether · ${hora()}\n\n${texto.trim()}\n`);
 }

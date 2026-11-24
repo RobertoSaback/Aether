@@ -1,5 +1,6 @@
 // Aether — a tela inicial. Os dados vêm do Cofre pelo servidor local (/api); o prisma é o prism.js.
 import { createPrism } from './prism.js';
+import { openPropostas } from './propostas.js';
 
 import { $, el, esc, plain, pad2, clock, MONTHS, MON3, fitStage, md as mdBase, readStream } from './comum.js';
 const stage = $('#stage');
@@ -296,7 +297,7 @@ $('#new-note').addEventListener('click', () => {
 // o servidor avisa quando o Cofre muda por fora (uma nota editada no Obsidian, por exemplo)
 function listen() {
   const es = new EventSource('/api/eventos');
-  es.addEventListener('mudou', load);
+  es.addEventListener('mudou', () => { load(); loadProps(); if (!chat.busy) loadChat(); });
   es.onopen = load;
   es.onerror = () => setSync('SEM O COFRE', true);
 }
@@ -341,6 +342,8 @@ modelEl.addEventListener('click', () => { if (!chat.busy) setModel(chat.models[(
 async function loadChat() {
   try {
     const c = await (await fetch('/api/conversa')).json();
+    if (c.mensagens.length === chat.count && msgs.children.length) return;   // nada novo: não redesenha
+    chat.count = c.mensagens.length;
     chat.models = c.modelos;
     let saved = null; try { saved = localStorage.getItem('aether-modelo'); } catch {}
     setModel(saved || c.modelo);
@@ -410,11 +413,20 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && chat.abort) chat.ab
 $('#chat-clear').addEventListener('click', async () => {
   if (chat.busy) return;
   await fetch('/api/conversa/nova', { method: 'POST' });
+  chat.count = -1;
   loadChat();
 });
 
+/* ---------------- Propostas do Agente: um aviso no painel de notas importantes ---------------- */
+const propsEl = $('#props');
+async function loadProps() {
+  try { const a = await (await fetch('/api/avisos')).json(); propsEl.hidden = !a.propostas; propsEl.textContent = `${a.propostas} ${a.propostas === 1 ? 'PROPOSTA' : 'PROPOSTAS'} DO AGENTE →`; } catch {}
+}
+propsEl.addEventListener('click', () => openPropostas(() => { loadProps(); load(); }));
+
 drawCal();
 await load();
+loadProps();
 listen();
 loadChat();
 window.aether = { prism, select, createNote, load, ask, get notes() { return notes; }, get dados() { return dados; } };

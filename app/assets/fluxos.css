@@ -1,6 +1,4 @@
 /* O que as telas de Oportunidades e Viagens dividem. Usa os painéis e botões de entrevistas.css. */
-.nav { left: 868px; }
-.nav a i { display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--red); vertical-align: 1px; }
 .side-foot { left: 16px; bottom: 12px; font-family: var(--label); font-size: 7.5px; letter-spacing: .14em; color: var(--text); cursor: pointer; transition: color .2s; }
 .side-foot:hover { color: var(--cream); }
 .form textarea { min-height: 54px; padding: 7px 9px; border: 1px solid var(--line-soft); border-radius: 4px; font-size: 12.5px; line-height: 17px; color: var(--cream); resize: none; box-sizing: border-box; width: 100%; }
@@ -114,3 +112,15 @@
 .stage.sem-linhas .gl { opacity: .35; }
 .query .solid { grid-column: 5 / span 2; }
 .none { left: 296px; width: 300px; text-align: left; }
+
+/* rotinas */
+.rcard { cursor: default; }
+.rcard .hora { position: absolute; right: 11px; top: 9px; width: 80px; height: 22px; padding: 0 4px; border: 1px solid var(--line-soft); border-radius: 4px; font-family: var(--label); font-size: 10px; letter-spacing: .06em; color: var(--cream); color-scheme: dark; text-align: center; }
+.rcard .hora:focus { border-color: var(--cream); }
+.rcard .d { white-space: normal; margin-top: 4px; padding-right: 0; }
+.rcard .t { max-width: 210px; }
+.rcard.off { opacity: .55; }
+.rcard.run { border-color: rgba(255, 90, 67, .7); }
+.rcard.run .s { color: var(--red); animation: blink 1.4s infinite; }
+.detail .prop { margin-bottom: 9px; }
+.row .m .erro { color: var(--red); }

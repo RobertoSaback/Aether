@@ -8,7 +8,8 @@ e a direita, três habilidades em prismas pequenos.
 
 ## Como abrir
 
-Precisa do [Bun](https://bun.sh) e de um cofre de notas (uma pasta com arquivos `.md`, a mesma que o Obsidian abre).
+Precisa do [Bun](https://bun.sh), do [Claude Code](https://claude.com/claude-code) com login feito e de um cofre de notas
+(uma pasta com arquivos `.md`, a mesma que o Obsidian abre).
 
 ```bash
 bun server/server.ts
@@ -17,8 +18,19 @@ bun server/server.ts
 Depois abra http://localhost:8731. O servidor só atende a própria máquina.
 
 - O cofre padrão é `~/Notas`. Para usar outro: `AETHER_COFRE=/caminho/do/cofre bun server/server.ts`.
-- Para trocar a porta: `AETHER_PORTA=9000`.
+- Para trocar a porta: `AETHER_PORTA=9000`. Para subir sem o agendador de rotinas: `AETHER_SEM_ROTINAS=1`.
 - Precisa de internet na primeira vez: o Three.js e as fontes vêm de CDN.
+
+### Iniciar junto com o computador (Linux)
+
+```bash
+cp deploy/aether.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now aether.service
+```
+
+Para ver o que o servidor está dizendo: `journalctl --user -u aether -f`. Depois de mudar o código do servidor:
+`systemctl --user restart aether`.
 
 ## O que funciona
 
@@ -55,25 +67,34 @@ Depois abra http://localhost:8731. O servidor só atende a própria máquina.
 - **Pelo chat:** pedir "procure freelas de…" ou "quanto está a passagem para…" faz o agente responder com um botão que abre
   a tela certa já preenchida e rodando.
 
+- **Rotinas** (menu do topo): o agente trabalha sozinho em horário marcado. Buscas de oportunidades (7h30), Dossiê em dia
+  (7h45, só para processos com etapa marcada nos próximos 2 dias) e Resumo da manhã (8h, que abre a conversa do dia). A
+  tela mostra o que rodou, o resultado e quanto pesou, e deixa mudar o horário, desligar ou rodar na hora. Uma rotina
+  perdida com o computador desligado roda uma vez ao ligar.
+- **Propostas:** numa rotina o agente não mexe nas suas notas. O que ele sugerir vira uma Proposta, que acrescenta um
+  trecho ao fim de uma nota só depois de você aceitar, na tela inicial ou na de Rotinas.
+- **Avisos:** um ponto vermelho no menu marca onde há novidade (oportunidades novas de aderência alta ou média, propostas
+  esperando, rotina com erro).
+
 ## Limites do agente
 
-O agente só alcança arquivos dentro do cofre e não tem terminal. O chat precisa do [Claude Code](https://claude.com/claude-code)
+O agente só alcança arquivos dentro do cofre e não tem terminal. No chat, com você presente, ele edita o que você pedir. Sozinho, numa rotina, só escreve em `Aether/` e nos Dossiês; nas buscas e consultas roda sem nenhuma ferramenta de escrita. O chat precisa do [Claude Code](https://claude.com/claude-code)
 instalado e com login feito; se houver `ANTHROPIC_API_KEY` no ambiente, o servidor a ignora para não cobrar por token.
 
 ## O que ainda não funciona
 
 - As três habilidades são fixas e só acendem as notas com a tag de mesmo nome.
 - Clicar numa nota não abre o texto dela; "Ver todas", "Ver todos" e o menu do topo não abrem outras telas.
-- Rotinas, propostas e avisos: fase 4 do [plano](PLANO.md). Até lá, as buscas e consultas só rodam quando você pede.
 - Preços atuais de passagens e acompanhamento automático de rotas: dependem de ligar uma fonte de preços.
 
 ## Pastas
 
 | Pasta | O que tem |
 | --- | --- |
-| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code), `carreira.ts` (Processos, Etapas e Dossiês), `oportunidades.ts`, `viagens.ts` e `preferencias.ts`. |
-| `app/` | As telas: `index.html` (início), `entrevistas.html`, `oportunidades.html` e `viagens.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
+| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas), `agente.ts` (o Claude Code), `carreira.ts` (Processos, Etapas e Dossiês), `oportunidades.ts`, `viagens.ts`, `preferencias.ts` e `rotinas.ts` (agendador, Propostas e Avisos). |
+| `app/` | As telas: `index.html` (início), `entrevistas.html`, `oportunidades.html`, `viagens.html` e `rotinas.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
 | `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
+| `deploy/` | O serviço do systemd que inicia o Aether junto com o computador. |
 | `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |
 | `PLANO.md`, `GLOSSARY.md`, `docs/adr/` | O plano de desenvolvimento, o vocabulário do projeto e as decisões tomadas. |
 | `docs/` | O plano da página inicial, o registro dos passos, a comparação com a imagem de referência e uma gravação da página. |

@@ -6,6 +6,7 @@ import { COFRE, estado, criarNota } from './cofre.ts';
 import { conversa, novaConversa, perguntar, trabalhar, jsonDaResposta } from './agente.ts';
 import { preferencias, gravarPreferencias, CAMPOS } from './preferencias.ts';
 import { buscas, busca, criarBusca, mudarBusca, mudarOportunidade, pedidoDeBusca, receberBusca } from './oportunidades.ts';
+import { painel, mudarRotina, rodar, rodando, decidirProposta, avisos, agendar } from './rotinas.ts';
 import { consultas, consulta, criarConsulta, pedidoDeConsulta, receberConsulta, rotas, criarRota, mudarRota, linkDaRota, FONTE_DE_PRECOS } from './viagens.ts';
 import { processos, processo, criarProcesso, mudarProcesso, agenda, pedidoDeDossie, ETAPAS_PADRAO, DESFECHOS, MODALIDADES } from './carreira.ts';
 
@@ -114,6 +115,20 @@ Bun.serve({
         const mr = url.pathname.match(/^\/api\/viagens\/rotas\/([^/]+)$/);
         if (mr && req.method === 'PATCH') { const rs = await mudarRota(decodeURIComponent(mr[1]), await corpo()); return json(rs.map(r => ({ ...r, link: linkDaRota(r) }))); }
 
+        if (url.pathname === '/api/avisos' && req.method === 'GET') { const a = await avisos(); return json({ oportunidades: a.oportunidades, viagens: a.viagens, propostas: a.propostas, rotinas: a.rotinas }); }
+        if (url.pathname === '/api/rotinas' && req.method === 'GET') return json(await painel());
+        const mt = url.pathname.match(/^\/api\/rotinas\/([a-z]+)(\/rodar)?$/);
+        if (mt && !mt[2] && req.method === 'PATCH') { await mudarRotina(mt[1], await corpo()); return json(await painel()); }
+        if (mt && mt[2] && req.method === 'POST') {
+          if (rodando) return json({ erro: 'Já há uma rotina rodando.' }, 409);
+          // roda em segundo plano; a tela acompanha pelo aviso de mudança no Cofre
+          rodar(mt[1]).then(ok => { if (!ok) console.error('rotina não começou: agente ocupado'); }).catch(e => console.error('rotina:', e));
+          await new Promise(r => setTimeout(r, 150));
+          return json(await painel(), 202);
+        }
+        const mpp = url.pathname.match(/^\/api\/propostas\/([^/]+)$/);
+        if (mpp && req.method === 'POST') { await decidirProposta(decodeURIComponent(mpp[1]), String((await corpo()).acao || '')); return json(await painel()); }
+
         if (url.pathname === '/api/eventos' && req.method === 'GET') {
           let ctrl: ReadableStreamDefaultController;
           const corpo = new ReadableStream({
@@ -138,4 +153,5 @@ Bun.serve({
     return new Response(arq, { headers: { 'cache-control': 'no-cache' } });
   },
 });
+agendar();
 console.log(`Aether em http://localhost:${PORTA}  ·  cofre: ${COFRE}`);
