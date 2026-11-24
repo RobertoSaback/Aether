@@ -30,17 +30,28 @@ Depois abra http://localhost:8731. O servidor só atende a própria máquina.
 - **Projetos:** toda nota com `tipo: projeto`; o andamento é a proporção de caixas `- [x]` marcadas.
 - **Notas importantes:** notas com `prioridade: alta`, `prioridade: média` ou `fixada: true`.
 
+- **Chat com o agente:** o chat fala com o Claude pelo Claude Code instalado na máquina, usando o login da assinatura. O
+  agente procura, lê, cria e edita notas no cofre e pesquisa na web. A resposta aparece ao vivo; enquanto ele trabalha, o
+  prisma inteiro pulsa e as camadas das notas que ele lê ou cita acendem. Esc interrompe.
+- **Conversas:** a conversa de cada dia fica em `Aether/Conversas/` no cofre e o agente lembra dela. "Nova conversa" começa
+  outra sem apagar a anterior. O botão ao lado troca o modelo (Sonnet por padrão).
+
+## Limites do agente
+
+O agente só alcança arquivos dentro do cofre e não tem terminal. O chat precisa do [Claude Code](https://claude.com/claude-code)
+instalado e com login feito; se houver `ANTHROPIC_API_KEY` no ambiente, o servidor a ignora para não cobrar por token.
+
 ## O que ainda não funciona
 
-- O chat usa respostas prontas; o agente de verdade é a Fase 2 do [plano](PLANO.md).
 - As três habilidades são fixas e só acendem as notas com a tag de mesmo nome.
 - Clicar numa nota não abre o texto dela; "Ver todas", "Ver todos" e o menu do topo não abrem outras telas.
+- Entrevistas, rotinas e propostas: fases 3 e 4 do [plano](PLANO.md).
 
 ## Pastas
 
 | Pasta | O que tem |
 | --- | --- |
-| `server/` | O servidor local: `server.ts` (página e API) e `cofre.ts` (leitura e escrita das notas). |
+| `server/` | O servidor local: `server.ts` (página e API), `cofre.ts` (leitura e escrita das notas) e `agente.ts` (o chat pelo Claude Code). |
 | `app/` | A página: `index.html`, `assets/styles.css`, `assets/app.js`, `assets/prism.js` (o prisma em Three.js). `phase1/` mostra o prisma sozinho sobre a imagem de referência. |
 | `Assets/` | As duas referências iniciais: o esboço à mão e o diagrama do Pinterest. |
 | `design/` | O brief, as 10 propostas de tela (`imagens/`) e as 3 animações (`videos/`). A página foi feita da imagem AET-030 e do vídeo AET-038. |

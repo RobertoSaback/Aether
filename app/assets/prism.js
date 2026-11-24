@@ -88,7 +88,7 @@ export function createPrism(opts) {
   const geo = gridGeometry(half, grid);
   const fillGeo = new THREE.PlaneGeometry(2 * half, 2 * half, grid, grid).rotateX(-Math.PI / 2);
   const bright = srgb('#ffe9d0');
-  const state = { layers: [], selected: new Set(), hover: -1, mouse: null, time: 0 };
+  const state = { layers: [], selected: new Set(), hover: -1, mouse: null, time: 0, speaking: false, speak: 0 };
 
   function makeLayer(i, y) {
     const u = {
@@ -200,17 +200,21 @@ export function createPrism(opts) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     state.time += dt * speed;
     const k = 1 - Math.pow(0.001, dt);          // suavização independente de fps
+    state.speak += ((state.speaking ? 1 : 0) - state.speak) * k * 0.8;
     state.layers.forEach((L, i) => {
       const sel = state.selected.has(i);
       const target = sel ? 1 : (state.hover === i ? 0.42 : 0);
       L.glow += (target - L.glow) * k * 1.6;
       const breath = sel ? 0.9 + 0.1 * Math.sin(state.time * 1.6) : 1;
-      L.u.uGlow.value = L.glow * breath * L.appear;
+      // o Agente falando: uma onda de brilho sobe pelo prisma inteiro, por baixo do brilho das camadas acesas
+      const wave = state.speak * (0.2 + 0.16 * Math.sin(state.time * 3.4 - i * 0.6));
+      L.u.uGlow.value = Math.max(L.glow * breath, wave) * L.appear;
       L.u.uAlpha.value = alpha * L.appear;
       L.u.uAmp.value = amp * (1 + 0.45 * L.glow);
       L.u.uTime.value = state.time;
       let open = 0;                                 // a camada acesa abre espaço: as de cima sobem, as de baixo descem
       state.layers.forEach((S, j) => { if (j !== i && S.glow > 0.01) open += (i > j ? spread : -spread * 0.45) * S.glow; });
+      open /= Math.max(1, state.selected.size * 0.6);   // com várias camadas acesas, cada uma abre menos, para o prisma caber na caixa
       L.mesh.position.y += (L.targetY + open - L.mesh.position.y) * k;
       L.appear += (1 - L.appear) * k * 0.7;
       if (state.mouse) {
@@ -220,7 +224,7 @@ export function createPrism(opts) {
         L.u.uMouseAmp.value += (want - L.u.uMouseAmp.value) * k;
       } else L.u.uMouseAmp.value += (0 - L.u.uMouseAmp.value) * k;
       L.lines.layers.set(0);
-      if (L.glow > 0.02) L.lines.layers.enable(1);
+      if (L.glow > 0.02 || state.speak > 0.02) L.lines.layers.enable(1);
     });
     if (glowCtx) {
       camera.layers.set(1);
@@ -249,6 +253,7 @@ export function createPrism(opts) {
     get selected() { return [...state.selected]; },
     select(list) { state.selected = new Set([].concat(list).filter(i => i >= 0 && i < state.layers.length)); },
     hover(i) { state.hover = i; },
+    speak(on) { state.speaking = !!on; },
     pointer(px, py) { state.mouse = px == null ? null : [px, py]; return px == null ? -1 : pick(px, py); },
     pick, anchor, toScreen, resize,
     // onde o cursor está no prisma: a camada e o ponto (x, z) nela, de -1 a 1

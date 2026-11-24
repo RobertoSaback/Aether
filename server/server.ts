@@ -3,6 +3,7 @@ import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { COFRE, estado, criarNota } from './cofre.ts';
+import { conversa, novaConversa, perguntar } from './agente.ts';
 
 const PORTA = Number(process.env.AETHER_PORTA || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -47,6 +48,14 @@ Bun.serve({
           const { titulo, texto } = await req.json();
           const arquivo = await criarNota(String(titulo ?? ''), String(texto ?? ''));
           return json({ criada: arquivo, estado: await estado() }, 201);
+        }
+        if (url.pathname === '/api/conversa' && req.method === 'GET') return json(await conversa());
+        if (url.pathname === '/api/conversa/nova' && req.method === 'POST') { await novaConversa(); return json(await conversa()); }
+        if (url.pathname === '/api/chat' && req.method === 'POST') {
+          if (!(req.headers.get('content-type') || '').includes('application/json')) return json({ erro: 'Envie JSON.' }, 415);
+          const { texto, modelo } = await req.json();
+          if (!String(texto ?? '').trim()) return json({ erro: 'Mensagem vazia.' }, 400);
+          return new Response(perguntar(String(texto).slice(0, 8000), String(modelo ?? ''), req.signal), { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store' } });
         }
         if (url.pathname === '/api/eventos' && req.method === 'GET') {
           let ctrl: ReadableStreamDefaultController;

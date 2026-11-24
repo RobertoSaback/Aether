@@ -309,60 +309,135 @@ function listen() {
   es.onerror = () => setSync('SEM O COFRE', true);
 }
 
-/* ---------------- chat (respostas prontas: o Agente de verdade chega na Fase 2) ---------------- */
-const msgs = $('#msgs');
-function say(who, html, time = clock()) {
-  const m = el('div', `msg ${who}`, `${html}<time>${time}</time>`);
-  msgs.append(m);
+/* ---------------- chat: o Agente de verdade (o Claude Code local, pelo servidor) ---------------- */
+const msgs = $('#msgs'), chatInput = $('#chat-input'), modelEl = $('#chat-model');
+const chat = { busy: false, model: 'sonnet', models: ['sonnet'], abort: null };
+const byTitle = t => { const k = plain(t.trim()); return [...notes, ...base].find(n => plain(n.title) === k || plain(n.id.replace(/\.md$/, '').split('/').pop()) === k); };
+const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// o Markdown que o Agente usa: negrito, código, links, [[notas]] e listas
+function inline(t) {
+  return esc(t)
+    .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, a, b) => { const n = byTitle(a); return n ? `<mark data-go="${esc(n.id)}">${b || a}</mark>` : `<i>${b || a}</i>`; })
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/(^|[\s(])_([^_\s][^_]*)_(?=$|[\s.,;:)!?])/g, '$1<em>$2</em>');
+}
+function md(text) {
+  const out = []; let list = null;
+  const close = () => { if (list) { out.push(`</${list}>`); list = null; } };
+  for (const raw of text.replace(/\r/g, '').split('\n')) {
+    const l = raw.trim();
+    const ul = l.match(/^[-*•]\s+(.*)$/), ol = l.match(/^\d+[.)]\s+(.*)$/), h = l.match(/^#{1,6}\s+(.*)$/);
+    if (ul || ol) { const kind = ul ? 'ul' : 'ol'; if (list !== kind) { close(); out.push(`<${kind}>`); list = kind; } out.push(`<li>${inline((ul || ol)[1])}</li>`); continue; }
+    close();
+    if (!l) continue;
+    out.push(h ? `<p><b>${inline(h[1])}</b></p>` : `<p>${inline(l)}</p>`);
+  }
+  close();
+  return out.join('');
+}
+function fill(m, html, time) {
+  m.innerHTML = `${html}${time ? `<time>${time}</time>` : ''}`;
   m.querySelectorAll('mark[data-go]').forEach(k => k.addEventListener('click', () => { const i = layerOf(k.dataset.go); if (i >= 0) select([i]); }));
+}
+function say(who, html, time = clock()) {
+  const m = el('div', `msg ${who}`);
+  fill(m, html, time);
+  msgs.append(m);
   msgs.scrollTop = msgs.scrollHeight;
   return m;
 }
-const go = n => `<mark data-go="${esc(n.id)}">${esc(n.title)}</mark>`;
-const plain = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-async function answer(text) {
-  const q = plain(text);
-  const note = q.match(/^(?:anote|anota|anotar|nova nota|crie uma nota|cria uma nota|criar nota|lembre|lembrar)\s*(?:de|que|:|-)?\s*(.+)$/);
-  if (note) {
-    const title = text.replace(/^[^:\s]+(\s+(uma\s+)?nota)?\s*(de|que|:|-)?\s*/i, '');
-    const i = await createNote(title, 'Criada pelo chat.');
-    return i < 0 ? 'Não consegui criar a nota. Me diga o título, por exemplo: “anote: revisar o orçamento”.' : `Anotado. A nota ${go(notes[i])} foi salva no cofre e virou a camada do topo do prisma.`;
-  }
-  if (/prioridad|importante/.test(q)) {
-    const imp = dados.importantes.map(id => notes.find(n => n.id === id)).filter(Boolean);
-    if (!imp.length) return 'Nenhuma nota está marcada com prioridade ou fixada.';
-    select(imp.map(n => layerOf(n.id)));
-    return `Estas são as notas marcadas como importantes no cofre:<ol>${imp.map(n => `<li>${go(n)}</li>`).join('')}</ol>`;
-  }
-  if (/quantas|total de notas|quantos/.test(q)) return notes.length ? `O cofre tem ${dados.total} notas; ${notes.length} são camadas do prisma. A mais recente é ${go(notes[notes.length - 1])}.` : 'O cofre está vazio.';
-  const skill = SKILLS.find(s => q.includes(s.id));
-  if (skill) {
-    select(skill.layers, { skill: skill.id });
-    return skill.layers.length ? `Acendi no prisma as notas com a tag “${skill.id}”: ${skill.layers.map(i => go(notes[i])).join(', ')}.` : `Nenhuma nota tem a tag “${skill.id}”.`;
-  }
-  const words = q.split(/[^a-z0-9]+/).filter(w => w.length > 3);
-  let best = -1, score = 0;
-  notes.forEach((n, i) => { const t = plain(n.title + ' ' + n.desc); const s = words.filter(w => t.includes(w)).length; if (s > score || (s === score && s > 0 && i > best)) { best = i; score = s; } });
-  if (best >= 0) { select([best]); return `Encontrei a nota ${go(notes[best])}, de ${notes[best].date}: “${esc(notes[best].desc)}” Ela está acesa no prisma.`; }
-  return 'Não achei isso nos títulos das notas. Por enquanto eu só procuro por título, listo as importantes e crio notas (“anote: …”).';
+const greet = () => say('ai', '<p>Sou o agente do Aether. Leio e escrevo nas notas do seu cofre e pesquiso na web. O que você quer fazer?</p>', '');
+function setModel(m) {
+  chat.model = chat.models.includes(m) ? m : chat.models[0];
+  modelEl.textContent = chat.model.toUpperCase();
+  try { localStorage.setItem('aether-modelo', chat.model); } catch {}
 }
-function seedChat() {
-  msgs.innerHTML = '';
-  say('ai', 'As notas desta tela já vêm do seu cofre. O chat ainda usa respostas prontas: o agente de verdade chega na próxima fase. Tente “quais são as importantes?” ou “anote: …”.');
+modelEl.addEventListener('click', () => { if (!chat.busy) setModel(chat.models[(chat.models.indexOf(chat.model) + 1) % chat.models.length]); });
+async function loadChat() {
+  try {
+    const c = await (await fetch('/api/conversa')).json();
+    chat.models = c.modelos;
+    let saved = null; try { saved = localStorage.getItem('aether-modelo'); } catch {}
+    setModel(saved || c.modelo);
+    msgs.innerHTML = '';
+    c.mensagens.forEach(m => say(m.quem, m.quem === 'me' ? `<p>${esc(m.texto).replace(/\n/g, '<br>')}</p>` : md(m.texto), m.hora));
+    msgs.querySelectorAll('.msg').forEach(m => { m.style.animation = 'none'; });
+    if (!c.mensagens.length) greet();
+  } catch { say('ai', '<p>Não consegui falar com o servidor do Aether.</p>', ''); }
 }
-seedChat();
-$('#chat-form').addEventListener('submit', async e => {
+function setBusy(on) {
+  chat.busy = on;
+  prism.speak(on);                                                   // o prisma inteiro pulsa enquanto o Agente trabalha
+  stage.classList.toggle('falando', on);
+  chatInput.placeholder = on ? 'O agente está respondendo… (Esc interrompe)' : 'Digite sua mensagem...';
+}
+async function ask(text) {
+  if (chat.busy) return;
+  say('me', `<p>${esc(text).replace(/\n/g, '<br>')}</p>`);
+  const bubble = el('div', 'msg ai typing', '<span>•</span><span>•</span><span>•</span>');
+  msgs.append(bubble); msgs.scrollTop = msgs.scrollHeight;
+  const cited = [];                                                  // ids das notas que o Agente leu, escreveu ou citou
+  const light = () => { const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length) select(l); };
+  let reply = '', step = '', error = '', done = null;
+  const paint = () => {
+    bubble.classList.toggle('typing', !reply);
+    if (reply) fill(bubble, md(reply) + (step ? `<small class="step">${esc(step)}…</small>` : ''));
+    else if (step) bubble.innerHTML = `<small class="step">${esc(step)}…</small>`;
+    msgs.scrollTop = msgs.scrollHeight;
+  };
+  setBusy(true);
+  chat.abort = new AbortController();
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ texto: text, modelo: chat.model }), signal: chat.abort.signal });
+    if (!r.ok) throw new Error((await r.json()).erro);
+    const reader = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done: end } = await reader.read();
+      if (end) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (ev.tipo === 'texto') { reply += ev.delta; step = ''; }
+        else if (ev.tipo === 'passo') {
+          const n = ev.nota && [...notes, ...base].find(k => k.id === ev.nota);
+          step = n ? `${ev.acao} ${n.title}` : ev.acao;
+          if (ev.nota) { cited.push(ev.nota); light(); }
+        }
+        else if (ev.tipo === 'fim') done = ev;
+        else if (ev.tipo === 'erro') error = ev.texto;
+        paint();
+      }
+    }
+  } catch (e) { error = e.name === 'AbortError' ? 'Resposta interrompida.' : (e.message || 'Não consegui falar com o servidor do Aether.'); }
+  chat.abort = null;
+  await load();                                                      // o Agente pode ter criado ou mudado notas
+  step = '';
+  bubble.classList.remove('typing');
+  fill(bubble, (reply ? md(reply) : '') + (error ? `<p class="err">${esc(error)}</p>` : ''), done?.hora || clock());
+  if (done) bubble.title = `Modelo ${chat.model} · equivalente a US$ ${done.custo.toFixed(3)} da cota da assinatura`;
+  bubble.querySelectorAll('mark[data-go]').forEach(k => cited.push(k.dataset.go));
+  light();
+  setBusy(false);
+  msgs.scrollTop = msgs.scrollHeight;
+  chatInput.focus();
+}
+$('#chat-form').addEventListener('submit', e => {
   e.preventDefault();
-  const input = $('#chat-input'), text = input.value.trim();
-  if (!text) return;
-  input.value = '';
-  say('me', esc(text));
-  const typing = el('div', 'msg ai typing', '<span>•</span><span>•</span><span>•</span>');
-  msgs.append(typing); msgs.scrollTop = msgs.scrollHeight;
-  const [reply] = await Promise.all([answer(text), new Promise(r => setTimeout(r, 600))]);
-  typing.remove(); say('ai', reply);
+  const text = chatInput.value.trim();
+  if (!text || chat.busy) return;
+  chatInput.value = '';
+  ask(text);
 });
-$('#chat-clear').addEventListener('click', seedChat);
+addEventListener('keydown', e => { if (e.key === 'Escape' && chat.abort) chat.abort.abort(); });
+$('#chat-clear').addEventListener('click', async () => {
+  if (chat.busy) return;
+  await fetch('/api/conversa/nova', { method: 'POST' });
+  loadChat();
+});
 
 /* ---------------- menu (ainda sem telas próprias: só troca a habilidade ativa) ---------------- */
 const NAV = { PENSAR: 'pesquisa', ORGANIZAR: 'agenda', CRIAR: 'escrita' };
@@ -375,4 +450,5 @@ document.querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () 
 drawCal();
 await load();
 listen();
-window.aether = { prism, select, createNote, load, get notes() { return notes; }, get dados() { return dados; } };
+loadChat();
+window.aether = { prism, select, createNote, load, ask, get notes() { return notes; }, get dados() { return dados; } };

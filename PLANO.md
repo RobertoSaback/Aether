@@ -83,9 +83,9 @@ Notas e busca na web não precisam de Conexão.
 
 Cada fase termina com uma aprovação do usuário.
 
-1. **Servidor e Cofre (feita, aguardando aprovação).** Criar o Cofre em `~/Notas` com as pastas e notas de exemplo. O Prisma, a lista de notas, as notas
+1. **Servidor e Cofre (feita e aprovada).** Criar o Cofre em `~/Notas` com as pastas e notas de exemplo. O Prisma, a lista de notas, as notas
    importantes e os Projetos mostram notas reais. "Nova nota" cria um arquivo.
-2. **Chat de verdade.** O Agente responde pelo Claude Code, lê e cria notas, a resposta aparece ao vivo e o Prisma brilha
+2. **Chat de verdade (feita, aguardando aprovação).** O Agente responde pelo Claude Code, lê e cria notas, a resposta aparece ao vivo e o Prisma brilha
    enquanto ele fala. Conversas salvas por dia.
 3. **Entrevistas.** Tela de Processos, Etapas e Dossiê.
 4. **Rotinas e Propostas.** Agendador, as duas primeiras Rotinas, tela de Rotinas, lista de Propostas, início automático.
@@ -93,12 +93,17 @@ Cada fase termina com uma aprovação do usuário.
 
 As Conexões ficam fora das fases, pendentes da decisão do usuário.
 
+## Confirmado na construção
+
+- O servidor vê cada arquivo que o Agente lê ou escreve durante a resposta, e é assim que as Camadas acendem.
+- O Agente fica preso ao Cofre: nos testes, ler e escrever fora dele foi negado.
+- Uma pergunta simples ao Sonnet gastou o equivalente a 2 a 3 centavos de dólar da cota.
+
 ## A confirmar durante a construção
 
 - Quando as Conexões forem ligadas: se os conectores de Calendar e Gmail da conta funcionam no modo não interativo; se não,
   usar um servidor MCP local do Google.
 - Quanto de cota cada Rotina gasta, e se execuções simultâneas dividem o mesmo limite.
-- Como o servidor descobre, durante a resposta, quais notas o Agente está lendo (para acender as Camadas).
 
 ## Fora do plano por enquanto
 

@@ -203,3 +203,21 @@ svg { display: block; }
 .prow[data-layer] { cursor: pointer; }
 .prow.on span { color: #fff; }
 #st-sync.bad { color: var(--red); }
+
+/* ---- chat com o Agente ---- */
+.chat .more.model { right: 104px; color: var(--cream); border: 1px solid var(--line-soft); border-radius: 3px; padding: 2px 6px; top: 14px; cursor: pointer; }
+.chat .more.model:hover { border-color: var(--line); }
+.msg { overflow-wrap: anywhere; }
+.msg.ai { max-width: 262px; }
+.msg p { margin: 0; } .msg p + p, .msg ul + p, .msg ol + p { margin-top: 6px; }
+.msg ul { margin: 4px 0 0; padding-left: 15px; } .msg ol { margin-top: 4px; }
+.msg li + li { margin-top: 2px; }
+.msg b { font-weight: 500; color: #fff; }
+.msg a { color: var(--cream); text-decoration: underline; text-underline-offset: 2px; }
+.msg code { font-family: ui-monospace, monospace; font-size: 10px; color: #d6cdbb; }
+.msg i { font-style: normal; color: #fff; }
+.msg .step { display: block; margin-top: 5px; font-family: var(--label); font-size: 7.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--red); animation: blink 1.4s infinite; }
+.msg .step:first-child { margin-top: 0; }
+.msg .err { color: var(--red); }
+.falando .conn i { animation: blink .9s infinite; }
+.msg em { font-style: normal; color: var(--dim); }
