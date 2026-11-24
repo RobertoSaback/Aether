@@ -6,7 +6,7 @@ import { fields, section, writeFields, readDoc, writeDoc, one } from './cards.ts
 const FILE = join(VAULT, 'Aether', 'Preferences.md');
 export const FIELDS = {
   work: ['skills', 'seniority', 'kind', 'min_hourly', 'min_monthly', 'currency', 'mode', 'countries', 'languages', 'avoid'],
-  travel: ['origin', 'passengers', 'baggage', 'max_stops', 'currency', 'avoid_airlines'],
+  travel: ['origin', 'passengers', 'baggage', 'max_stops', 'currency', 'avoid_airlines', 'stay_type', 'spending_level'],
 } as const;
 type Area = keyof typeof FIELDS;
 const HEADING: Record<Area, string> = { work: 'Work', travel: 'Travel' };

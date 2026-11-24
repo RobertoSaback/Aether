@@ -1,6 +1,8 @@
 // Travel: flight queries (one note each, in Travel/Queries/) and tracked routes (Travel/Routes.md).
 // With no price source connected a query runs in reference mode: a ready Google Flights link plus prices read on public
 // pages, always with source and date, never shown as current (docs/adr/0006).
+// A query also keeps the two researched parts of the Trip cost (stay and day to day) per destination, each with its own
+// mode, source and date (docs/adr/0008), and where its airports are, for the map.
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VAULT } from './vault.ts';
@@ -13,10 +15,13 @@ const ROUTES = join(FOLDER, 'Routes.md');
 export const PRICE_SOURCE = false;                      // becomes true when the price connection (SerpApi) is turned on
 
 export type Reference = { destination: string; price: number; currency: string; trip: string; when: string; airline: string; stops: string; source: string; link: string; seenOn: string };
-export type Overview = { destination: string; range: string; season: string; note: string; source: string; link: string };
+export type Overview = { destination: string; range: string; low: number; high: number; currency: string; season: string; note: string; source: string; link: string };
+// One researched part of a Trip cost: "stay" is an amount per night, "daily" an amount per day. The flight part is the selected Reference.
+export type CostPart = { destination: string; part: 'stay' | 'daily'; amount: number; currency: string; basis: string; mode: string; source: string; link: string; seenOn: string };
+export type Place = { code: string; city: string; lat: number; lon: number };
 export type Query = {
   id: string; origin: string; destinations: string[]; depart: string; return: string; flexible: string; passengers: string; baggage: string; stops: string;
-  cap: string; currency: string; created: string; ranAt: string; mode: string; links: { destination: string; link: string }[]; references: Reference[]; overview: Overview[];
+  cap: string; currency: string; created: string; ranAt: string; mode: string; links: { destination: string; link: string }[]; references: Reference[]; overview: Overview[]; costs: CostPart[]; places: Place[];
 };
 export type Route = { id: string; origin: string; destination: string; depart: string; return: string; flexible: string; cap: string; currency: string; state: string; source: string; created: string; lastPrice: string; lastNotice: string };
 
@@ -37,8 +42,13 @@ export function googleLink(q: { origin: string; depart: string; return: string; 
 
 /* ---------------- queries ---------------- */
 const file = (id: string) => join(FOLDER, 'Queries', id + '.md');
+const validPlace = (p: Place) => !!p.code && (p.lat !== 0 || p.lon !== 0) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
 const REF_ORDER = ['destination', 'price', 'currency', 'trip', 'when', 'airline', 'stops', 'source', 'link', 'seen on'];
-const OVER_ORDER = ['range', 'season', 'note', 'source', 'link'];
+const OVER_ORDER = ['range', 'low', 'high', 'currency', 'season', 'note', 'source', 'link'];
+const COST_ORDER = ['destination', 'part', 'amount', 'currency', 'basis', 'mode', 'source', 'link', 'seen on'];
+const PLACE_ORDER = ['city', 'lat', 'lon'];
+const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 async function read(id: string): Promise<Query | null> {
   const doc = await readDoc(file(id));
@@ -47,13 +57,18 @@ async function read(id: string): Promise<Query | null> {
   const q: Query = {
     id, origin: m('origin'), destinations: Array.isArray(doc.meta.destinations) ? (doc.meta.destinations as string[]) : m('destinations').split(',').map(s => s.trim()).filter(Boolean),
     depart: m('depart'), return: m('return'), flexible: m('flexible'), passengers: m('passengers') || '1', baggage: m('baggage'), stops: m('stops'),
-    cap: m('cap'), currency: m('currency'), created: m('created'), ranAt: m('ran'), mode: m('mode') || 'reference', links: [], references: [], overview: [],
+    cap: m('cap'), currency: m('currency'), created: m('created'), ranAt: m('ran'), mode: m('mode') || 'reference', links: [], references: [], overview: [], costs: [], places: [],
   };
   q.references = cards(section(doc.body, 'References')).map(c => ({
     destination: c.fields['destination'] || '', price: Number(c.fields['price']) || 0, currency: c.fields['currency'] || '', trip: c.fields['trip'] || '', when: c.fields['when'] || '',
     airline: c.fields['airline'] || '', stops: c.fields['stops'] || '', source: c.fields['source'] || '', link: c.fields['link'] || '', seenOn: c.fields['seen on'] || '',
   })).filter(r => r.price > 0 && isLink(r.link)).sort((a, b) => a.price - b.price);
-  q.overview = cards(section(doc.body, 'Overview')).map(c => ({ destination: c.title, range: c.fields['range'] || '', season: c.fields['season'] || '', note: c.fields['note'] || '', source: c.fields['source'] || '', link: c.fields['link'] || '' }));
+  q.overview = cards(section(doc.body, 'Overview')).map(c => ({ destination: c.title, range: c.fields['range'] || '', low: num(c.fields['low']), high: num(c.fields['high']), currency: c.fields['currency'] || '', season: c.fields['season'] || '', note: c.fields['note'] || '', source: c.fields['source'] || '', link: c.fields['link'] || '' }));
+  q.costs = cards(section(doc.body, 'Trip cost')).map(c => ({
+    destination: c.fields['destination'] || '', part: (c.fields['part'] === 'daily' ? 'daily' : 'stay') as CostPart['part'], amount: num(c.fields['amount']), currency: c.fields['currency'] || '', basis: c.fields['basis'] || '',
+    mode: c.fields['mode'] || 'reference', source: c.fields['source'] || '', link: c.fields['link'] || '', seenOn: c.fields['seen on'] || '',
+  })).filter(c => c.destination && c.amount > 0);
+  q.places = cards(section(doc.body, 'Places')).map(c => ({ code: c.title, city: c.fields['city'] || '', lat: num(c.fields['lat']), lon: num(c.fields['lon']) })).filter(validPlace);
   return q;
 }
 const withLinks = (q: Query, lang: Lang): Query => ({ ...q, links: q.destinations.map(d => ({ destination: d, link: googleLink(q, d, lang) })) });
@@ -88,10 +103,18 @@ ${q.destinations.map(d => `- [${q.origin} → ${d} on Google Flights](${googleLi
 
 ## Overview
 
-${q.overview.map(o => writeCard({ title: o.destination, fields: { 'range': o.range, 'season': o.season, 'note': o.note, 'source': o.source, 'link': o.link } }, OVER_ORDER)).join('\n')}
+${q.overview.map(o => writeCard({ title: o.destination, fields: { 'range': o.range, 'low': o.low ? String(o.low) : '', 'high': o.high ? String(o.high) : '', 'currency': o.currency, 'season': o.season, 'note': o.note, 'source': o.source, 'link': o.link } }, OVER_ORDER)).join('\n')}
 ## References
 
 ${q.references.map(r => writeCard({ title: `${r.destination} · ${r.currency} ${r.price}`, fields: { 'destination': r.destination, 'price': String(r.price), 'currency': r.currency, 'trip': r.trip, 'when': r.when, 'airline': r.airline, 'stops': r.stops, 'source': r.source, 'link': r.link, 'seen on': r.seenOn } }, REF_ORDER)).join('\n')}
+## Trip cost
+
+What the rest of the trip costs, per destination: the stay is an amount per night and the day to day an amount per day. Each one says where it came from; the flight part is the reference you pick on the screen.
+
+${q.costs.map(c => writeCard({ title: `${c.destination} · ${c.part}`, fields: { 'destination': c.destination, 'part': c.part, 'amount': String(c.amount), 'currency': c.currency, 'basis': c.basis, 'mode': c.mode, 'source': c.source, 'link': c.link, 'seen on': c.seenOn } }, COST_ORDER)).join('\n')}
+## Places
+
+${q.places.map(p => writeCard({ title: p.code, fields: { 'city': p.city, 'lat': String(p.lat), 'lon': String(p.lon) } }, PLACE_ORDER)).join('\n')}
 `);
 }
 export async function queries(lang: Lang): Promise<Query[]> {
@@ -114,7 +137,7 @@ export async function createQuery(d: any, lang: Lang): Promise<Query> {
     passengers: String(Math.min(9, Math.max(1, parseInt(one(d?.passengers) || p.passengers || '1') || 1))),
     baggage: one(d?.baggage ?? p.baggage).slice(0, 40), stops: one(d?.stops ?? p.max_stops).slice(0, 20),
     cap: amount(d?.cap), currency: (one(d?.currency) || p.currency || 'BRL').toUpperCase().slice(0, 6),
-    created: new Date().toISOString(), ranAt: '', mode: 'reference', links: [], references: [], overview: [],
+    created: new Date().toISOString(), ranAt: '', mode: 'reference', links: [], references: [], overview: [], costs: [], places: [],
   };
   await write(q);
   return (await query(q.id, lang))!;
@@ -163,14 +186,89 @@ Answer ONLY with a \`\`\`json block holding an object:
     {
       "destination": "the destination",
       "range": "what this route usually costs, with currency and whether it is a round trip, or say that you did not find it",
+      "low": 3800,
+      "high": 6200,
+      "currency": "BRL",
       "season": "cheapest and most expensive months, if a source says, or \\"\\"",
       "note": "one useful sentence: alternative airports, usual stops, whether the requested period is high season…",
       "source": "name of the site the range came from",
       "link": "URL"
     }
-  ]
+  ],
+  "places": [
+    { "code": "the origin or a destination, exactly as written in the query", "city": "only the name of the city it serves (e.g. São Paulo)", "lat": -23.43, "lon": -46.47 }
+  ],
+  "trip_cost": ${COST_SHAPE}
 }
-Rules: "price" is a number, no symbol, in the currency the page shows (do not convert). Up to 6 references per destination. One overview item per destination, even when you do not find the range. Never invent an amount, a link or a date: no source, no entry. Write the free-text fields ("trip", "when", "stops", "range", "season", "note") in ${LANGUAGE_NAME[lang]}.`;
+Rules: "price" is a number, no symbol, in the currency the page shows (do not convert). Up to 6 references per destination. One overview item per destination, even when you do not find the range; "low" and "high" are the two ends of that range as numbers, with their "currency", or 0 when no source gives a range. "places" has one item for the origin and one for each destination, with the coordinates of the airport or city (this is general knowledge, no source needed). Never invent an amount, a link or a date: no source, no entry. Write the free-text fields ("trip", "when", "stops", "range", "season", "note", "city", "basis") in ${LANGUAGE_NAME[lang]}.
+
+"trip_cost" is researched for ONE destination only: the one with the cheapest reference you found. ${costRules(p.travel, q.currency)}`;
+}
+
+// What a researched part of a Trip cost looks like, and how to research it: shared by the query and by the estimate of one more destination.
+const COST_SHAPE = `[
+    {
+      "destination": "the destination as written in the query",
+      "part": "stay",
+      "amount": 85,
+      "currency": "USD",
+      "basis": "what the amount is, in a few words (e.g. mid-range hotel, average per night)",
+      "source": "site name",
+      "link": "URL of the page where you read the amount",
+      "seen_on": "date the page published or updated the amount (YYYY-MM-DD or YYYY-MM), or \\"\\""
+    },
+    {
+      "destination": "the same destination",
+      "part": "daily",
+      "amount": 50,
+      "currency": "USD",
+      "basis": "what it covers, in a few words (e.g. meals, local transport and small expenses, moderate)",
+      "source": "site name",
+      "link": "URL",
+      "seen_on": "\\"\\""
+    }
+  ]`;
+const costRules = (travel: Record<string, string>, currency: string) => `Run 1 or 2 web searches for each part. "stay" is the amount for ONE NIGHT for one room${travel.stay_type ? ` of this kind: ${travel.stay_type}` : ' in a mid-range hotel'}, read on a page that publishes average accommodation prices for the city. "daily" is what ONE PERSON spends in ONE DAY there on meals, local transport and small expenses${travel.spending_level ? `, at this level: ${travel.spending_level}` : ', at a moderate level'}, read on a cost-of-living or travel-budget page; it does not include the stay. When the page lists meals and local transport per day separately, add those two and say so in "basis". Prefer amounts in ${currency}; when the page only shows another currency, keep the page's currency and do not convert. A part with no source is left out: never estimate an amount yourself.`;
+
+// The estimate of one more destination of a query that already ran: only the two researched parts.
+export async function costPrompt(q: Query, destination: string, lang: Lang): Promise<string> {
+  const p = await preferences();
+  return `Research what a trip costs beyond the flight, for the user. You are in read-only mode: do not write files; return only the data.
+
+Destination: ${destination}${cityOf(q, destination)}
+Period: ${q.depart ? `${q.depart}${q.return ? ' to ' + q.return : ''}` : (q.flexible || 'open')}
+Travellers: ${q.passengers}
+
+The user's travel preferences:
+${asText(p.travel)}
+
+Today is ${new Date().toISOString().slice(0, 10)}.
+
+${costRules(p.travel, q.currency)}
+
+Answer ONLY with a \`\`\`json block holding an object:
+{
+  "trip_cost": ${COST_SHAPE}
+}
+Write "basis" in ${LANGUAGE_NAME[lang]}.`;
+}
+// only: the one destination that was asked for (whatever name the agent gave it)
+const cityOf = (q: Query, code: string) => { const c = q.places.find(x => sameText(x.code, code))?.city.replace(/\s*[(,].*$/, ''); return c && !sameText(c, code) ? ` (${c})` : ''; };
+const readCosts = (list: unknown, destinations: string[], only = ''): CostPart[] => (Array.isArray(list) ? list : []).slice(0, 12).map((c: any) => ({
+  destination: only || destinations.find(d => sameText(d, place(c?.destination))) || (destinations.length === 1 ? destinations[0] : ''), part: (one(c?.part) === 'daily' ? 'daily' : 'stay') as CostPart['part'], amount: Math.round(num(c?.amount) * 100) / 100,
+  currency: one(c?.currency).toUpperCase().slice(0, 6), basis: one(c?.basis).slice(0, 90), mode: 'reference', source: one(c?.source).slice(0, 50), link: one(c?.link), seenOn: one(c?.seen_on).slice(0, 10),
+})).filter(c => c.destination && c.amount > 0 && c.currency && isLink(c.link));
+// the newest part wins: one stay and one day to day per destination
+const mergeCosts = (old: CostPart[], fresh: CostPart[]) => [...fresh.filter((c, i) => fresh.findIndex(x => x.destination === c.destination && x.part === c.part) === i), ...old.filter(o => !fresh.some(c => c.destination === o.destination && c.part === o.part))];
+
+export async function receiveCost(id: string, destination: string, data: any): Promise<{ parts: number }> {
+  const q = validId(id) ? await read(id) : null;
+  if (!q) throw new Fail('error.query_missing');
+  if (!data || typeof data !== 'object') throw new Fail('error.bad_data');
+  const fresh = readCosts(Array.isArray(data) ? data : data.trip_cost, q.destinations, destination);
+  q.costs = mergeCosts(q.costs, fresh);
+  await write(q);
+  return { parts: fresh.length };
 }
 
 export async function receiveQuery(id: string, data: any): Promise<{ references: number }> {
@@ -182,8 +280,12 @@ export async function receiveQuery(id: string, data: any): Promise<{ references:
     airline: one(r?.airline).slice(0, 40), stops: one(r?.stops).slice(0, 70), source: one(r?.source).slice(0, 50), link: one(r?.link), seenOn: one(r?.seen_on).slice(0, 10),
   })).filter((r: Reference) => r.price > 0 && isLink(r.link));
   q.overview = (Array.isArray(data.overview) ? data.overview : []).slice(0, 5).map((o: any) => ({
-    destination: place(o?.destination), range: one(o?.range).slice(0, 160), season: one(o?.season).slice(0, 200), note: one(o?.note).slice(0, 500), source: one(o?.source).slice(0, 50), link: isLink(o?.link) ? one(o.link) : '',
-  })).filter((o: Overview) => o.destination);
+    destination: place(o?.destination), range: one(o?.range).slice(0, 300), low: Math.round(num(o?.low)), high: Math.round(num(o?.high)), currency: one(o?.currency).toUpperCase().slice(0, 6), season: one(o?.season).slice(0, 200), note: one(o?.note).slice(0, 500), source: one(o?.source).slice(0, 50), link: isLink(o?.link) ? one(o.link) : '',
+  })).filter((o: Overview) => o.destination).map((o: Overview) => (o.low > 0 && o.high >= o.low ? o : { ...o, low: 0, high: 0 }));
+  const ends = [q.origin, ...q.destinations];
+  const places = (Array.isArray(data.places) ? data.places : []).slice(0, 8).map((x: any) => ({ code: ends.find(e => sameText(e, place(x?.code))) || '', city: place(x?.city).replace(/\s*[(,].*$/, '').slice(0, 28), lat: Math.round(num(x?.lat) * 100) / 100, lon: Math.round(num(x?.lon) * 100) / 100 })).filter(validPlace);
+  if (places.length) q.places = places;
+  q.costs = mergeCosts(q.costs, readCosts(data.trip_cost, q.destinations));
   q.ranAt = new Date().toISOString();
   await write(q);
   return { references: q.references.length };
@@ -235,4 +337,21 @@ export async function changeRoute(id: string, d: any, lang: Lang) {
   if ('cap' in d) { const c = amount(d.cap); if (!c) throw new Fail('error.cap_invalid'); r.cap = c; }
   await writeRoutes(list);
   return routes(lang);
+}
+
+/* ---------------- the Query the user is looking at, as context for the chat ---------------- */
+export async function queryContext(id: string, destination: string): Promise<string> {
+  const q = validId(id) ? await read(id) : null;
+  if (!q) return '';
+  const p = (await preferences()).travel;
+  const line = (r: Reference) => `- ${r.destination}: ${r.currency} ${r.price}${r.airline ? ', ' + r.airline : ''}${r.stops ? ', ' + r.stops : ''}, read on ${r.source}${r.seenOn ? ' (' + r.seenOn + ')' : ''}`;
+  return `[Context, not written by the user: they are on the Travel screen looking at this Query. Note: Travel/Queries/${q.id}.md
+Query: ${q.origin} → ${q.destinations.join(', ')}; ${q.depart ? `${q.depart}${q.return ? ' to ' + q.return : ' one way'}` : (q.flexible || 'open dates')}; ${q.passengers} passenger(s); baggage ${q.baggage || 'not given'}; stops ${q.stops || 'any'}; cap ${q.cap ? `${q.currency} ${q.cap} (flight only)` : 'none'}.
+${destination ? `Selected destination: ${destination}.\n` : ''}References (prices read on public pages, NOT live prices)${q.ranAt ? ', collected ' + q.ranAt.slice(0, 10) : ''}:
+${q.references.slice(0, 12).map(line).join('\n') || '- none yet'}
+${q.overview.map(o => `Typical range ${o.destination}: ${o.range}${o.season ? ' ' + o.season : ''}`).join('\n')}
+Trip cost parts researched (stay per night, day to day per day):
+${q.costs.map(c => `- ${c.destination} ${c.part}: ${c.currency} ${c.amount} (${c.basis}; ${c.source})`).join('\n') || '- none yet'}
+Stay type: ${p.stay_type || 'not set'}; spending level: ${p.spending_level || 'not set'}.
+Never present a reference as a current price and never invent an amount.]`;
 }

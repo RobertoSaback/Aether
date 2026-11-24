@@ -104,9 +104,17 @@ A trip the user asked to keep watching over time, with a Cap.
 _Avoid_: alert, tracker, leg
 
 **Cap**:
-The highest price the user accepts on a Route or Query; a price at or below it raises a Notice.
+The highest flight price the user accepts on a Route or Query; a price at or below it raises a Notice. It never applies to a Trip cost.
 _Avoid_: limit, target, budget
 
 **Reference**:
 A flight price read on a public page, with its source and date, which is not the current price.
 _Avoid_: price, quote, estimate
+
+**Flight**:
+One bookable option for a Query at its current price, with airline, times, duration and stops; it only exists once a live price Connection is on.
+_Avoid_: reference (that is a price read on a public page), ticket, fare
+
+**Trip cost**:
+An estimate of what the whole trip costs for a given number of days at one destination: the flight, the stay and day-to-day spending, each part with its source.
+_Avoid_: budget, average cost, quote

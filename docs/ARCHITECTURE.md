@@ -192,6 +192,7 @@ erDiagram
     SEARCH ||--o{ OPPORTUNITY : finds
     OPPORTUNITY ||--o| PROCESS : "may become"
     QUERY ||--o{ REFERENCE : collects
+    QUERY ||--o{ COST_PART : "estimates, per destination"
     ROUTE }o--|| PREFERENCES : "defaults from"
     QUERY }o--|| PREFERENCES : "defaults from"
     SEARCH }o--|| PREFERENCES : "defaults from"
@@ -301,13 +302,14 @@ stateDiagram-v2
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
 | `server/career.ts` | Processes, Steps, the dossier prompt |
 | `server/opportunities.ts` | Searches, validation and deduplication of what the agent returns |
-| `server/travel.ts` | Queries, References, Routes, the Google Flights link builder |
+| `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
 | `server/preferences.ts` | The Preferences note |
 | `server/routines.ts` | The scheduler, the three routines, the log, Proposals, Notices |
 | `server/skills.ts` | Skill files, the use log, the list of Connections |
 | `server/i18n.ts` | Server-side strings in English and Portuguese |
 | `app/assets/prism.js` | The prism: Three.js, orthographic isometric camera, wave shader, glow on a second canvas |
 | `app/assets/app.js` | The home screen |
+| `app/assets/map.js` | The Travel map: Canvas 2D land mesh (d3-geo projection of Natural Earth), SVG route, plane and labels of the selected Reference |
 | `app/assets/*.js` | One module per screen, plus the shared menu, i18n, Markdown renderer and stream reader |
 | `scripts/migrate-vault.ts` | One-off migration of a vault from the Portuguese structure to the English one |
 | `deploy/aether.service` | systemd user unit that starts the server at login |

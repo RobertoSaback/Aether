@@ -8,7 +8,7 @@ import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { searches, search, createSearch, changeSearch, changeOpportunity, searchPrompt, receiveSearch, SOURCE } from './opportunities.ts';
 import { skills, createSkill, changeSkill, uses, CONNECTIONS } from './skills.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
-import { queries, query, createQuery, queryPrompt, receiveQuery, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
+import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
 import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, defaultSteps, OUTCOMES, MODES } from './career.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
 
@@ -69,7 +69,8 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/chat' && method === 'POST') {
     const d = await body();
     if (!String(d.text ?? '').trim()) throw new Fail('error.empty_message');
-    return ndjson(ask(String(d.text).slice(0, 8000), String(d.model ?? ''), req.signal));
+    const context = d.travel?.query ? await queryContext(String(d.travel.query), String(d.travel.destination ?? '').slice(0, 40)) : '';
+    return ndjson(ask(String(d.text).slice(0, 8000), String(d.model ?? ''), req.signal, context));
   }
 
   // interviews
@@ -107,6 +108,13 @@ async function api(req: Request, url: URL): Promise<Response> {
   if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/run$/)) && method === 'POST') {
     const qid = id(m[1]), q = await query(qid, lang);
     return q ? ndjson(job(l => queryPrompt(q, l), req.signal, { readOnly: true, after: async r => receiveQuery(qid, jsonFromReply(r)) })) : missing('error.query_missing');
+  }
+  if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/cost$/)) && method === 'POST') {
+    const qid = id(m[1]), q = await query(qid, lang), d = await body();
+    const destination = q?.destinations.find(x => x === String(d.destination ?? ''));
+    if (!q) return missing('error.query_missing');
+    if (!destination) throw new Fail('error.destination_missing');
+    return ndjson(job(l => costPrompt(q, destination, l), req.signal, { readOnly: true, after: async r => receiveCost(qid, destination, jsonFromReply(r)) }));
   }
   if (path === '/api/travel/routes' && method === 'POST') return json(await createRoute(await body(), lang), 201);
   if ((m = path.match(/^\/api\/travel\/routes\/([^/]+)$/)) && method === 'PATCH') return json(await changeRoute(id(m[1]), await body(), lang));

@@ -33,7 +33,7 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | --- | --- |
 | `GET /api/conversation` | `{ messages: [{ who: "me" \| "ai", time, text }], model, models, busy }` |
 | `POST /api/conversation/new` | Starts a new conversation; the previous one stays in the vault |
-| `POST /api/chat` | `{ text, model }` → NDJSON |
+| `POST /api/chat` | `{ text, model, travel? }` → NDJSON. `travel: { query, destination }` is sent by the Travel screen: the agent receives that Query as context, and the Conversation keeps only what the user wrote |
 
 The agent may end a reply with a marker that the page turns into a button:
 
@@ -59,7 +59,7 @@ The agent may end a reply with a marker that the page turns into a button:
 `GET /api/preferences`, `PUT /api/preferences` → `{ values: { work, travel }, fields: { work: [...keys], travel: [...keys] } }`.
 
 - `work` keys: `skills`, `seniority`, `kind`, `min_hourly`, `min_monthly`, `currency`, `mode`, `countries`, `languages`, `avoid`.
-- `travel` keys: `origin`, `passengers`, `baggage`, `max_stops`, `currency`, `avoid_airlines`.
+- `travel` keys: `origin`, `passengers`, `baggage`, `max_stops`, `currency`, `avoid_airlines`, `stay_type`, `spending_level`.
 
 ## Opportunities
 
@@ -81,13 +81,16 @@ The agent may end a reply with a marker that the page turns into a button:
 | --- | --- |
 | `GET /api/travel` | `{ queries, routes, priceSource }` |
 | `POST /api/travel/queries` | `{ origin, destinations, depart, return, flexible, passengers, baggage, stops, cap, currency }` → Query |
-| `POST /api/travel/queries/:id/run` | NDJSON, read-only agent; `done` carries `{ references }` |
+| `POST /api/travel/queries/:id/run` | NDJSON, read-only agent; `done` carries `{ references }`. Also fills `places` and the Trip cost parts of the cheapest destination |
+| `POST /api/travel/queries/:id/cost` | `{ destination }` → NDJSON, read-only agent that researches the stay and the day to day of that destination; `done` carries `{ parts }` |
 | `POST /api/travel/routes` | `{ origin, destination, depart, return, flexible, cap, currency }` → Route[] |
 | `PATCH /api/travel/routes/:id` | `{ state, cap }` → Route[] |
 
-**Query**: the request fields plus `{ id, created, ranAt, mode: "reference", links: [{ destination, link }], references, overview }`.
+**Query**: the request fields plus `{ id, created, ranAt, mode: "reference", links: [{ destination, link }], references, overview, costs, places }`.
 **Reference**: `{ destination, price, currency, trip, when, airline, stops, source, link, seenOn }`.
-**Overview**: `{ destination, range, season, note, source, link }`.
+**Overview**: `{ destination, range, low, high, currency, season, note, source, link }`. `low` and `high` are 0 when no source gives a range.
+**CostPart** (one researched part of a Trip cost, [ADR 0008](adr/0008-trip-cost-in-parts-each-with-its-own-source.md)): `{ destination, part, amount, currency, basis, mode, source, link, seenOn }`. `part`: `stay` (amount per night) or `daily` (amount per person per day). `mode`: `reference` until a live Connection exists. The flight part is the selected Reference; the page adds the three and never converts currencies.
+**Place**: `{ code, city, lat, lon }` for the origin and each destination, used by the map.
 **Route**: `{ id, origin, destination, depart, return, flexible, cap, currency, state, source, created, lastPrice, lastNotice, link }`. `state`: `active` or `paused`. `source`: `waiting` until a price source is connected.
 
 ## Routines and proposals

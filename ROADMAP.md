@@ -47,7 +47,8 @@ each one later without redoing a screen.
 | --- | --- | --- | --- |
 | Google Calendar | Appointments on the calendar and in the morning brief | Connecting it at claude.ai | The calendar shows only the dates of Notes and Steps |
 | Gmail | Interview invitations; LinkedIn and Google Flights alert e-mails | Connecting it at claude.ai and turning on the alerts in each service | Processes are entered by hand; the user reads the alerts |
-| SerpApi | Current flight prices, typical range, price history, a calendar for flexible dates, Routes watched automatically | An API key; free up to 250 searches a month | Queries run in Reference mode; Routes wait for a price source |
+| SerpApi | Current flight prices, typical range, price history, a calendar for flexible dates, Routes watched automatically; hotel prices for the stay part of a Trip cost (Google Hotels, same key) | An API key; free up to 250 searches a month | Queries run in Reference mode; Routes wait for a price source; the stay is a web reference |
+| Numbeo | Day-to-day prices by city for the Trip cost | A paid API key | Day-to-day spending is a web reference |
 | Upwork (official MCP) | Freelance search using the user's own profile | One browser login | Search over public web pages only |
 | Firecrawl | Reading pages the built-in fetch cannot open | An API key | Built-in search only |
 
@@ -56,8 +57,8 @@ Two things to settle before wiring them:
 - **The Upwork MCP is not read-only.** It has tools that submit proposals and end contracts. Only the search and read tools should be allowed.
 - **Continuous monitoring of Upwork may be against its terms.** A third-party source says so; the official text has to be checked before Upwork goes into a Routine.
 
-LinkedIn has no job-search API for individuals, so its path is reading alert e-mails. Skyscanner's MCP is for approved
-partners only and is out of reach.
+LinkedIn has no job-search API for individuals, so its path is reading alert e-mails. Skyscanner's MCP and Booking.com's
+official MCP are for approved partners only and are out of reach ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)).
 
 ## Next
 

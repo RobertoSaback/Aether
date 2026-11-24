@@ -165,12 +165,13 @@ function stream(work: (send: Send, lang: Lang) => Promise<void>): ReadableStream
 }
 
 /* ---------------- one chat message ---------------- */
-export function ask(text: string, model: string, signal: AbortSignal) {
+// context: what the user has on screen (a travel Query, for instance). The agent reads it; the conversation keeps only what the user wrote.
+export function ask(text: string, model: string, signal: AbortSignal, context = '') {
   return stream(async (send, lang) => {
     const started = clock();
     const c = await readConversation();
     if (!MODELS.includes(model)) model = MODELS[0];
-    const r = await run({ text, model, session: c.session, signal, send, lang });
+    const r = await run({ text: context ? `${context}\n\n${text}` : text, model, session: c.session, signal, send, lang });
     // The conversation stays in the vault even on error, so the record matches what the screen showed.
     const block = `\n## You · ${started}\n\n${text.trim()}\n\n## Aether · ${clock()}\n\n${(r.reply.trim() || t(lang, 'chat.no_reply'))}${r.error ? `\n\n${t(lang, 'chat.error', { text: r.error })}` : ''}\n`;
     await writeConversation(r.error && !r.reply ? c.session : r.session, model, block);

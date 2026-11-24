@@ -56,10 +56,12 @@ good, or turned into an interview process. Nothing is ever sent to an employer.
 
 ### Travel
 
-![A flight query in reference mode: price references as layers, the cheapest on top, and the detail with sources](docs/img/travel.png)
+![A flight query in reference mode: the route of the selected reference on a world map, the references below it, the ticket and the trip cost](docs/img/travel.png)
 
-A query builds the Google Flights link for your trip and collects reference prices from public pages. A route stores a
-trip and a price cap to watch. Until a price source is connected, everything on this screen is labelled as a reference.
+A query builds the Google Flights link for your trip and collects reference prices from public pages. Selecting a
+reference draws its route on the map and estimates the whole trip: flight, stay and day to day, each part with its own
+source ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)). A route stores a trip and a price cap
+to watch. Until a price source is connected, everything on this screen is labelled as a reference.
 
 ### Routines
 

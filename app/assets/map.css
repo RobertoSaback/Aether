@@ -1,0 +1,33 @@
+.map-host { overflow: hidden; }
+.map-host canvas, .map-host svg, .map-labels { position: absolute; left: 0; top: 0; }
+.map-host canvas { pointer-events: none; }
+.map-glow { filter: blur(5px) brightness(1.2); mix-blend-mode: screen; opacity: .5; }
+.map-routes { overflow: visible; }
+.map-labels { width: 100%; height: 100%; pointer-events: none; }
+.map-arc .line { fill: none; stroke: #ff4a36; stroke-width: 1.1; stroke-dasharray: 1.2 3.4; stroke-linecap: round; opacity: .85; }
+.map-arc.is-on .line { stroke: #fffaf0; stroke-width: 2; stroke-dasharray: none; opacity: 1; }
+.map-arc .halo { fill: none; stroke: #ffd9c2; stroke-width: 5; opacity: .45; }
+.map-arc .pulse { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; }
+.map-dot { cursor: pointer; }
+.map-dot .core { fill: #fff; }
+.map-dot .ring { fill: #fff; opacity: .28; transform-origin: center; transform-box: fill-box; animation: map-breathe 2.6s ease-in-out infinite; }
+.map-dot.is-off .core { r: 2.8px; }
+.map-dot.is-off .ring { animation-duration: 3.4s; }
+.map-dot.is-origin .core, .map-dot.is-on .core { filter: drop-shadow(0 0 4px #fff); }
+@keyframes map-breathe { 0%, 100% { transform: scale(.7); opacity: .16; } 50% { transform: scale(1.25); opacity: .42; } }
+.map-leader { fill: none; stroke: rgba(241, 231, 211, .6); stroke-width: .8; }
+.map-plane { pointer-events: none; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .9)); }
+.map-pill { position: absolute; transform: translateY(-50%); pointer-events: auto; cursor: pointer; white-space: nowrap; background: rgba(0, 0, 0, .86);
+  border: 1px solid rgba(241, 231, 211, .9); border-radius: 7px; padding: 5px 11px 6px; color: #f6eedd; font: 400 13px/16px 'Barlow', system-ui, sans-serif; letter-spacing: .02em;
+  transition: border-color .2s, color .2s, box-shadow .2s; }
+.map-pill i { font-style: normal; opacity: .7; margin: 0 3px; }
+.map-pill em { font-style: normal; }
+.map-pill.is-origin { cursor: default; }
+.map-pill.is-off { font-size: 12px; padding: 3px 9px 4px; color: #d9cfbb; border-color: rgba(241, 231, 211, .5); }
+.map-pill.is-off:hover { color: #fff; border-color: #ff5a43; box-shadow: 0 0 12px rgba(255, 90, 67, .35); }
+
+.map-dot .hit { fill: transparent; }
+.map-dot.is-origin { cursor: default; }
+.map-dot.is-off .core { fill: #f1e7d3; }
+.map-dot.is-off .ring { fill: #f1e7d3; }
+.map-dot.is-off:hover .core { fill: #fff; filter: drop-shadow(0 0 5px #fff); }
