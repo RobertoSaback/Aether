@@ -1,0 +1,20 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Plano — Aether</title>
+<style>body{background:#000;color:#efe3cf;font:15px/1.55 system-ui,sans-serif;margin:0;padding:40px;max-width:900px}h1{font-weight:400;letter-spacing:.3em;font-size:18px}li{margin:6px 0}b{color:#ff5a45;font-weight:500}small{color:#9a8f7e}</style>
+<h1>PLANO — AETHER (AET-030 + AET-038)</h1>
+<ol>
+<li>Fundo — <b>DOM</b>: preto puro em CSS. Parado.</li>
+<li>Cabeçalho (logo, lema, menu, "conexão estável") — <b>DOM</b>: texto; o ponto de conexão pulsa.</li>
+<li>Calendário — <b>DOM</b>: grade HTML. Clicar num dia o seleciona; setas trocam o mês.</li>
+<li>Notas importantes — <b>DOM</b>: 4 cartões. Passar o mouse ou clicar acende a camada da nota no prisma.</li>
+<li>Andamento de projetos — <b>DOM</b>: 3 barras. Enchem ao abrir.</li>
+<li>Painel "Core de conhecimento" (título, contadores, escala, legenda, rodapé) — <b>DOM</b>: texto e SVG. Os contadores acompanham o número de camadas.</li>
+<li>Prisma hexagonal com 24 camadas de malha — <b>3D</b>: geometria construída em Three.js, câmera isométrica. Cada camada ondula como mar, fora de fase da de baixo; a camada selecionada brilha e respira.</li>
+<li>Brilho da camada selecionada — <b>Shader</b>: bloom num segundo canvas.</li>
+<li>Rótulos de camada (6, com linha-guia) — <b>DOM</b>: SVG + HTML. Clicar num rótulo seleciona a camada.</li>
+<li>Habilidades (3 prismas pequenos) — <b>3D</b>: a mesma malha, em miniatura. Clicar numa skill acende as camadas ligadas a ela.</li>
+<li>Notas (lista + "Nova nota") — <b>DOM</b>: criar uma nota adiciona uma linha na lista e uma camada nova no topo do prisma.</li>
+<li>Chat — <b>DOM</b>: campo de verdade; o agente responde com respostas prontas e acende a camada citada.</li>
+<li>Ícones (alfinete, setas, enviar, avatar) — <b>DOM</b>: SVG embutido, um só traço.</li>
+</ol>
+<p><b>Fase 1:</b> o prisma (7) com o brilho (8), sozinho, no lugar. <b>Fase 2:</b> o resto.</p>
+<p><small>Ignorar do vídeo: o brilho que estoura e apaga as camadas vizinhas; a malha que se funde no topo.</small></p>

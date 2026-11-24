@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Aether — seu agente pessoal de IA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500&family=Saira:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pin" viewBox="0 0 16 16"><path d="M9.6 1.2 14.8 6.4 13.4 7.2 11 6.9 8.6 9.3 8.8 12.2 7.6 13.4 5 10.8 1.6 14.4 1.6 14.4 5.2 11 2.6 8.4 3.8 7.2 6.7 7.4 9.1 5 8.8 2.6Z" fill="currentColor"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 12 12"><path d="M1 6h9M6.5 2.5 10 6 6.5 9.5" fill="none" stroke="currentColor" stroke-width="1"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 10 12"><path d="M7 1.5 2.5 6 7 10.5" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
+  <symbol id="i-next" viewBox="0 0 10 12"><path d="M3 1.5 7.5 6 3 10.5" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
+  <symbol id="i-send" viewBox="0 0 18 16"><path d="M1.5 1.5 16.5 8 1.5 14.5 4.2 8Z M4.2 8H10" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+  <symbol id="i-agent" viewBox="0 0 24 24"><path d="M12 1.5 21.1 6.75V17.25L12 22.5 2.9 17.25V6.75Z" fill="none" stroke="currentColor" stroke-width="1"/><path d="M12 7.2 16.2 9.6V14.4L12 16.8 7.8 14.4V9.6Z" fill="currentColor" opacity=".55"/></symbol>
+</svg>
+
+<div class="stage" id="stage">
+  <!-- cabeçalho -->
+  <header class="top">
+    <div class="logo" aria-label="Aether"><svg viewBox="0 0 16 17"><path d="M1 16.5 8 .8 15 16.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>ETHER</span></div>
+    <i class="dash"></i>
+    <div class="tagline">SEU AGENTE PESSOAL DE IA</div>
+    <nav class="nav"><a>PENSAR</a><a>ORGANIZAR</a><a>CRIAR</a><a>EVOLUIR</a></nav>
+    <i class="rule"></i>
+    <div class="conn"><i></i>CONEXÃO ESTÁVEL</div>
+  </header>
+
+  <!-- esquerda -->
+  <section class="panel cal" id="cal">
+    <h2>CALENDÁRIO</h2>
+    <div class="month"><button id="cal-prev" title="Mês anterior"><svg><use href="#i-prev"/></svg></button><span id="cal-title">ABRIL 2025</span><button id="cal-next" title="Próximo mês"><svg><use href="#i-next"/></svg></button></div>
+    <div class="dow"><span>DOM</span><span>SEG</span><span>TER</span><span>QUA</span><span>QUI</span><span>SEX</span><span>SÁB</span></div>
+    <div class="days" id="cal-days"></div>
+  </section>
+
+  <section class="panel imp">
+    <h2>NOTAS IMPORTANTES</h2><a class="more">VER TODAS <svg><use href="#i-arrow"/></svg></a>
+    <div class="cards" id="imp-cards"></div>
+  </section>
+
+  <section class="panel proj">
+    <h2>ANDAMENTO DE PROJETOS</h2><a class="more">VER TODOS <svg><use href="#i-arrow"/></svg></a>
+    <div class="rows" id="proj-rows"></div>
+  </section>
+
+  <!-- centro -->
+  <section class="panel core" id="core">
+    <h2>CORE DE CONHECIMENTO</h2>
+    <div class="sub">SUAS NOTAS, EM CAMADAS</div>
+    <div class="stats"><span><b id="st-layers">24</b> CAMADAS</span><i></i><span><b id="st-vec">1.248</b> VETORES</span><i></i><span id="st-sync">SINCRONIZADO</span></div>
+    <div class="axis-title">CAMADAS<br>DE NOTAS</div>
+    <div class="axis" id="axis"></div>
+    <div class="legend"><i></i><span class="a">MAIS RECENTE<br>(TOPO)</span><span class="b">MAIS ANTIGA<br>(BASE)</span></div>
+    <div class="motto">CADA NOTA É UMA CAMADA<br>O CONHECIMENTO EVOLUI COM VOCÊ</div>
+    <div class="xyz" id="xyz">X: 0.00&nbsp;&nbsp; Y: 0.00&nbsp;&nbsp; Z: 0.00</div>
+    <dl class="totals"><dt>TOTAL DE NOTAS</dt><dd id="tt-notes">24</dd><dt>ÚLTIMA ATUALIZAÇÃO</dt><dd id="tt-upd">16 ABR 2025&nbsp;&nbsp;14:27</dd><dt>VOLUME</dt><dd id="tt-vol">1.2 MB</dd></dl>
+  </section>
+
+  <canvas id="halo" class="gl halo"></canvas>
+  <canvas id="glow" class="gl glow"></canvas>
+  <canvas id="prism" class="gl"></canvas>
+  <div class="hit" id="hit"></div>
+  <div class="callouts" id="callouts"></div>
+
+  <!-- habilidades -->
+  <section class="panel skills" id="skills">
+    <h2>HABILIDADES<br>DO AETHER</h2>
+    <div class="foot"><i></i>UMA MENTE<br>MÚLTIPLAS<br>HABILIDADES</div>
+  </section>
+
+  <!-- direita -->
+  <section class="panel notes">
+    <h2>NOTAS</h2>
+    <button class="new" id="new-note">+&nbsp; NOVA NOTA</button>
+    <div class="list" id="note-list"></div>
+  </section>
+
+  <section class="panel chat">
+    <h2>CHAT</h2>
+    <a class="more" id="chat-clear">LIMPAR HISTÓRICO</a>
+    <div class="msgs" id="msgs"></div>
+    <form class="entry" id="chat-form" autocomplete="off">
+      <input id="chat-input" placeholder="Digite sua mensagem..." aria-label="Mensagem">
+      <button title="Enviar"><svg><use href="#i-send"/></svg></button>
+    </form>
+  </section>
+</div>
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>
