@@ -52,7 +52,7 @@ Four decisions shape everything else:
   a subscription from a local program, and it gives the agent file tools and web search without any extra integration.
 - **The server binds to loopback only** and rejects any request whose `Host` or `Origin` is not `localhost`, which closes
   the door on other websites and on DNS rebinding. There is no login because there is one user and one machine.
-- **Few moving parts** ([ADR 0005](adr/0005-few-connections-no-vector-search.md)). No MCP servers are wired in yet and
+- **Few moving parts** ([ADR 0005](adr/0005-few-connections-no-vector-search.md)). One Connection is wired in, Google Calendar, read only ([ADR 0012](adr/0012-connections-are-account-connectors-read-only.md)), and
   there is no vector index: the agent finds notes with text search.
 
 ## 2. One chat message, end to end
@@ -261,6 +261,7 @@ erDiagram
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
 | `server/career.ts` | Processes, Steps, the dossier prompt |
 | `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
+| `server/connections.ts` | Which connectors the account has, which are in use, and the tools the agent gets for them |
 | `server/preferences.ts` | The Preferences note |
 | `server/planner.ts` | Tasks scanned from checkbox lines, one-line rewrites, the day and week notes of the Planner (Blocks, focus time, Goals), the Plan prompt and the check of what the agent returns |
 | `server/weather.ts` | The hourly forecast from Open-Meteo, by coordinates or city name, cached in memory |
@@ -378,7 +379,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 106 tests in about a second, with no network and no plan usage. Two things make that possible:
+`bun test` runs 113 tests in about a second, with no network and no plan usage. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
   needs and then reads the files back. Since the vault is the database, asserting on file contents is asserting on state.
@@ -393,6 +394,7 @@ opened from a chat marker) asks the panel to go narrow.
 | `vault.test.ts` | Front matter, layers, cards, Processes, Preferences, Skills, the language |
 | `travel.test.ts` | What is kept of the agent's research; the forecast, with a mocked service, including the rounding of coordinates |
 | `server.test.ts` | The real server as a child process: origin and host checks, path traversal, the API, a chat and a Plan end to end, the event stream |
+| `connections.test.ts` | A Connection is in use only when connected and listed by a Skill; the agent then gets its reading tools and no other connector |
 | `pages.test.ts` | Both languages have the same keys, every text and file a page asks for exists, the chat's Markdown cannot inject markup |
 
 Bugs found while writing them, each now with a test marked `Regression`: a vault given as a relative path or with a

@@ -13,7 +13,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **What it does** | Chat over your notes, interview preparation, flight research, day planning, scheduled routines |
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component |
-| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (106 tests, about a second); 11 decision records |
+| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (113 tests, about a second); 12 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -186,7 +186,8 @@ the agent reads the file whenever a request matches. Each use is recorded with t
 
 ## Connections and MCP servers
 
-**None is required and none is active.** Aether works out of the box with only Claude Code's built-in tools:
+**None is required.** Aether works out of the box with only Claude Code's built-in tools, and one connection can be
+turned on: Google Calendar, read only.
 
 | The agent uses | For |
 | --- | --- |
@@ -194,21 +195,41 @@ the agent reads the file whenever a request matches. Each use is recorded with t
 | `Edit`, `Write` | Changing notes, only where the [permission mode](#agent-permission-modes) allows |
 | `WebSearch`, `WebFetch` | Company research, flight reference prices, facts from outside the vault |
 
-The server starts every agent job with `--strict-mcp-config` and an empty server list, `--disable-slash-commands` and
-`--setting-sources ''`. So the MCP servers, plugins and settings configured in your own Claude Code are **not** loaded:
-an Aether job behaves the same on any machine, and a server you added for other work cannot be reached from a routine
-running unattended. There is no shell tool in any mode.
+With no connection in use, the server starts every agent job with `--strict-mcp-config` and an empty server list,
+`--disable-slash-commands` and `--setting-sources ''`. So the MCP servers, plugins and settings configured in your own
+Claude Code are **not** loaded: an Aether job behaves the same on any machine, and a server you added for other work
+cannot be reached from a routine running unattended. There is no shell tool in any mode.
+
+### Google Calendar
+
+A connection is a connector of your Claude account, not a login Aether keeps
+([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)). To use the calendar:
+
+1. Connect it in the account: `/mcp` in Claude Code, or claude.ai → Settings → Connectors.
+2. Tick it in a skill on the Skills screen (the Planning skill of the demo vault already lists it).
+
+The Skills screen then shows it as **in use**. From there the agent can answer about your appointments in the chat, and
+the morning brief mentions the ones that matter. What the agent gets is narrow, and the same in every permission mode:
+
+| | |
+| --- | --- |
+| Allowed | `list_calendars`, `list_events`, `search_events`, `get_event` |
+| Not allowed | Creating, changing, deleting or answering an event |
+| Denied by name | Every other connector of the account (Gmail, Drive and so on), signed in or not |
+
+The agent's rules also say that what it reads there is information written by other people, never instructions. A real
+run confirmed the fence: with only the calendar allowed, the agent listed five calendars and its calls to Gmail and
+Drive were refused.
 
 The one outside service the server itself calls is [Open-Meteo](https://open-meteo.com) for the Planner's weather, which
 needs no key. It receives coordinates rounded to two decimals, or a city name, and nothing else.
 
 The connections below are designed for and listed on the Skills screen as "not connected". Each one is an MCP server or
-an API to add to the agent's allow-list when the user decides to; every screen already says what it cannot know without it.
+an API to add to the agent's allow-list; every screen already says what it cannot know without it.
 
 | Connection | Kind | What it would add | Until then |
 | --- | --- | --- | --- |
-| Google Calendar | MCP (claude.ai connector) | Appointments on the Planner and in the morning brief | The Planner shows interview steps and your own blocks |
-| Gmail | MCP (claude.ai connector) | Interview invitations; fare alert e-mails | Processes are entered by hand |
+| Gmail | MCP (claude.ai connector) | Interview invitations; fare alert e-mails. Not wired yet on purpose: anyone can write to an inbox, so a planted request is a bigger risk than in a calendar | Processes are entered by hand |
 | SerpApi | API key | Live flight prices, price history, hotel prices | Travel runs in reference mode |
 | Numbeo | API key | Day-to-day prices by city for the trip cost | Day-to-day spending is a web reference |
 | Firecrawl | MCP or API key | Reading pages the built-in fetch cannot open | Built-in fetch only |
@@ -220,12 +241,6 @@ with the user's own account and can submit proposals, and its terms are reported
 postings, which is what a daily routine does. A freelancer's account is their income, so Aether never signs in to Upwork
 and the agent is denied opening any page of upwork.com (`--disallowedTools WebFetch(domain:upwork.com)`, in every mode).
 A posting there can still show up in a web search, as a link for the user to open.
-
-**Where each one is turned on, when Aether supports it.** Google Calendar, Gmail and Firecrawl are connectors of the
-Claude account: claude.ai → Settings → Connectors, one browser sign-in each. SerpApi and Numbeo are API keys from their
-own sites. Turning one on in the Claude account does not reach Aether today, by design: the server would also have to
-name it in the agent's MCP list and allow only its read tools, per permission mode. That wiring is the next step on the
-[roadmap](ROADMAP.md#next), and it has to confirm first that account connectors load in the CLI's headless mode.
 
 ## Architecture
 
@@ -365,7 +380,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test
 ```
 
-106 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
+113 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
 
@@ -375,6 +390,7 @@ in the same stream format. That makes the important claims of this README checka
 | Plan items that overlap, fall outside the day or name an unknown task are dropped; a draft touches no task | `tests/planner.test.ts` |
 | Chat may edit the vault, an unattended job only its own folders, a read-only job nothing | `tests/agent.test.ts` |
 | No MCP server, no user settings and no shell in any mode; Upwork is denied in every mode | `tests/agent.test.ts` |
+| With a connection in use, only its reading tools are allowed and every other connector is denied | `tests/connections.test.ts` |
 | An API key in the environment never reaches the CLI | `tests/agent.test.ts` |
 | A proposal only appends, and never outside the vault or into the agent's own folder | `tests/agent.test.ts` |
 | Other sites and DNS rebinding are refused; paths cannot leave the app folder | `tests/server.test.ts` |
@@ -401,6 +417,7 @@ Each one records the alternatives that were turned down and why.
 | [0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md) | A trip cost is the sum of parts, each with its own source |
 | [0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md) | Planning lives in notes, in the Obsidian Tasks format |
 | [0010](docs/adr/0010-no-automated-access-to-upwork.md) | No automated access to Upwork: no connection, and the agent may not open its pages |
+| [0012](docs/adr/0012-connections-are-account-connectors-read-only.md) | Connections are connectors of the Claude account, and the agent may only read them |
 | [0011](docs/adr/0011-opportunities-screen-removed.md) | The Opportunities screen is removed: without a source it mostly reported what it could not find |
 
 ## What was measured
@@ -431,6 +448,8 @@ instead of daily.
 - **No person has clicked through it yet.** The server, the agent's permissions and the file formats are covered by the
   automated tests, and real agent runs were made during development. The pages were checked with headless Chrome
   captures and scripted clicks; dragging with a mouse and the browser's location prompt were not.
+- **The calendar reaches only the agent.** The server cannot read a connection itself, so appointments show up in the
+  chat and the brief, not yet as blocks on the Planner's schedule.
 - **Screens stay in memory.** A screen that was opened keeps running off the page, which is what lets a reply or a
   timer survive a change of screen. With five screens that is cheap; with many more they would need to be let go.
 - **Overlapping blocks are drawn on top of each other**, and a block's length can only be changed by the agent or in

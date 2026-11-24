@@ -18,7 +18,7 @@ const en = {
 
   // what the agent is doing
   'step.reading': 'reading', 'step.writing': 'writing', 'step.searching_web': 'searching the web', 'step.opening': 'opening',
-  'step.searching_notes': 'searching notes', 'step.using_skill': 'using skill', 'step.thinking': 'thinking', 'step.starting': 'Starting…',
+  'step.searching_notes': 'searching notes', 'step.reading_connection': 'reading a connection', 'step.using_skill': 'using skill', 'step.thinking': 'thinking', 'step.starting': 'Starting…',
   'cost.equiv': 'equivalent to {cost} of your plan usage',
   'cost.equiv.caps': 'EQUIVALENT TO {cost} OF YOUR PLAN USAGE',
 
@@ -229,9 +229,10 @@ const en = {
   'sk.side': 'CONNECTIONS AND USES', 'sk.recent': 'Recent uses of {name}', 'sk.nonotes': 'No note touched in that job.',
   'sk.nouses': 'The agent has not used this skill yet. It picks it up on its own when a request in the chat matches the “when to use” sentence. The notes touched in each use light up on the home prism when you click the skill.',
   'sk.conn': 'Connections',
-  'sk.conn.intro': 'A Connection links the agent to a service outside the vault. None is connected: you decide when to connect each one. Until then, skills work without them and say so when that limits the answer.',
+  'sk.conn.intro': 'A Connection links the agent to a service outside the vault. It is used when it is connected in your Claude account and a skill lists it; the agent can only read it. Without one, skills say so when that limits the answer.',
+  'sk.readonly': 'READ ONLY.', 'sk.ready': 'CONNECTED IN YOUR ACCOUNT. TICK IT IN A SKILL TO USE IT.',
   'sk.requires': 'REQUIRES: {what}', 'sk.usedby': ' · USED BY: {who}',
-  'cstate.off': 'NOT CONNECTED', 'cstate.on': 'CONNECTED',
+  'cstate.off': 'NOT CONNECTED', 'cstate.on': 'IN USE', 'cstate.ready': 'NOT USED',
   'conn.google-calendar.name': 'Google Calendar', 'conn.google-calendar.for': 'Appointments on the calendar and in the morning brief.', 'conn.google-calendar.needs': 'Connect it on claude.ai.',
   'conn.gmail.name': 'Gmail', 'conn.gmail.for': 'Interview invitations and the LinkedIn and Google Flights alerts.', 'conn.gmail.needs': 'Connect it on claude.ai and turn on the alerts in each service.',
   'conn.serpapi.name': 'SerpApi', 'conn.serpapi.for': 'Live fares, typical range, history, a date calendar and hotel prices for the trip cost.', 'conn.serpapi.needs': 'One key; free up to 250 queries a month.',
@@ -258,7 +259,7 @@ const pt = {
   'country.default': 'Brasil',
 
   'step.reading': 'lendo', 'step.writing': 'escrevendo', 'step.searching_web': 'pesquisando na web', 'step.opening': 'abrindo',
-  'step.searching_notes': 'procurando nas notas', 'step.using_skill': 'usando a habilidade', 'step.thinking': 'pensando', 'step.starting': 'Começando…',
+  'step.searching_notes': 'procurando nas notas', 'step.reading_connection': 'lendo uma conexão', 'step.using_skill': 'usando a habilidade', 'step.thinking': 'pensando', 'step.starting': 'Começando…',
   'cost.equiv': 'equivalente a {cost} da cota',
   'cost.equiv.caps': 'EQUIVALENTE A {cost} DA COTA',
 
@@ -461,9 +462,10 @@ const pt = {
   'sk.side': 'CONEXÕES E USOS', 'sk.recent': 'Usos recentes de {name}', 'sk.nonotes': 'Nenhuma nota tocada nesse trabalho.',
   'sk.nouses': 'O agente ainda não usou esta habilidade. Ele a usa sozinho quando um pedido no chat combina com a frase “quando usar”. As notas tocadas em cada uso acendem no prisma da tela inicial ao clicar na habilidade.',
   'sk.conn': 'Conexões',
-  'sk.conn.intro': 'Uma Conexão liga o agente a um serviço de fora do cofre. Nenhuma está ligada: você decide quando ligar cada uma. Até lá, as habilidades trabalham sem elas e avisam quando isso limita a resposta.',
+  'sk.conn.intro': 'Uma Conexão liga o agente a um serviço de fora do cofre. Ela é usada quando está conectada na sua conta Claude e uma habilidade a lista; o agente só pode ler. Sem ela, as habilidades avisam quando isso limita a resposta.',
+  'sk.readonly': 'SOMENTE LEITURA.', 'sk.ready': 'CONECTADA NA SUA CONTA. MARQUE-A EM UMA HABILIDADE PARA USAR.',
   'sk.requires': 'EXIGE: {what}', 'sk.usedby': ' · USADA POR: {who}',
-  'cstate.off': 'NÃO LIGADA', 'cstate.on': 'LIGADA',
+  'cstate.off': 'NÃO LIGADA', 'cstate.on': 'EM USO', 'cstate.ready': 'SEM USO',
   'conn.google-calendar.name': 'Google Calendar', 'conn.google-calendar.for': 'Compromissos no calendário e no resumo da manhã.', 'conn.google-calendar.needs': 'Conectar em claude.ai.',
   'conn.gmail.name': 'Gmail', 'conn.gmail.for': 'Convites de entrevista e os alertas do LinkedIn e do Google Flights.', 'conn.gmail.needs': 'Conectar em claude.ai e ativar os alertas em cada serviço.',
   'conn.serpapi.name': 'SerpApi', 'conn.serpapi.for': 'Preços atuais de passagens, faixa típica, histórico, calendário de datas e diárias de hotel para o custo da viagem.', 'conn.serpapi.needs': 'Uma chave; grátis até 250 consultas por mês.',

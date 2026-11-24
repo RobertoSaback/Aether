@@ -5,7 +5,8 @@ import { join, normalize, sep } from 'node:path';
 import { VAULT, state, createNote } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
-import { skills, createSkill, changeSkill, uses, CONNECTIONS } from './skills.ts';
+import { skills, createSkill, changeSkill, uses } from './skills.ts';
+import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
 import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, defaultSteps, OUTCOMES, MODES } from './career.ts';
@@ -138,7 +139,8 @@ async function api(req: Request, url: URL): Promise<Response> {
   if ((m = path.match(/^\/api\/proposals\/([^/]+)$/)) && method === 'POST') { await decideProposal(id(m[1]), String((await body()).action || '')); return json(await panel()); }
 
   // skills
-  if (path === '/api/skills' && method === 'GET') return json({ skills: await skills(), connections: CONNECTIONS, uses: (await uses()).slice(0, 30) });
+  if (path === '/api/skills' && method === 'GET') return json({ skills: await skills(), connections: await connections(), uses: (await uses()).slice(0, 30) });
+  if (path === '/api/connections/check' && method === 'POST') { await refreshConnections({ wait: true, force: true }); return json({ connections: await connections() }); }
   if (path === '/api/skills' && method === 'POST') return json({ id: await createSkill(await body()) }, 201);
   if ((m = path.match(/^\/api\/skills\/([^/]+)$/)) && method === 'PUT') { await changeSkill(id(m[1]), await body()); return json({ ok: true }); }
 
@@ -173,5 +175,6 @@ Bun.serve({
     return new Response(file, { headers: { 'cache-control': 'no-cache' } });
   },
 });
+refreshConnections();                                  // ask the CLI which connectors the account has, in the background
 schedule();
 console.log(`Aether at http://localhost:${PORT}  ·  vault: ${VAULT}`);

@@ -8,7 +8,7 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | Event | Fields |
 | --- | --- |
 | `text` | `delta` (a piece of the reply) |
-| `step` | `action` (`reading`, `writing`, `searching_web`, `opening`, `searching_notes`, `using_skill`), `note` (vault-relative id or null), `target` (search query, host name or skill id), `skill` |
+| `step` | `action` (`reading`, `writing`, `searching_web`, `opening`, `searching_notes`, `reading_connection`, `thinking`, `using_skill`), `note` (vault-relative id or null), `target` (search query, host name or skill id), `skill` |
 | `done` | `cost` (USD-equivalent of subscription usage), `time` (`HH:MM`), plus job-specific fields |
 | `error` | `text` |
 
@@ -125,7 +125,8 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/skills` | `{ skills, connections, uses }` |
+| `GET /api/skills` | `{ skills, connections, uses }`; a connection is `{ id, state }` with `state` `on` (connected in the account and listed by a skill), `ready` (connected, not listed) or `off` |
+| `POST /api/connections/check` | Asks the CLI again which connectors the account has → `{ connections }` |
 | `POST /api/skills` | `{ name, description }` → `{ id }` |
 | `PUT /api/skills/:id` | `{ description, verbs, connections, instructions }` |
 

@@ -81,9 +81,9 @@ function drawSide() {
     `<div class="lab">${t('sk.conn')}</div><p>${t('sk.conn.intro')}</p>` +
     data.connections.map(c => {
       const users = data.skills.filter(s => s.connections.includes(c.id)).map(s => s.name);
-      const on = c.state === 'on';
-      const needs = has(`conn.${c.id}.needs`) ? t('sk.requires', { what: t(`conn.${c.id}.needs`).toUpperCase() }) : '';
-      return `<div class="box"><div class="con"><b>${esc(connName(c.id))}</b><span class="seal${on ? '' : ' warn'}">${t(on ? 'cstate.on' : 'cstate.off')}</span></div>
+      const on = c.state === 'on', ready = c.state === 'ready';
+      const needs = on ? t('sk.readonly') + ' ' : ready ? t('sk.ready') + ' ' : has(`conn.${c.id}.needs`) ? t('sk.requires', { what: t(`conn.${c.id}.needs`).toUpperCase() }) : '';
+      return `<div class="box"><div class="con"><b>${esc(connName(c.id))}</b><span class="seal${on ? '' : ' warn'}">${t(on ? 'cstate.on' : ready ? 'cstate.ready' : 'cstate.off')}</span></div>
         <p class="tight">${has(`conn.${c.id}.for`) ? t(`conn.${c.id}.for`) : ''}</p><p class="small flush">${esc(needs)}${users.length ? esc(t('sk.usedby', { who: users.join(', ').toUpperCase() })) : ''}</p></div>`;
     }).join('');
 }

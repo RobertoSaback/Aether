@@ -5,11 +5,13 @@
 //   tools.json a list of tool calls to report before the reply: [{ "name": "Read", "input": { "file_path": "…" } }]
 //   delay.txt  milliseconds to wait before answering
 //   fail.txt   an error message: the run ends as an error
+//   mcp.txt    what "claude mcp list" prints (the connectors of the account)
 import { appendFileSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dir = process.env.FAKE_CLAUDE_DIR!;
 const left = (name: string) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : '');
+if (process.argv[2] === 'mcp') { console.log(left('mcp.txt')); process.exit(0); }
 const prompt = await Bun.stdin.text();
 appendFileSync(join(dir, 'calls.jsonl'), JSON.stringify({ args: process.argv.slice(2), prompt, cwd: process.cwd(), apiKey: 'ANTHROPIC_API_KEY' in process.env }) + '\n');
 

@@ -16,7 +16,8 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | Planner | Tasks read from checkbox lines in any Note, Blocks, weekly Goals, a Timer, a weather strip, the Agent's Plan of the day, and the Routines moved onto a sheet of this screen ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)) |
 | Chat panel | One chat module for Home, Travel and the Planner, which can grow wider, taller or to the whole screen while the other panels make room |
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
-| Tests | 106 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)) |
+| Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
+| Tests | 113 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)) |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
 
 ## Confirmed by testing
@@ -75,8 +76,8 @@ official MCP are for approved partners only and are out of reach ([ADR 0008](doc
 1. **Use it for a week** and fix what a real person in a real browser finds.
 2. **SerpApi**, the simplest Connection: live prices, the "is this a good price?" verdict from typical range and history,
    and Routes that raise a Notice at the Cap or after a 10% drop since the last Notice.
-3. **Gmail and Google Calendar**, after confirming that claude.ai connectors load in headless mode; otherwise a local
-   Google MCP server.
+3. **Calendar events on the Planner's schedule**, synced into a note by a Routine, and **Gmail**, read only, once the
+   risk of a planted request in an e-mail has a better answer than a rule in the prompt.
 4. **Two more Routines**, once the usage of the first two is known: links between Notes (as Proposals) and a weekly
    review.
 5. **A note reader** on the home screen, so a Layer can be opened without leaving Aether.

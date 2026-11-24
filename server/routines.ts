@@ -22,6 +22,7 @@ const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
 
 import { draftPlan } from './planner.ts';
+import { forAgent } from './connections.ts';
 
 /* ---------------- the routines and each one's settings ---------------- */
 // Order matters: dossiers run before the brief, so it can report them.
@@ -209,7 +210,7 @@ ${projects.join('\n') || '- none'}
 Tracked flight routes:
 ${rs.filter(r => r.state === 'active').map(r => `- ${r.origin} → ${r.destination}, cap ${r.currency} ${r.cap}: ${r.source === 'waiting' ? 'waiting for a price source' : r.source}`).join('\n') || '- none'}
 
-There is no calendar connected: do not talk about meetings or appointments.
+${(await forAgent()).ids.includes('google-calendar') ? 'Google Calendar is connected: read today\'s events and those of the next 2 days there, and mention the ones that matter. Say nothing about the calendar when it has nothing.' : 'There is no calendar connected: do not talk about meetings or appointments.'}
 
 Answer ONLY with a \`\`\`json block holding an object:
 {
