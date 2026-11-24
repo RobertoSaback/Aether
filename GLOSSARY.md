@@ -60,7 +60,7 @@ Something new that Aether shows inside itself (in the menu, on the screen and in
 _Avoid_: notification, alert, push
 
 **Preferences**:
-The Vault note holding the user's work profile and travel defaults, which every Search and Query starts from.
+The Vault note holding the user's work profile, travel defaults and planning defaults, which every Search, Query and Plan starts from.
 _Avoid_: profile, settings, config
 
 ### Career
@@ -118,3 +118,21 @@ _Avoid_: reference (that is a price read on a public page), ticket, fare
 **Trip cost**:
 An estimate of what the whole trip costs for a given number of days at one destination: the flight, the stay and day-to-day spending, each part with its source.
 _Avoid_: budget, average cost, quote
+
+### Planning
+
+**Task**:
+One thing to do, written as a checkbox line in any Note, optionally with a date and a duration.
+_Avoid_: to-do, item, action
+
+**Block**:
+A stretch of time on one day reserved for one Task; a Task may have several.
+_Avoid_: slot, event, appointment (that comes from a calendar)
+
+**Goal**:
+A result the user wants within one week, whose progress is the share of completed Tasks linked to it.
+_Avoid_: objective, target, milestone
+
+**Plan**:
+The Agent's draft of one day: which Tasks to do and when. It changes nothing until the user accepts it, whole or item by item.
+_Avoid_: suggestion, proposal (that is a change to a note), agenda

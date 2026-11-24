@@ -33,7 +33,7 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | --- | --- |
 | `GET /api/conversation` | `{ messages: [{ who: "me" \| "ai", time, text }], model, models, busy }` |
 | `POST /api/conversation/new` | Starts a new conversation; the previous one stays in the vault |
-| `POST /api/chat` | `{ text, model, travel? }` → NDJSON. `travel: { query, destination }` is sent by the Travel screen: the agent receives that Query as context, and the Conversation keeps only what the user wrote |
+| `POST /api/chat` | `{ text, model, travel?, planner? }` → NDJSON. `travel: { query, destination }` is sent by the Travel screen and `planner: { day }` by the Planner: the agent receives that Query, or that day with its Tasks, Blocks, Plan and Goals, as context, and the Conversation keeps only what the user wrote |
 
 The agent may end a reply with a marker that the page turns into a button:
 
@@ -56,7 +56,7 @@ The agent may end a reply with a marker that the page turns into a button:
 
 ## Preferences
 
-`GET /api/preferences`, `PUT /api/preferences` → `{ values: { work, travel }, fields: { work: [...keys], travel: [...keys] } }`.
+`GET /api/preferences`, `PUT /api/preferences` → `{ values: { work, travel, planner }, fields: { work: [...keys], travel: [...keys], planner: [...keys] } }`.
 
 - `work` keys: `skills`, `seniority`, `kind`, `min_hourly`, `min_monthly`, `currency`, `mode`, `countries`, `languages`, `avoid`.
 - `travel` keys: `origin`, `passengers`, `baggage`, `max_stops`, `currency`, `avoid_airlines`, `stay_type`, `spending_level`.
@@ -93,7 +93,36 @@ The agent may end a reply with a marker that the page turns into a button:
 **Place**: `{ code, city, lat, lon }` for the origin and each destination, used by the map.
 **Route**: `{ id, origin, destination, depart, return, flexible, cap, currency, state, source, created, lastPrice, lastNotice, link }`. `state`: `active` or `paused`. `source`: `waiting` until a price source is connected.
 
+## Planner
+
+Every route that changes something answers with the whole Planner again, for the day given in `?day=YYYY-MM-DD` (default today).
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/planner?day=` | `{ today, day, week, tasks: { day, week, nodate }, blocks, plan, appointments, goals, carry, maxGoals, progress, prefs }` |
+| `POST /api/planner/tasks` | `{ text, day, minutes }`: a new Task in that day's note |
+| `PATCH /api/planner/tasks` | A Task reference plus any of `done`, `due`, `minutes`, `goal` |
+| `POST /api/planner/blocks` | A Task reference plus `{ day, start, minutes }` |
+| `PATCH /api/planner/blocks/:id` | `{ start, day, minutes }` |
+| `DELETE /api/planner/blocks/:id` | Removes the Block; the Task stays |
+| `POST /api/planner/focus` | `{ minutes }` and optionally a Task reference: focus time done today |
+| `POST /api/planner/goals` | `{ name, day }`, plus `slug` to bring over a Goal of the week before |
+| `POST /api/planner/plan` | `{ lat, lon }` or `{ city }` for the weather. NDJSON stream: the Agent drafts the day read-only; the server checks the draft and writes it. `done` carries `{ planned, note }` |
+| `POST /api/planner/plan/accept` | `{ id }` or `{ all: true }`: the item becomes a Block and leaves the draft |
+| `POST /api/planner/plan/decline` | `{ id }`: the item leaves the draft |
+| `GET /api/planner/weather?lat=&lon=` or `?city=` | `{ city, lat, lon, now, days }` from Open-Meteo, kept for 20 minutes |
+
+**Task**: `{ note, line, raw, title, text, done, due, minutes, tag, id, goal, late }`. `note`, `line` and `raw` are the **Task reference**: where the line is written. The server finds it by number and, if the note changed meanwhile, by its text; if it is gone, the answer is an error and the page reloads. `late`: days overdue.
+**Block**: `{ id, day, start, minutes, title, done, goal, task }`. `id` is `day@start@taskId`. Past days are read only.
+**Appointment** (read only): `{ kind, day, start, minutes, title, sub, id }`. `kind`: `step` (an interview Step with a date) or `routine` (every day, at its time).
+**Plan item**: `{ id, start, minutes, text, why, task }`. An item whose Task was finished, removed or given a Block that day drops out by itself. A new draft replaces the items not yet accepted; times that overlap a Block or a Step, or fall outside the day, are discarded by the server.
+**Goal**: `{ name, slug, done, total }`. `carry` lists last week's unfinished Goals that were not brought over.
+**Progress**: `{ days: [{ day, done, planned }], focus, done, total }`. A day's Tasks are the ones dated, blocked or completed on it, plus the overdue ones on today. `focus` is in minutes.
+**Weather day**: `{ code, max, min, hours: [{ temp, rain, wind, code }] }` (24 hours; °C, chance of rain in %, km/h, WMO weather code). Only coordinates rounded to two decimals, or a city name, leave the machine.
+
 ## Routines and proposals
+
+The Routines have no screen of their own any more: `/routines` redirects to `/planner?routines=1`, which opens them on a sheet over the Schedule.
 
 | Route | Purpose |
 | --- | --- |

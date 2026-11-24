@@ -8,7 +8,7 @@ export const MAX_LAYERS = 30;
 // Agent-owned folders and the data notes of the Opportunities and Travel screens never become layers:
 // they would fill the prism with conversations and search results instead of ideas.
 const OFF_PRISM = [
-  'Aether/Conversations/', 'Aether/Skills/', 'Aether/Proposals/', 'Aether/Preferences.md', 'Aether/Settings.md',
+  'Aether/Conversations/', 'Aether/Skills/', 'Aether/Proposals/', 'Aether/Planner/', 'Aether/Preferences.md', 'Aether/Settings.md',
   'Aether/Routines/Routines.md', 'Aether/Routines/Log.md', 'Opportunities/', 'Travel/',
 ];
 
@@ -26,7 +26,7 @@ export type Note = {
   bytes: number;
 };
 
-async function files(dir: string, out: string[] = []): Promise<string[]> {
+export async function files(dir: string, out: string[] = []): Promise<string[]> {
   for (const e of await readdir(dir, { withFileTypes: true })) {
     if (e.name.startsWith('.')) continue;                 // .obsidian, .trash, .git
     const p = join(dir, e.name);

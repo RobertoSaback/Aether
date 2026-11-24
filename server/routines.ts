@@ -22,6 +22,8 @@ const day = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${p
 const clock = (d = new Date()) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
 
+import { draftPlan } from './planner.ts';
+
 /* ---------------- the routines and each one's settings ---------------- */
 // Order matters: searches and dossiers run before the brief, so it can report the news.
 const ROUTINES = [{ id: 'searches', time: '07:30' }, { id: 'dossier', time: '07:45' }, { id: 'brief', time: '08:00' }] as const;
@@ -249,8 +251,11 @@ ${writeIn(lang)}`;
   for (const p of (Array.isArray(data.proposals) ? data.proposals : []).slice(0, 2)) if (await createProposal(p, 'brief')) made++;
   const name = `Brief ${day()}`;
   await writeDoc(join(FOLDER, name + '.md'), `---\ntype: brief\ntags: [aether]\n---\n\n# ${name}\n\n${text}\n`);
+  // the brief also leaves the draft of the day on the Planner, for the user to accept
+  let planned = '', extra = 0;
+  try { const p = await draftPlan(lang); if (p) { extra = p.cost; if (!p.error && p.planned) planned = t(lang, 'log.plan', { n: p.planned }); } } catch {}
   await openConversation(`**${t(lang, 'brief.title')}**\n\n${text}${made ? `\n\n${t(lang, 'brief.proposals', { n: made })}` : ''}`);
-  return { result: 'ok', summary: made ? t(lang, 'log.brief_proposals', { n: made }) : t(lang, 'log.brief'), cost: r.cost, note: `Aether/Routines/${name}.md` };
+  return { result: 'ok', summary: (made ? t(lang, 'log.brief_proposals', { n: made }) : t(lang, 'log.brief')) + planned, cost: r.cost + extra, note: `Aether/Routines/${name}.md` };
 }
 const DO: Record<Id, (lang: Lang) => Promise<Out>> = { searches: runSearches, dossier: runDossiers, brief: runBrief };
 

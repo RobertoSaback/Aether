@@ -10,6 +10,8 @@ import { skills, createSkill, changeSkill, uses, CONNECTIONS } from './skills.ts
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
 import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, defaultSteps, OUTCOMES, MODES } from './career.ts';
+import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
+import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
@@ -69,7 +71,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/chat' && method === 'POST') {
     const d = await body();
     if (!String(d.text ?? '').trim()) throw new Fail('error.empty_message');
-    const context = d.travel?.query ? await queryContext(String(d.travel.query), String(d.travel.destination ?? '').slice(0, 40)) : '';
+    const context = d.travel?.query ? await queryContext(String(d.travel.query), String(d.travel.destination ?? '').slice(0, 40)) : d.planner ? await plannerContext(d.planner.day) : '';
     return ndjson(ask(String(d.text).slice(0, 8000), String(d.model ?? ''), req.signal, context));
   }
 
@@ -119,6 +121,22 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/travel/routes' && method === 'POST') return json(await createRoute(await body(), lang), 201);
   if ((m = path.match(/^\/api\/travel\/routes\/([^/]+)$/)) && method === 'PATCH') return json(await changeRoute(id(m[1]), await body(), lang));
 
+  // planner
+  if (path === '/api/planner' && method === 'GET') return json(await planner(url.searchParams.get('day')));
+  if (path === '/api/planner/weather' && method === 'GET') return json(await weather({ lat: url.searchParams.get('lat'), lon: url.searchParams.get('lon'), city: url.searchParams.get('city') }));
+  if (path.startsWith('/api/planner/') && method !== 'GET') {
+    const d = method === 'DELETE' ? {} : await body(), back = async (status = 200) => json(await planner(url.searchParams.get('day')), status);
+    if (path === '/api/planner/tasks' && method === 'POST') { await addTask(d); return back(201); }
+    if (path === '/api/planner/tasks' && method === 'PATCH') { await changeTask(d); return back(); }
+    if (path === '/api/planner/blocks' && method === 'POST') { await addBlock(d); return back(201); }
+    if ((m = path.match(/^\/api\/planner\/blocks\/([^/]+)$/)) && method === 'PATCH') { await changeBlock(id(m[1]), d); return back(); }
+    if ((m = path.match(/^\/api\/planner\/blocks\/([^/]+)$/)) && method === 'DELETE') { await removeBlock(id(m[1])); return back(); }
+    if (path === '/api/planner/focus' && method === 'POST') { await addFocus(d); return back(201); }
+    if (path === '/api/planner/goals' && method === 'POST') { await addGoal(d); return back(201); }
+    if (path === '/api/planner/plan' && method === 'POST') { const day = url.searchParams.get('day'); return ndjson(job(l => planPrompt(day, d, l), req.signal, { readOnly: true, after: async r => receivePlan(day, jsonFromReply(r)) })); }
+    if ((m = path.match(/^\/api\/planner\/plan\/([a-z]+)$/)) && method === 'POST') { await decidePlan(m[1], d, url.searchParams.get('day')); return back(); }
+  }
+
   // routines and proposals
   if (path === '/api/routines' && method === 'GET') return json(await panel());
   if ((m = path.match(/^\/api\/routines\/([a-z]+)(\/run)?$/))) {
@@ -152,6 +170,8 @@ Bun.serve({
       try { return await api(req, url); }
       catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Fail && e.key === 'error.json' ? 415 : 400); }
     }
+    // Routines now live inside the Planner
+    if (/^\/routines(\.html)?$/.test(url.pathname)) return Response.redirect('/planner?routines=1', 302);
     // the pages: "/interviews" serves interviews.html
     let path = decodeURIComponent(url.pathname);
     if (path.endsWith('/')) path += 'index.html';

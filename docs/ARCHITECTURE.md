@@ -114,7 +114,7 @@ Claude Code itself. There is no shell tool in any mode
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Opportunity searches, travel queries, morning brief | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Opportunity searches, travel queries, morning brief, the Plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 
 ```mermaid
 flowchart TD
@@ -165,7 +165,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | `searches` | 07:30 | Read-only | Runs each saved Search and marks new Opportunities |
 | `dossier` | 07:45 | Unattended | Refreshes the Dossier of Processes with a Step dated today or in the next 2 days |
-| `brief` | 08:00 | Read-only | Writes the morning brief, opens the day's Conversation with it, may leave up to 2 Proposals |
+| `brief` | 08:00 | Read-only | Writes the morning brief, opens the day's Conversation with it, may leave up to 2 Proposals; then drafts today's Plan if there is none |
 
 - **Order matters.** Routines are checked in a fixed order, one per tick, so the brief runs last and can report what the
   other two found.
@@ -304,11 +304,15 @@ stateDiagram-v2
 | `server/opportunities.ts` | Searches, validation and deduplication of what the agent returns |
 | `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
 | `server/preferences.ts` | The Preferences note |
+| `server/planner.ts` | Tasks scanned from checkbox lines, one-line rewrites, the day and week notes of the Planner (Blocks, focus time, Goals), the Plan prompt and the check of what the agent returns |
+| `server/weather.ts` | The hourly forecast from Open-Meteo, by coordinates or city name, cached in memory |
 | `server/routines.ts` | The scheduler, the three routines, the log, Proposals, Notices |
 | `server/skills.ts` | Skill files, the use log, the list of Connections |
 | `server/i18n.ts` | Server-side strings in English and Portuguese |
 | `app/assets/prism.js` | The prism: Three.js, orthographic isometric camera, wave shader, glow on a second canvas |
 | `app/assets/app.js` | The home screen |
+| `app/assets/planner.js` | The Planner screen: Schedule (day and week), Tasks, Goals, Progress, the Timer (kept in the browser) and the Routines sheet |
+| `app/assets/weather.js` | The weather strip: a Canvas 2D mesh whose height follows temperature, rain or wind and whose motion follows the sky |
 | `app/assets/map.js` | The Travel map: Canvas 2D land mesh (d3-geo projection of Natural Earth), SVG route, plane and labels of the selected Reference |
 | `app/assets/*.js` | One module per screen, plus the shared menu, i18n, Markdown renderer and stream reader |
 | `scripts/migrate-vault.ts` | One-off migration of a vault from the Portuguese structure to the English one |

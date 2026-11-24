@@ -63,3 +63,12 @@ export function place(text) {
   if (!hit && raw.length > 3) { const k = plain(raw); hit = Object.keys(AIRPORTS).find(c => plain(AIRPORTS[c][0]) === k || plain(PT[AIRPORTS[c][0]] || '') === k) || null; }
   return hit ? { id: raw, city: name(AIRPORTS[hit][0]), lon: AIRPORTS[hit][1], lat: AIRPORTS[hit][2] } : null;
 }
+// the city of the closest airport in the table: the Planner uses it to name the place the browser detected
+export function nearestCity(lat, lon) {
+  let best = null, dist = Infinity;
+  for (const [city, lo, la] of Object.values(AIRPORTS)) {
+    const d = (la - lat) ** 2 + ((lo - lon) * Math.cos(lat * Math.PI / 180)) ** 2;
+    if (d < dist) { dist = d; best = city; }
+  }
+  return dist < 4 ? name(best) : '';                              // within about 200 km, else no name
+}

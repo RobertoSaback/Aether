@@ -63,13 +63,21 @@ reference draws its route on the map and estimates the whole trip: flight, stay 
 source ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)). A route stores a trip and a price cap
 to watch. Until a price source is connected, everything on this screen is labelled as a reference.
 
-### Routines
+### Planner
 
-![The routines screen: three scheduled routines, the log of runs with duration and usage, and pending proposals](docs/img/routines.png)
+![The planner screen: the timer, the week goals, the schedule of the day under a weather strip, the progress of the week and the tasks](docs/img/planner.png)
 
-Three routines run every morning, in order: saved searches, dossier refresh for processes with a step in the next two
-days, and a morning brief that opens the day's conversation. The screen shows what ran, the result and what it used.
-A routine missed while the computer was off runs once at startup.
+Tasks are the checkbox lines already in your notes, in the Obsidian Tasks format: `- [ ] Write the proposal (45m) 📅 2026-11-25`
+([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)). Drag a task onto the day to reserve
+a block of time, link it to a goal of the week, and run the timer on it; the minutes done are written to the day's note.
+The weather strip shows the day's temperature, chance of rain or wind for the detected city (or the one you choose), from
+Open-Meteo. On request, and every morning with the brief, the agent drafts a plan of the day from your open tasks, the
+goals, what is already scheduled and the weather; nothing changes until you accept an item, which then becomes a block.
+The chat on this screen knows the day you are looking at and can change tasks and blocks for you.
+
+**Routines** live on a sheet of this screen. Three run every morning, in order: saved searches, dossier refresh for
+processes with a step in the next two days, and a morning brief that opens the day's conversation. The sheet shows what
+ran, the result and what it used. A routine missed while the computer was off runs once at startup.
 
 ### Skills
 
