@@ -12,8 +12,9 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | --- | --- |
 | **What it does** | Chat over your notes, interview preparation, flight research, day planning, scheduled routines |
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
-| **Storage** | Markdown files only. No database, no build step, no framework, no cloud component |
-| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (123 tests, about a second); 12 decision records |
+| **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
+| **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
+| **Size** | About 2,650 lines of server code and 3,200 lines of page code; 1,800 lines of tests (163 tests, about three seconds); 15 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -37,6 +38,12 @@ Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quic
 - **The agent proposes, the server checks, the user decides.** The plan of the day is a draft: the server discards any
   item that overlaps something scheduled or falls outside the day, and nothing becomes a block of time until the user
   accepts it. Flight prices carry the page and the date they were read on, and are never shown as current. ([ADR 0006](docs/adr/0006-opportunities-and-travel-without-connections.md))
+- **Nothing the agent does is beyond undo, and the server never writes over your edit.** When the vault is a Git
+  repository, each job ends as one commit that names it, apart from what you changed yourself, so `git revert` undoes
+  one job. And a write is refused when the note changed since the server read it, so an edit made in Obsidian a moment
+  earlier is never replaced by an older copy.
+  ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md),
+  [ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md))
 - **Tasks stay where you wrote them.** A task is a checkbox line in any note, in the Obsidian Tasks format. Checking it
   on the Planner rewrites that one line in its note and nothing else.
   ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md))
@@ -70,19 +77,16 @@ To use your own notes, point `AETHER_VAULT` at any folder of Markdown files (the
 `AETHER_NO_ROUTINES`. Aether adds an `Aether/` folder to the vault for its own notes and creates `Interviews/`
 and `Travel/` as you use those screens; it does not move or rewrite anything else.
 
-To start the server at login on Linux:
+To start the server at login on Linux, and have Aether in its own window, without the browser's tabs and address bar
+(the window needs Chrome):
 
 ```bash
-cp deploy/aether.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now aether.service
+scripts/install.sh                  # add --vault <folder> for a vault other than ~/Notas
 ```
 
-To have it in its own window, without the browser's tabs and address bar (it needs Chrome or Chromium):
-
-```bash
-cp deploy/aether.desktop ~/.local/share/applications/
-```
+It writes a systemd user unit for this copy of the repository and a launcher, and starts the service. It is safe to run
+again: a step already done is skipped. `--history` also turns on the [history of the vault](#history-of-the-vault);
+`--no-start` only writes the files; `--help` lists the rest.
 
 ### Configuration
 
@@ -92,6 +96,7 @@ cp deploy/aether.desktop ~/.local/share/applications/
 | `AETHER_PORT` | `8731` | Port on `127.0.0.1` |
 | `AETHER_CLAUDE` | `claude` | Path to the Claude Code CLI |
 | `AETHER_NO_ROUTINES` | unset | Set to any value to start without the scheduler |
+| `AETHER_NO_HISTORY` | unset | Set to any value to make no commits in a vault that is a Git repository |
 
 `ANTHROPIC_API_KEY` is removed from the environment before the CLI is started, so usage always goes to the subscription
 and is never billed per token. The interface is in English by default; the `EN | PT` switch in the header changes it to
@@ -106,6 +111,8 @@ Portuguese.
 1. Type a question in the chat. The agent searches the vault, reads what matters and answers with clickable note names.
 2. Ask it to create or change a note ("add this to my reading list") and it edits the file.
 3. Click a layer of the prism, or a note in the list, to select it. Click a skill to light the notes it last touched.
+4. The magnifier above the note list opens a search row: type words and the list becomes the notes that hold them,
+   best match first. Accents and capitals do not matter ("decisao" finds "Decisão"), and Esc brings the list back.
 
 Each day's conversation is saved as a note, and the agent resumes it. Click the model name above the chat to switch
 between Sonnet, Opus and Fable. While it works, the prism pulses and the layers of the notes it reads light up:
@@ -184,6 +191,24 @@ computer was off runs once at startup.
 
 A skill is a file of instructions in the vault: how you want a kind of work done. Write one, say when it applies, and
 the agent reads the file whenever a request matches. Each use is recorded with the notes touched.
+
+### History of the vault
+
+Turn the vault into a Git repository (`git init` in it, or `scripts/install.sh --history`) and Aether keeps its history.
+Before each job it commits what changed since the last commit, as "Changes outside the agent"; when the job ends it
+commits what the job did:
+
+```
+$ git log --oneline
+3f2a9c1 Chat: add the two books Ana mentioned to my reading list
+8d04e77 Changes outside the agent
+b61c5aa Routine: brief
+```
+
+Each job's commit carries its facts (`Aether-Job`, `Aether-Mode`, `Aether-Model`, `Aether-Result`). To undo one job,
+`git revert 3f2a9c1` in the vault; the open page reloads by itself. Only notes are committed, nothing is ever pushed,
+and a vault that is not a repository works as before
+([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)).
 
 ## Connections and MCP servers
 
@@ -289,6 +314,11 @@ CLI, which the server starts as a child process for each job.
   and one machine.
 - **One job at a time.** A single lock covers the chat, on-demand jobs and routines, so two agent processes never write
   to the vault at once.
+- **Careful writes.** Every write of the server replaces the file in one step, and is refused when the note changed
+  since the server read it ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)).
+- **A derived index.** Search runs on a full-text index kept in memory and brought up to date from the files on each
+  search; a chat message reaches the agent with the notes that match its words
+  ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
 
 ### One chat message, end to end
 
@@ -364,6 +394,9 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/server.ts` | HTTP routing, the origin check, the file watcher and the event stream |
 | `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
 | `server/vault.ts`, `server/cards.ts` | Scanning notes, front matter, and the "card" format that keeps structured data readable |
+| `server/files.ts` | Every read and write of a note: one-step writes, and the refusal to overwrite a note that changed |
+| `server/history.ts`, `server/usage.ts` | The commits that record each job in a vault under Git; the line each run leaves in the month's usage note |
+| `server/search.ts` | The keyword index, the search and the hint a chat message carries |
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
 | `server/career.ts`, `travel.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
 | `server/routines.ts` | The scheduler, the three routines, the log, proposals, menu notices |
@@ -382,10 +415,11 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 ## Tests
 
 ```bash
-bun test
+bun test              # or: bun run check, which runs the type check first
 ```
 
-123 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
+163 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
 
@@ -400,6 +434,12 @@ in the same stream format. That makes the important claims of this README checka
 | An API key in the environment never reaches the CLI | `tests/agent.test.ts` |
 | A proposal only appends, and never outside the vault or into the agent's own folder | `tests/agent.test.ts` |
 | Other sites and DNS rebinding are refused; paths cannot leave the app folder | `tests/server.test.ts` |
+| A note that changed since the server read it is not overwritten; a write leaves no half-written or stray file | `tests/files.test.ts` |
+| With the vault under Git, a job is one commit apart from the user's own changes, and only notes are committed | `tests/history.test.ts` |
+| Search ignores accents and capitals, follows the files, and cannot be broken by what is typed | `tests/search.test.ts` |
+| Every run of the agent leaves a line in the usage note | `tests/usage.test.ts` |
+| A scheduled routine that fails is tried again twice, and the others do not wait for it | `tests/agent.test.ts` |
+| The documentation's links lead to files that exist; the installer can be run twice | `tests/repo.test.ts` |
 | Only coordinates rounded to two decimals are sent to the weather service | `tests/travel.test.ts` |
 | English and Portuguese have the same keys; agent text cannot inject markup into the page | `tests/pages.test.ts` |
 
@@ -423,8 +463,11 @@ Each one records the alternatives that were turned down and why.
 | [0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md) | A trip cost is the sum of parts, each with its own source |
 | [0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md) | Planning lives in notes, in the Obsidian Tasks format |
 | [0010](docs/adr/0010-no-automated-access-to-upwork.md) | No automated access to Upwork: no connection, and the agent may not open its pages |
-| [0012](docs/adr/0012-connections-are-account-connectors-read-only.md) | Connections are connectors of the Claude account, and the agent may only read them |
 | [0011](docs/adr/0011-opportunities-screen-removed.md) | The Opportunities screen is removed: without a source it mostly reported what it could not find |
+| [0012](docs/adr/0012-connections-are-account-connectors-read-only.md) | Connections are connectors of the Claude account, and the agent may only read them |
+| [0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md) | The server never overwrites a note it did not just read, and never leaves half a note |
+| [0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md) | The history of the vault is Git, and the server writes it |
+| [0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md) | A keyword index over the notes, derived from the files and kept in memory |
 
 ## What was measured
 
@@ -441,14 +484,22 @@ the plan's usage limit.
 | Flight query, 2 destinations, 6 references returned | 36 s | 0.11 |
 | Interview dossier, written to the vault | 41 s and 48 s | 0.15 |
 
+From now on every run is on record: each one leaves a line in the month's usage note (`Aether/Usage/2026-11.md`) with its
+kind, mode, model, time, cost and result, and `bun scripts/usage.ts` gives the count, the median and the 90th percentile
+for each kind of job. The table above stays as measured; the note will say what a month of real use looks like.
+
 Two design choices came from these numbers. The brief and the plan are fast and cheap because the server computes the
 facts and the agent only prioritizes. The dossier routine runs only in the two days before a dated interview step
 instead of daily.
 
 ## Limitations
 
-- **No connections are wired in.** There is no calendar, no e-mail and no live flight prices; see
+- **One connection is wired in**, Google Calendar, read only. There is no e-mail and no live flight prices; see
   [Connections and MCP servers](#connections-and-mcp-servers).
+- **Search is by word, not by meaning.** "money" does not find a note about choosing a bank that never says money, and
+  a match has to start a word.
+- **The history needs the vault to be a Git repository**, which Aether does not do on its own, and there is no undo
+  button: undoing a job is `git revert` in the vault. An edit made in Obsidian while a job runs lands in that job's commit.
 - **Flight prices are references, not quotes.** In one test the cheapest reference was R$ 3,533 while the live Google
   Flights page showed R$ 4,623 for the requested dates.
 - **No person has clicked through it yet.** The server, the agent's permissions and the file formats are covered by the
@@ -475,7 +526,8 @@ instead of daily.
 | `demo/vault/` | A sample vault produced by real agent runs |
 | `docs/` | Architecture, API, vault layout, decision records, and the [record of the build](docs/process) |
 | `deploy/` | The systemd user unit and a launcher that opens Aether in its own window |
-| `scripts/` | One-off vault migration from the Portuguese structure to the English one; `walk.py`, a scripted browser walk through the screens (run it against a test vault with the stand-in agent: it sends a chat message) |
+| `.github/` | The checks that run on every push: the type check and the tests |
+| `scripts/` | `install.sh`, the set-up for this machine; `usage.ts`, the summary of the usage notes; `search-eval.ts`, the search measured against known answers; a one-off vault migration from the Portuguese structure to the English one; `walk.py`, a scripted browser walk through the screens (run it against a test vault with the stand-in agent: it sends a chat message) |
 | `design/`, `Assets/` | The brief, sketches, and the generated images and videos the screens were built from |
 
 The project was designed and built in conversation with Claude Code, phase by phase: an interview to settle the

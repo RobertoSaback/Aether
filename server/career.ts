@@ -4,6 +4,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VAULT, split } from './vault.ts';
 import { one, fileName, writeDoc, yaml } from './cards.ts';
+import { load } from './files.ts';
 import { language, t, Fail, LANGUAGE_NAME, type Lang } from './i18n.ts';
 
 const FOLDER = join(VAULT, 'Interviews');
@@ -36,8 +37,8 @@ function stepsOf(body: string): Step[] {
 }
 
 async function read(id: string): Promise<Process | null> {
-  let raw: string;
-  try { raw = await readFile(join(FOLDER, id, 'Process.md'), 'utf8'); } catch { return null; }
+  const raw = await load(join(FOLDER, id, 'Process.md'));
+  if (raw === null) return null;
   const { meta, body } = split(raw);
   const steps = stepsOf(body);
   const notes = body.match(/^## Notes[ \t]*\n([\s\S]*)$/m);

@@ -16,7 +16,7 @@ MCP server at all, as before.
   on its own.
 - **Letting the Agent write** (create an event from a Plan). Deferred: an unattended job that can write outside the
   Vault breaks the rule that everything the Agent changes is a file the user can read and revert
-  ([ADR 0003](0003-unattended-agent-writes-only-in-its-own-folders.md)).
+  ([ADR 0003](0003-unattended-agent-writes-only-its-own-files.md)).
 
 ## Consequences
 

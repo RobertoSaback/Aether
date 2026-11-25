@@ -1,8 +1,8 @@
 // Calendar events on the Planner. The server cannot read a Connection itself, only the agent can (docs/adr/0012), so a
 // Routine asks the agent, in read-only mode, for the events of the coming days and the server keeps what passes the
 // check in one note: Aether/Planner/Calendar.md. The Planner reads that note; nothing is ever written to the calendar.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { join } from 'node:path';
+import { load, store } from './files.ts';
 import { VAULT } from './vault.ts';
 import { alone, jsonFromReply } from './agent.ts';
 import { forAgent } from './connections.ts';
@@ -26,8 +26,9 @@ const plain = (s: unknown, max: number) => String(s ?? '').replace(/[\r\n\t]+/g,
 // - 2026-11-26 all day Title · Calendar
 const LINE = /^- (\d{4}-\d{2}-\d{2}) (?:(\d\d:\d\d)-(\d\d:\d\d)|all day) (.+?)(?: · ([^·]+))?$/;
 export async function events(): Promise<{ syncedAt: string; events: CalEvent[] }> {
-  let text = '';
-  try { text = (await readFile(NOTE, 'utf8')).replace(/\r/g, ''); } catch { return { syncedAt: '', events: [] }; }
+  const raw = await load(NOTE);
+  if (raw === null) return { syncedAt: '', events: [] };
+  const text = raw.replace(/\r/g, '');
   const out: CalEvent[] = [];
   for (const l of text.split('\n')) {
     const m = l.match(LINE);
@@ -40,8 +41,7 @@ export async function events(): Promise<{ syncedAt: string; events: CalEvent[] }
 async function write(list: CalEvent[]) {
   const toTime = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
   const line = (e: CalEvent) => `- ${e.day} ${e.start ? `${e.start}-${toTime(Math.min(toMin(e.start) + e.minutes, 23 * 60 + 59))}` : 'all day'} ${e.title}${e.calendar ? ` · ${e.calendar}` : ''}`;
-  await mkdir(dirname(NOTE), { recursive: true });
-  await writeFile(NOTE, `---
+  await store(NOTE, `---
 tags: [aether]
 ---
 
@@ -98,7 +98,7 @@ export async function receive(data: any, from: string, to: string): Promise<numb
 export async function sync(): Promise<{ off?: true; count: number; cost: number; error: string } | null> {
   if (!(await forAgent()).ids.includes('google-calendar')) return { off: true, count: 0, cost: 0, error: '' };
   const from = ymd(new Date()), to = ymd(new Date(Date.now() + (AHEAD - 1) * 864e5));
-  const r = await alone(syncPrompt(from, to), { readOnly: true });
+  const r = await alone(syncPrompt(from, to), { readOnly: true, kind: 'calendar' });
   if (!r) return null;
   if (r.error) return { count: 0, cost: r.cost, error: r.error };
   try { return { count: await receive(jsonFromReply(r.reply), from, to), cost: r.cost, error: '' }; }

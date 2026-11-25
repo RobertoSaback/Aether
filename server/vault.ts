@@ -9,7 +9,7 @@ export const MAX_LAYERS = 30;
 // Agent-owned folders and the data notes of the Travel screen never become layers: they would fill the prism with
 // conversations and query results instead of ideas. Opportunities/ is what the removed screen left in older vaults.
 const OFF_PRISM = [
-  'Aether/Conversations/', 'Aether/Skills/', 'Aether/Proposals/', 'Aether/Planner/', 'Aether/Preferences.md', 'Aether/Settings.md',
+  'Aether/Conversations/', 'Aether/Skills/', 'Aether/Proposals/', 'Aether/Planner/', 'Aether/Usage/', 'Aether/Preferences.md', 'Aether/Settings.md',
   'Aether/Routines/Routines.md', 'Aether/Routines/Log.md', 'Opportunities/', 'Travel/',
 ];
 
@@ -77,16 +77,22 @@ function summarize(body: string): string {
   return '';
 }
 
+// The notes that are ideas of the user, as opposed to the agent's bookkeeping: the ones the prism and the search cover.
+export const onPrism = (id: string) => !OFF_PRISM.some(p => id.startsWith(p));
+export const titleOf = (meta: Record<string, string | string[]>, body: string, path: string) => {
+  const h1 = body.match(/^#\s+(.+)$/m);
+  return str(meta.title) || (h1 ? h1[1].trim() : basename(path, '.md'));
+};
+
 async function readNote(path: string): Promise<Note> {
   const [raw, st] = await Promise.all([readFile(path, 'utf8'), stat(path)]);
   const { meta, body } = split(raw);
-  const h1 = body.match(/^#\s+(.+)$/m);
   const done = (body.match(/^\s*[-*]\s*\[[xX]\]/gm) || []).length;
   const open = (body.match(/^\s*[-*]\s*\[ \]/gm) || []).length;
   const priority = str(meta.priority).toLowerCase();
   return {
     id: relative(VAULT, path).split(sep).join('/'),
-    title: str(meta.title) || (h1 ? h1[1].trim() : basename(path, '.md')),
+    title: titleOf(meta, body, path),
     summary: summarize(body),
     modified: st.mtime.toISOString(),
     tags: list(meta.tags),
@@ -102,8 +108,7 @@ async function readNote(path: string): Promise<Note> {
 export async function state() {
   const notes = await Promise.all((await files(VAULT)).map(readNote));
   notes.sort((a, b) => a.modified.localeCompare(b.modified) || a.id.localeCompare(b.id));
-  const fits = (n: Note) => !OFF_PRISM.some(p => n.id.startsWith(p));
-  const candidates = notes.filter(fits);
+  const candidates = notes.filter(n => onPrism(n.id));
   const layers = candidates.slice(-MAX_LAYERS);                        // oldest first
   const ids = new Set(layers.map(n => n.id));
   const base = candidates.filter(n => !ids.has(n.id)).reverse();       // what did not fit, newest first

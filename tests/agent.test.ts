@@ -3,7 +3,7 @@
 import { test, expect, describe, beforeEach } from 'bun:test';
 import { vault, put, read, exists, agent, calls, flag, events, failure, day, VAULT } from './helpers.ts';
 import { ask, job, alone, conversation, newConversation, openConversation, jsonFromReply, MODELS } from '../server/agent.ts';
-import { config, changeRoutine, runRoutine, panel, decideProposal, proposals, notices, log } from '../server/routines.ts';
+import { config, changeRoutine, runRoutine, panel, decideProposal, proposals, notices, log, tick, forgetFailures, RETRY_MINUTES } from '../server/routines.ts';
 import { skills, createSkill } from '../server/skills.ts';
 import { createProcess, changeProcess } from '../server/career.ts';
 
@@ -203,6 +203,41 @@ describe('routines and proposals', () => {
     const [run] = await log();
     expect(run).toMatchObject({ routine: 'dossier', result: 'ok', cost: 0.0123 });
     expect((await panel()).routines.find(r => r.id === 'dossier')!.ranToday).toBe(true);
+  });
+  test('a scheduled routine that fails is tried again later, twice at most, and the others do not wait for it', async () => {
+    forgetFailures();
+    await changeRoutine('calendar', { enabled: false }); await changeRoutine('dossier', { enabled: false }); await changeRoutine('brief', { time: '00:00' });
+    const brief = async () => (await config())[2];
+    agent({ fail: 'the service is busy' });
+    await tick();
+    expect(calls().length).toBe(1);
+    expect((await brief()).lastRun).toBe('');                               // still due today
+    expect((await log())[0]).toMatchObject({ routine: 'brief', result: 'error' });
+    expect((await log())[0].summary).toMatch(/the service is busy Trying again at \d\d:\d\d\.$/);
+    expect((await notices()).routines).toBe(1);                             // and the menu says something failed
+    await tick(); await tick();
+    expect(calls().length).toBe(1);                                         // not before its time
+    await changeRoutine('dossier', { enabled: true, time: '00:00' });
+    await tick();
+    expect((await config())[1].lastRun).not.toBe('');                       // the next routine went ahead meanwhile
+    for (let k = 1; k < RETRY_MINUTES.length; k++) { await runRoutine('brief', { silent: true }); expect((await brief()).lastRun).toBe(''); }
+    await runRoutine('brief', { silent: true });                            // the last attempt of the day
+    expect((await brief()).lastRun).not.toBe('');
+    expect((await log())[0].summary).toBe('the service is busy');
+    forgetFailures();
+  });
+  test('a routine started by hand is not tried again, and one that works after failing is done for the day', async () => {
+    forgetFailures();
+    agent({ fail: 'boom' });
+    await runRoutine('brief');
+    expect((await config())[2].lastRun).not.toBe('');
+    vault({}); agent({ fail: 'boom' });
+    await runRoutine('brief', { silent: true });
+    agent({ reply: '```json\n{"brief":"All quiet.","proposals":[]}\n```' });
+    await runRoutine('brief', { silent: true });
+    expect((await config())[2].lastRun).not.toBe('');
+    expect((await log())[0]).toMatchObject({ result: 'ok' });
+    forgetFailures();
   });
   test('the brief is written by the server from what the agent returned, with at most two checked proposals', async () => {
     put('Projects/Portfolio.md', '---\ntype: project\n---\n# Portfolio\n- [ ] one\n');

@@ -1,7 +1,8 @@
 # Local API
 
 The server listens on `127.0.0.1:8731` only and rejects requests whose `Host` or `Origin` is not `localhost` / `127.0.0.1`.
-Bodies are JSON. Errors are `{ "error": "message" }` with a 4xx status.
+Bodies are JSON. Errors are `{ "error": "message" }` with a 4xx status; `409` means the note changed while the server was
+writing to it and nothing was written, so the request can simply be made again.
 
 Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per line:
 
@@ -18,6 +19,7 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | --- | --- |
 | `GET /api/state` | `{ vault, layers, base, important, projects, total, links, bytes, updated, agenda, skills }` |
 | `POST /api/notes` | `{ title, text }` → `{ created, state }` |
+| `GET /api/search?q=&limit=` | `{ results: [{ id, title, snippet }] }`, best match first. Any word of `q` is enough; accents and capitals do not matter and a word matches by its start. `limit` is 1 to 50, default 8 |
 | `GET /api/events` | Server-sent events; `changed` fires when a file in the vault changes |
 | `GET /api/notices` | `{ travel, proposals, routines }` (counts for the menu dots) |
 | `GET /api/settings`, `PUT /api/settings` | `{ lang }`, `en` or `pt` |

@@ -1,8 +1,7 @@
 // Cards: the format the server uses to keep structured data in notes that stay readable in Obsidian.
 // A card is a "### Title" followed by "- field: value" lines. A "## Section" groups cards.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { dirname } from 'node:path';
 import { split } from './vault.ts';
+import { load, store } from './files.ts';
 
 export type Card = { title: string; fields: Record<string, string> };
 export const one = (v: unknown) => (v == null ? '' : String(v)).replace(/[\r\n]+/g, ' ').trim();
@@ -38,11 +37,11 @@ export const writeFields = (f: Record<string, string>, order: string[]) => order
 export const writeCard = (c: Card, order: string[]) => `### ${one(c.title).replace(/^#+\s*/, '')}\n\n${writeFields(c.fields, order)}\n`;
 
 export async function readDoc(path: string): Promise<{ meta: Record<string, string | string[]>; body: string } | null> {
-  try { return split(await readFile(path, 'utf8')); } catch { return null; }
+  const text = await load(path);
+  return text === null ? null : split(text);
 }
 export async function writeDoc(path: string, text: string) {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, text);
+  await store(path, text);
 }
 // A link without what changes from place to place (protocol, www, tracking parameters, trailing slash): used to spot duplicates.
 export function linkKey(link: string): string {

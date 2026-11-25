@@ -1,0 +1,18 @@
+{
+  "name": "aether",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server/server.ts",
+    "demo": "AETHER_VAULT=demo/vault AETHER_NO_ROUTINES=1 bun server/server.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "check": "bun run typecheck && bun test",
+    "usage": "bun scripts/usage.ts",
+    "search-eval": "bun scripts/search-eval.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}

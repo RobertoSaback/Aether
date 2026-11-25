@@ -1,10 +1,13 @@
 // The agent: the local Claude Code in non-interactive mode, on the user's subscription (docs/adr/0002).
 // It works inside the vault and nowhere else: it reads, creates and edits notes and searches the web. It runs no commands (docs/adr/0003).
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { load, store, watching } from './files.ts';
 import { join, relative, sep, isAbsolute, resolve } from 'node:path';
 import { VAULT, split } from './vault.ts';
 import { skillsAsText, recordUse } from './skills.ts';
 import { language, t, Fail, say, LANGUAGE_NAME, type Lang } from './i18n.ts';
+import { commit, OUTSIDE } from './history.ts';
+import { recordJob } from './usage.ts';
+import { related } from './search.ts';
 
 export const MODELS = ['sonnet', 'opus', 'fable'];
 const CLAUDE = process.env.AETHER_CLAUDE || 'claude';
@@ -40,8 +43,8 @@ const todayFile = () => join(FOLDER, `${today()}.md`);
 
 type Message = { who: 'me' | 'ai'; time: string; text: string };
 async function readConversation(): Promise<{ session: string; model: string; messages: Message[]; raw: string }> {
-  let raw = '';
-  try { raw = await readFile(todayFile(), 'utf8'); } catch { return { session: '', model: '', messages: [], raw: '' }; }
+  const raw = await load(todayFile());
+  if (raw === null) return { session: '', model: '', messages: [], raw: '' };
   const { meta, body } = split(raw);
   const current = body.slice(body.lastIndexOf(NEW) + 1);            // only what comes after the last "new conversation"
   const messages: Message[] = [];
@@ -50,10 +53,9 @@ async function readConversation(): Promise<{ session: string; model: string; mes
   return { session: typeof meta.session === 'string' ? meta.session : '', model: typeof meta.model === 'string' ? meta.model : '', messages, raw };
 }
 async function writeConversation(session: string, model: string, append: string) {
-  await mkdir(FOLDER, { recursive: true });
   const { raw } = await readConversation();
   const body = raw ? split(raw).body : `# Conversation of ${today()}\n`;
-  await writeFile(todayFile(), `---\nsession: ${session}\nmodel: ${model}\n---\n${body.replace(/^\n+/, '\n').trimEnd()}\n${append}`);
+  await store(todayFile(), `---\nsession: ${session}\nmodel: ${model}\n---\n${body.replace(/^\n+/, '\n').trimEnd()}\n${append}`);
 }
 export async function conversation() {
   const c = await readConversation();
@@ -87,7 +89,17 @@ function noteId(path: unknown): string | null {
 }
 
 // Runs Claude Code once; sends "text" and "step" events while it works and returns the result.
-async function run(o: { text: string; model: string; session?: string; signal: AbortSignal; send: Send; limitMs?: number; readOnly?: boolean; quiet?: boolean; unattended?: boolean; lang: Lang }) {
+type Job = { text: string; kind: string; model: string; session?: string; signal: AbortSignal; send: Send; limitMs?: number; readOnly?: boolean; quiet?: boolean; unattended?: boolean; lang: Lang };
+const modeOf = (o: { readOnly?: boolean; unattended?: boolean }) => (o.readOnly ? 'read-only' : o.unattended ? 'unattended' : 'chat');
+// Every run leaves one line in the usage note, whatever its end (docs/VAULT.md).
+async function run(o: Job) {
+  const start = Date.now();
+  const r = await once(o);
+  const model = MODELS.includes(o.model) ? o.model : MODELS[0];
+  try { await recordJob({ kind: o.kind, mode: modeOf(o), model, seconds: (Date.now() - start) / 1000, cost: r.cost, result: !r.error ? 'ok' : o.signal.aborted ? 'stopped' : 'error' }); } catch (e) { console.error('usage:', e); }
+  return r;
+}
+async function once(o: Job) {
   let reply = '', session = '', error = '', cost = 0, finished = false;
   const used = new Set<string>(), touched = new Set<string>();   // skills read and notes touched in this job
   const conn = await forAgent();
@@ -168,7 +180,11 @@ async function run(o: { text: string; model: string; session?: string; signal: A
 }
 
 // Wraps a run in a stream of JSON lines for the page; only one run at a time.
-function stream(work: (send: Send, lang: Lang) => Promise<void>): ReadableStream<Uint8Array> {
+// What a finished job tells the history: the line that names it in the log and the facts under it.
+type Done = { subject: string; kind: string; mode: string; model: string; error?: string };
+const record = (d: Done) => commit(d.subject, { Job: d.kind, Mode: d.mode, Model: d.model, Result: d.error ? 'error' : 'ok' });
+
+function stream(work: (send: Send, lang: Lang) => Promise<Done | void>): ReadableStream<Uint8Array> {
   const enc = new TextEncoder();
   return new ReadableStream({
     async start(out) {
@@ -176,7 +192,11 @@ function stream(work: (send: Send, lang: Lang) => Promise<void>): ReadableStream
       const lang = await language();
       if (busy) { send({ type: 'error', text: t(lang, 'error.busy') }); out.close(); return; }
       busy = true;
-      try { await work(send, lang); }
+      try {
+        await commit(OUTSIDE);
+        const done = await watching(() => work(send, lang));
+        if (done) await record(done);
+      }
       catch (e: any) { send({ type: 'error', text: say(lang, e) }); }
       finally { busy = false; try { out.close(); } catch {} }
     },
@@ -190,23 +210,28 @@ export function ask(text: string, model: string, signal: AbortSignal, context = 
     const started = clock();
     const c = await readConversation();
     if (!MODELS.includes(model)) model = MODELS[0];
-    const r = await run({ text: context ? `${context}\n\n${text}` : text, model, session: c.session, signal, send, lang });
+    const r = await run({ text: [context, await related(text), text].filter(Boolean).join('\n\n'), kind: 'chat', model, session: c.session, signal, send, lang });
     // The conversation stays in the vault even on error, so the record matches what the screen showed.
     const block = `\n## You · ${started}\n\n${text.trim()}\n\n## Aether · ${clock()}\n\n${(r.reply.trim() || t(lang, 'chat.no_reply'))}${r.error ? `\n\n${t(lang, 'chat.error', { text: r.error })}` : ''}\n`;
     await writeConversation(r.error && !r.reply ? c.session : r.session, model, block);
     send(r.error ? { type: 'error', text: r.error } : { type: 'done', cost: r.cost, time: clock() });
+    return { subject: `Chat: ${text.trim()}`, kind: 'chat', mode: 'chat', model, error: r.error };
   });
 }
 
 /* ---------------- a one-off job (a dossier, a search, a travel query): it does not enter the conversation ---------------- */
 // readOnly: the agent only researches and returns data. after: receives the reply and may return extra fields for the "done" event.
-export function job(text: string | ((lang: Lang) => string | Promise<string>), signal: AbortSignal, o: { readOnly?: boolean; after?: (reply: string) => Promise<Record<string, unknown> | void> } = {}) {
+// kind and about name the job in the usage note and in the history: "dossier", "Wise".
+export function job(text: string | ((lang: Lang) => string | Promise<string>), signal: AbortSignal, o: { readOnly?: boolean; kind?: string; about?: string; after?: (reply: string) => Promise<Record<string, unknown> | void> } = {}) {
   return stream(async (send, lang) => {
     const prompt = typeof text === 'function' ? await text(lang) : text;
-    const r = await run({ text: prompt, model: MODELS[0], signal, send, limitMs: 10 * 60 * 1000, readOnly: o.readOnly, quiet: o.readOnly, lang });
-    if (r.error) { send({ type: 'error', text: r.error }); return; }
+    const kind = o.kind || 'job', mode = modeOf(o);
+    const done = (error = '') => ({ subject: `${kind[0].toUpperCase()}${kind.slice(1)}${o.about ? `: ${o.about}` : ''}`, kind, mode, model: MODELS[0], error });
+    const r = await run({ text: prompt, kind, model: MODELS[0], signal, send, limitMs: 10 * 60 * 1000, readOnly: o.readOnly, quiet: o.readOnly, lang });
+    if (r.error) { send({ type: 'error', text: r.error }); return done(r.error); }
     const extra = o.after ? await o.after(r.reply) : undefined;
     send({ type: 'done', cost: r.cost, time: clock(), ...(extra || {}) });
+    return done();
   });
 }
 
@@ -220,12 +245,12 @@ export function jsonFromReply(reply: string): any {
 
 /* ---------------- the agent working alone, in a routine ---------------- */
 // Returns null when the agent is busy (the routine tries again on the next minute).
-export async function alone(text: string, o: { readOnly?: boolean } = {}): Promise<{ reply: string; error: string; cost: number } | null> {
+export async function alone(text: string, o: { readOnly?: boolean; kind?: string } = {}): Promise<{ reply: string; error: string; cost: number } | null> {
   if (busy) return null;
   busy = true;
   const lang = await language();
   try {
-    const r = await run({ text, model: MODELS[0], signal: new AbortController().signal, send: () => {}, limitMs: 10 * 60 * 1000, readOnly: o.readOnly, unattended: !o.readOnly, quiet: true, lang });
+    const r = await run({ text, kind: o.kind || 'routine', model: MODELS[0], signal: new AbortController().signal, send: () => {}, limitMs: 10 * 60 * 1000, readOnly: o.readOnly, unattended: !o.readOnly, quiet: true, lang });
     return { reply: r.reply, error: r.error, cost: r.cost };
   } catch (e: any) { return { reply: '', error: say(lang, e), cost: 0 }; }
   finally { busy = false; }

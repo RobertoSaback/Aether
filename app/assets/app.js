@@ -184,10 +184,16 @@ const listEl = $('#note-list');
 function noteRow(n) {
   return bind(el('div', 'note', `<div class="t">${esc(n.title)}</div><div class="d">${esc(n.summary)}</div><span class="date">${n.date}</span>`), n.id);
 }
+let found = null;                                                    // the search results on show, or null while the list shows the notes
 function drawList(fresh) {
   const draft = $('.note.draft', listEl);
-  listEl.innerHTML = '';
-  if (draft) listEl.append(draft);
+  [...listEl.children].forEach(c => { if (c !== draft) c.remove(); });   // the row being typed in stays where it is, with its focus
+  if (found) {
+    const all = [...notes, ...base];
+    found.forEach(h => listEl.append(bind(el('div', 'note', `<div class="t">${esc(h.title)}</div><div class="d">${esc(h.snippet)}</div><span class="date">${all.find(n => n.id === h.id)?.date || ''}</span>`), h.id)));
+    if (!found.length) listEl.append(empty(t('notes.none')));
+    return;
+  }
   [...notes].reverse().forEach(n => { const r = noteRow(n); if (n.id === fresh) r.classList.add('fresh'); listEl.append(r); });
   base.forEach(n => listEl.append(noteRow(n)));
   if (!notes.length) listEl.append(empty(t('notes.empty')));
@@ -295,7 +301,31 @@ async function createNote(title, body = '') {
     return layerOf(out.created);
   } catch { setSync('sync.failed', true); return -1; }
 }
+/* search: a row at the top of the list; the words typed are looked up in the server's index, which ignores accents and capitals */
+let findTimer = 0, findTurn = 0;
+function closeFind() { clearTimeout(findTimer); findTurn++; found = null; $('.note.finding', listEl)?.remove(); drawList(); }
+$('#find-note').addEventListener('click', () => {
+  if ($('.note.finding')) return $('.note.finding input').focus();
+  $('.note.draft', listEl)?.remove();
+  const d = el('div', 'note draft finding', `<input placeholder="${esc(t('notes.search'))}" maxlength="120"><div class="d">${t('notes.search_hint')}</div>`);
+  listEl.prepend(d); listEl.scrollTop = 0;
+  const input = $('input', d);
+  input.focus();
+  input.addEventListener('input', () => {
+    clearTimeout(findTimer);
+    findTimer = setTimeout(async () => {
+      const q = input.value.trim(), turn = ++findTurn;
+      let hits = null;
+      if (q) { try { hits = (await api('search?limit=12&q=' + encodeURIComponent(q))).results; } catch { hits = []; } }
+      if (turn !== findTurn || !d.isConnected) return;               // a newer search, or the row was closed meanwhile
+      found = hits; drawList();
+    }, 180);
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'Escape') closeFind(); });
+  input.addEventListener('blur', () => setTimeout(() => { if (d.isConnected && !input.value.trim()) closeFind(); }, 150));
+});
 $('#new-note').addEventListener('click', () => {
+  if ($('.note.finding')) closeFind();
   if ($('.note.draft')) return $('.note.draft input').focus();
   const d = el('div', 'note draft', `<input placeholder="${esc(t('notes.draft'))}" maxlength="80"><div class="d">${t('notes.hint')}</div>`);
   listEl.prepend(d); listEl.scrollTop = 0;

@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      # development tools only (the type checker): the server itself has no dependency to install
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      # no network and no plan usage: a throwaway vault and a stand-in for the Claude Code CLI
+      - run: bun test

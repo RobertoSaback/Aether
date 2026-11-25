@@ -65,6 +65,7 @@ const TEXT: Record<string, [string, string]> = {
   'error.skill_exists': ['A skill with that name already exists.', 'Já existe uma habilidade com esse nome.'],
   'error.empty_brief': ['The agent returned an empty brief.', 'O agente devolveu um resumo vazio.'],
   'error.task_moved': ['That task is no longer where it was. The list was refreshed; try again.', 'Essa tarefa não está mais onde estava. A lista foi atualizada; tente de novo.'],
+  'error.note_changed': ['That note changed while Aether was writing to it, so nothing was written. Try again.', 'Essa nota mudou enquanto o Aether escrevia nela, então nada foi gravado. Tente de novo.'],
   'error.task_text': ['Write what the task is.', 'Escreva qual é a tarefa.'],
   'error.day': ['Invalid day.', 'Dia inválido.'],
   'error.past_day': ['Past days are read only.', 'Dias passados são só para leitura.'],
@@ -80,6 +81,7 @@ const TEXT: Record<string, [string, string]> = {
   'steps.default': ['Screening, Technical, Code review, Final, Offer', 'Triagem, Técnica, Code review, Final, Proposta'],
   'skill.template': ['Write here, in direct sentences, how the agent should do this kind of work: where to start, what to check, in what format to deliver and what never to do.', 'Escreva aqui, em frases diretas, como o agente deve fazer este tipo de trabalho: por onde começar, o que conferir, em que formato entregar e o que nunca fazer.'],
   'log.failures': [' Failures: {list}', ' Falhas: {list}'],
+  'log.retry': ['Trying again at {time}.', 'Nova tentativa às {time}.'],
   'log.busy_mid': ['The agent became busy in the middle of the run.', 'O agente ficou ocupado no meio da execução.'],
   'log.no_steps': ['No step scheduled for the next {n} days.', 'Nenhuma etapa marcada para os próximos {n} dias.'],
   'log.dossier': ['Dossier updated: {list}.', 'Dossiê atualizado: {list}.'],
@@ -103,4 +105,4 @@ export function t(lang: Lang, key: string, vars: Record<string, unknown> = {}): 
 export class Fail extends Error {
   constructor(public key: string, public vars: Record<string, unknown> = {}) { super(key); }
 }
-export const say = (lang: Lang, e: any) => (e instanceof Fail ? t(lang, e.key, e.vars) : t(lang, e?.message || 'error.failed'));
+export const say = (lang: Lang, e: any) => (e instanceof Fail ? t(lang, e.key, e.vars) : t(lang, e?.message || 'error.failed'));   // a plain Error whose message is a key (files.ts) is translated too

@@ -13,6 +13,8 @@ import { processes, process_, createProcess, changeProcess, agenda, dossierPromp
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
+import { watching, Changed } from './files.ts';
+import { search } from './search.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -48,7 +50,7 @@ function local(req: Request): boolean {
 async function api(req: Request, url: URL): Promise<Response> {
   const lang = await language();
   const path = url.pathname, method = req.method;
-  const body = async () => { if (!isJson(req)) throw new Fail('error.json'); try { return await req.json(); } catch { throw new Fail('error.json'); } };
+  const body = async (): Promise<any> => { if (!isJson(req)) throw new Fail('error.json'); try { return await req.json(); } catch { throw new Fail('error.json'); } };
   const missing = (key: string) => json({ error: say(lang, new Fail(key)) }, 404);
   const id = (s: string) => decodeURIComponent(s);
   let m: RegExpMatchArray | null;
@@ -56,6 +58,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   // vault and home screen
   if (path === '/api/state' && method === 'GET') return json({ ...(await state()), agenda: await agenda(), skills: (await skills()).slice(0, 3).map(s => ({ id: s.id, name: s.name, verbs: s.verbs, uses: s.uses, notes: s.notes })) });
   if (path === '/api/notes' && method === 'POST') { const d = await body(); const created = await createNote(String(d.title ?? ''), String(d.text ?? '')); return json({ created, state: await state() }, 201); }
+  if (path === '/api/search' && method === 'GET') return json({ results: await search(url.searchParams.get('q') || '', Number(url.searchParams.get('limit')) || 8) });
   if (path === '/api/notices' && method === 'GET') return json(await notices());
   if (path === '/api/settings' && method === 'GET') return json({ lang });
   if (path === '/api/settings' && method === 'PUT') return json({ lang: await setLanguage((await body()).lang) });
@@ -83,7 +86,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!m[2] && method === 'PATCH') return json(await changeProcess(id(m[1]), await body()));
     if (m[2] && method === 'POST') {
       const p = await process_(id(m[1]));
-      return p ? ndjson(job(l => dossierPrompt(p, l), req.signal)) : missing('error.process_missing');
+      return p ? ndjson(job(l => dossierPrompt(p, l), req.signal, { kind: 'dossier', about: p.company })) : missing('error.process_missing');
     }
   }
 
@@ -96,14 +99,14 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/travel/queries' && method === 'POST') return json(await createQuery(await body(), lang), 201);
   if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/run$/)) && method === 'POST') {
     const qid = id(m[1]), q = await query(qid, lang);
-    return q ? ndjson(job(l => queryPrompt(q, l), req.signal, { readOnly: true, after: async r => receiveQuery(qid, jsonFromReply(r)) })) : missing('error.query_missing');
+    return q ? ndjson(job(l => queryPrompt(q, l), req.signal, { readOnly: true, kind: 'travel', about: `${q.origin} to ${q.destinations.join(', ')}`, after: async r => receiveQuery(qid, jsonFromReply(r)) })) : missing('error.query_missing');
   }
   if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/cost$/)) && method === 'POST') {
     const qid = id(m[1]), q = await query(qid, lang), d = await body();
     const destination = q?.destinations.find(x => x === String(d.destination ?? ''));
     if (!q) return missing('error.query_missing');
     if (!destination) throw new Fail('error.destination_missing');
-    return ndjson(job(l => costPrompt(q, destination, l), req.signal, { readOnly: true, after: async r => receiveCost(qid, destination, jsonFromReply(r)) }));
+    return ndjson(job(l => costPrompt(q, destination, l), req.signal, { readOnly: true, kind: 'cost', about: destination, after: async r => receiveCost(qid, destination, jsonFromReply(r)) }));
   }
   if (path === '/api/travel/routes' && method === 'POST') return json(await createRoute(await body(), lang), 201);
   if ((m = path.match(/^\/api\/travel\/routes\/([^/]+)$/)) && method === 'PATCH') return json(await changeRoute(id(m[1]), await body(), lang));
@@ -120,7 +123,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if ((m = path.match(/^\/api\/planner\/blocks\/([^/]+)$/)) && method === 'DELETE') { await removeBlock(id(m[1])); return back(); }
     if (path === '/api/planner/focus' && method === 'POST') { await addFocus(d); return back(201); }
     if (path === '/api/planner/goals' && method === 'POST') { await addGoal(d); return back(201); }
-    if (path === '/api/planner/plan' && method === 'POST') { const day = url.searchParams.get('day'); return ndjson(job(l => planPrompt(day, d, l), req.signal, { readOnly: true, after: async r => receivePlan(day, jsonFromReply(r)) })); }
+    if (path === '/api/planner/plan' && method === 'POST') { const day = url.searchParams.get('day'); return ndjson(job(l => planPrompt(day, d, l), req.signal, { readOnly: true, kind: 'plan', about: day || '', after: async r => receivePlan(day, jsonFromReply(r)) })); }
     if ((m = path.match(/^\/api\/planner\/plan\/([a-z]+)$/)) && method === 'POST') { await decidePlan(m[1], d, url.searchParams.get('day')); return back(); }
   }
 
@@ -156,8 +159,8 @@ Bun.serve({
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
       if (!local(req)) return json({ error: say('en', new Fail('error.origin')) }, 403);
-      try { return await api(req, url); }
-      catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Fail && e.key === 'error.json' && !isJson(req) ? 415 : 400); }
+      try { return await watching(() => api(req, url)); }
+      catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Changed ? 409 : e instanceof Fail && e.key === 'error.json' && !isJson(req) ? 415 : 400); }
     }
     // Routines now live inside the Planner; the Opportunities screen is gone (docs/adr/0011)
     if (/^\/opportunities(\.html)?$/.test(url.pathname)) return Response.redirect('/interviews', 302);

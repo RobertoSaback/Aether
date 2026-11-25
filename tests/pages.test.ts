@@ -96,8 +96,8 @@ describe('page code that is plain functions', () => {
     g.document ??= { documentElement: {}, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({}) };
     g.localStorage ??= { getItem: () => null, setItem: () => {} };
     const real = g.fetch; g.fetch = async () => { throw new Error('no server in this test'); };
-    ({ md } = await import('../app/assets/common.js'));
-    ({ markers, nextMode, MODES } = await import('../app/assets/chat.js'));
+    ({ md } = await import('../app/assets/common.js') as any);
+    ({ markers, nextMode, MODES } = await import('../app/assets/chat.js') as any);
     g.fetch = real;
   });
 
