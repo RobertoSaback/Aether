@@ -151,6 +151,8 @@ svg { display: block; }
 .notes h2 { left: 17px; top: 13px; }
 .new { right: 12px; top: 12px; height: 21px; padding: 0 12px 0 13px; border: 1px solid var(--cream); border-radius: 5px; font-family: var(--label); font-size: 8.5px; letter-spacing: .2em; color: var(--cream); white-space: nowrap; transition: background .2s, color .2s; }
 .new:hover { background: var(--cream); color: #111; }
+.notes .tools { right: 12px; top: 12px; display: flex; gap: 6px; }
+.find { padding: 0 6px; display: flex; align-items: center; }
 .list { left: 12px; top: 42px; width: 320px; height: 376px; overflow-y: auto; scrollbar-width: none; }
 .list::-webkit-scrollbar { display: none; }
 .note { position: relative; height: 46.9px; border-bottom: 1px solid var(--line-soft); padding: 5px 0 0 30px; cursor: pointer; transition: background .25s; }

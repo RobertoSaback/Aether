@@ -8,7 +8,8 @@ with no dependencies beyond the Bun runtime; the pages are plain HTML, CSS and E
 
 Contents: [System context](#1-system-context) · [One chat message](#2-one-chat-message-end-to-end) ·
 [Agent permission modes](#3-agent-permission-modes) · [Scheduler](#4-the-scheduler) · [Data model](#5-data-model) ·
-[Code map](#6-code-map) · [Planning](#7-planning-in-notes) · [One page](#8-one-page-one-chat-panel) · [Tests](#9-tests)
+[Code map](#6-code-map) · [Planning](#7-planning-in-notes) · [One page](#8-one-page-one-chat-panel) · [Tests](#9-tests) ·
+[Writes, history and usage](#10-writes-history-and-usage) · [Search](#11-search)
 
 ## 1. System context
 
@@ -53,7 +54,8 @@ Four decisions shape everything else:
 - **The server binds to loopback only** and rejects any request whose `Host` or `Origin` is not `localhost`, which closes
   the door on other websites and on DNS rebinding. There is no login because there is one user and one machine.
 - **Few moving parts** ([ADR 0005](adr/0005-few-connections-no-vector-search.md)). One Connection is wired in, Google Calendar, read only ([ADR 0012](adr/0012-connections-are-account-connectors-read-only.md)), and
-  there is no vector index: the agent finds notes with text search.
+  there is no vector index: the agent finds notes with text search, helped by a keyword index the server derives from
+  the files ([section 11](#11-search)).
 
 ## 2. One chat message, end to end
 
@@ -100,6 +102,9 @@ What is worth noticing:
   message resumes it. A new day starts a new session; older conversations remain readable notes.
 - **One job at a time.** A single lock covers chat, on-demand jobs and routines. A second request gets an error event
   instead of a second process.
+- **The message arrives with a place to look.** Before starting the CLI the server searches its index for the words of
+  the message and adds the paths of the best five Notes ([section 11](#11-search)). The Conversation keeps only what the
+  user wrote.
 - **Closing the tab aborts the job.** The request's abort signal kills the child process, and the Conversation note
   records the interruption.
 
@@ -154,7 +159,9 @@ stateDiagram-v2
     Checking --> Idle: agent busy or a routine already running
     Checking --> Idle: nothing due
     Checking --> Running: first enabled routine whose time has passed and that has not run today
-    Running --> Logged: result is ok or error
+    Running --> Logged: result is ok, or an error with no attempt left
+    Running --> Waiting: a scheduled run failed, 5 then 15 minutes
+    Waiting --> Idle: entry added to the log, last run not saved, so it is still due
     Running --> Silent: nothing to do
     Running --> Idle: could not take the lock, retry next minute
     Logged --> Idle: last run saved, entry added to the log
@@ -169,6 +176,9 @@ stateDiagram-v2
 
 - **Order matters.** Routines are checked in a fixed order, one per tick, so the brief runs last and can report what the
   other two found.
+- **A failure is tried again, twice.** A scheduled run that ends in an error is logged and left due; the scheduler
+  passes over it until 5 minutes later, then 15, and the Routines after it run meanwhile. The third failure counts as
+  the day's run. The count is kept in memory: a restart simply runs what is due. A run started by hand is not retried.
 - **Catch-up happens once.** "Due" means "the time has passed and it has not run today", so a routine missed while the
   computer was off runs when the server starts, and whole missed days do not pile up.
 - **State lives in the vault.** The schedule and the last-run timestamps are in `Aether/Routines/Routines.md`; the last
@@ -258,6 +268,10 @@ erDiagram
 | --- | --- |
 | `server/server.ts` | HTTP routing, static files, origin check, file watcher and SSE |
 | `server/vault.ts` | Scans the vault, parses front matter, decides layers, important notes and projects |
+| `server/files.ts` | Reads and writes of notes: `load` remembers what a piece of work read, `store` replaces the file in one step and refuses to overwrite a note that changed |
+| `server/history.ts` | The commits that record each job when the vault is a Git repository |
+| `server/usage.ts` | The line every run of the agent leaves in the month's usage note, and its summary |
+| `server/search.ts` | The keyword index in memory, the search, and the hint a chat message carries |
 | `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
 | `server/career.ts` | Processes, Steps, the dossier prompt |
@@ -276,6 +290,8 @@ erDiagram
 | `app/assets/weather.js` | The weather strip: a Canvas 2D mesh whose height follows temperature, rain or wind and whose motion follows the sky |
 | `app/assets/map.js` | The Travel map: Canvas 2D land mesh (d3-geo projection of Natural Earth), SVG route, plane and labels of the selected Reference |
 | `app/assets/*.js` | One module per screen, plus the shared menu, i18n, Markdown renderer and stream reader |
+| `scripts/install.sh` | Writes the systemd unit and the launcher for this copy of the repository; can be run again |
+| `scripts/usage.ts`, `scripts/search-eval.ts` | The summary of the usage notes by kind of job; the search measured against questions with a known answer |
 | `scripts/migrate-vault.ts` | One-off migration of a vault from the Portuguese structure to the English one |
 | `deploy/aether.service` | systemd user unit that starts the server at login |
 
@@ -381,7 +397,8 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 123 tests in about a second, with no network and no plan usage. Two things make that possible:
+`bun test` runs 163 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
   needs and then reads the files back. Since the vault is the database, asserting on file contents is asserting on state.
@@ -399,8 +416,79 @@ opened from a chat marker) asks the panel to go narrow.
 | `connections.test.ts` | A Connection is in use only when connected and listed by a Skill; the agent then gets its reading tools and no other connector |
 | `calendar.test.ts` | Which events are kept, that a title cannot inject anything into the vault, that the Plan cannot overlap an event, the sync Routine |
 | `pages.test.ts` | Both languages have the same keys, every text and file a page asks for exists, the chat's Markdown cannot inject markup |
+| `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
+| `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
+| `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
+| `search.test.ts` | Accents, capitals, word starts, ranking, the index following the files, queries that cannot break it, the hint in the chat |
+| `repo.test.ts` | Links in the documentation, the decision records listed, the test count the documents give; the installer run twice into an empty home |
 
 Bugs found while writing them, each now with a test marked `Regression`: a vault given as a relative path or with a
 trailing slash broke task edits and the agent's write permission (this is how the quick start gives it); `#12` in a
 task was read as a tag and vanished from its text; a quote in a company name came back with backslashes; a malformed
 URL answered 500; broken JSON in a request leaked the parser's message.
+
+## 10. Writes, history and usage
+
+Three things happen around every change to the vault, none of which the features know about.
+
+```mermaid
+sequenceDiagram
+    participant W as A request, a job or a routine
+    participant F as files.ts
+    participant V as Vault
+    participant G as Git, if the vault is a repository
+
+    Note over W,G: before a job
+    W->>G: commit what changed since the last commit, as "Changes outside the agent"
+    Note over W,V: any write of the server
+    W->>F: load(note)
+    F->>V: read
+    F-->>W: text, remembered for this piece of work
+    W->>F: store(note, new text)
+    F->>V: read again
+    alt the note is still what was read
+        F->>V: write a temporary file, rename it over the note
+    else it changed meanwhile
+        F-->>W: refused, nothing written (409 to the page)
+    end
+    Note over W,G: after a job
+    W->>V: append one line to Aether/Usage/YYYY-MM.md
+    W->>G: commit what the job did, named after the job
+```
+
+- **A piece of work remembers what it read** ([ADR 0013](adr/0013-the-server-never-overwrites-what-it-did-not-read.md)).
+  One request, one job or one routine run is a context of its own (Node's `AsyncLocalStorage`, which follows the awaits).
+  `load` records the text of each note read in it; `store` compares before writing. No feature passes a version around,
+  and a new one is covered without knowing. A write that read nothing first is not checked.
+- **The rename is what makes a write whole.** The temporary file sits in the same folder, so the rename stays on one
+  file system and is a single step. Its name starts with a dot, which the watcher, the scan and Obsidian ignore.
+- **Two commits around a job** ([ADR 0014](adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)). The
+  first takes what the user and the screens changed; the second is the job. The server runs `git` itself, as "Aether",
+  with hooks and signing off; the agent has no shell and never touches the history. Only `*.md` is committed. A commit
+  that fails is skipped: the job matters more than its record.
+- **One line per run.** `agent.ts` has a single function that starts the CLI, so the usage line is written there and
+  covers the chat, on-demand jobs and routines alike: when, kind, mode, model, seconds, cost, result.
+
+## 11. Search
+
+```mermaid
+flowchart LR
+    q["Words typed on the home screen,<br>or a chat message"] --> words["Keep the meaningful words:<br>no accents, no common words"]
+    words --> fresh["Compare every note's time and size<br>with what was indexed"]
+    fresh -- "new or changed" --> index[("FTS5 table in memory:<br>title, readable text")]
+    fresh -- "gone" --> index
+    index --> rank["Match any word by its start;<br>rank, title counting six times"]
+    rank --> page["Home: the list becomes the results"]
+    rank --> hint["Chat: the best five paths<br>go to the agent with the message"]
+```
+
+- **The index is derived** ([ADR 0015](adr/0015-a-keyword-index-derived-from-the-files.md)). It is a SQLite FTS5 table in
+  memory (SQLite ships inside Bun). Nothing is stored, a restart rebuilds it on the first search, and each search brings
+  it up to date first, so it cannot disagree with the files for longer than one search.
+- **What is indexed is what a person reads.** The title on its own, and the text without the marks of Markdown, so the
+  piece shown with each result is a sentence and not syntax. The Notes covered are the ones the prism covers.
+- **A query cannot break it.** Only letters and digits survive, each word is quoted, and words are joined by OR.
+- **The agent gets paths, not text.** The hint names up to five Notes and says they may be unrelated; reading them is
+  still the agent's decision, through the tools its permission mode allows.
+- **Measured, not judged.** `scripts/search-eval.ts` runs a file of questions with known answers and prints how often
+  the Note is among the first results, so a change to the index can be compared before and after.

@@ -53,6 +53,9 @@
   <!-- right -->
   <section class="panel notes">
     <h2 data-i18n="notes.title">NOTES</h2>
-    <button class="new" id="new-note" data-i18n="notes.new">+&nbsp; NEW NOTE</button>
+    <div class="tools">
+      <button class="new find" id="find-note" data-i18n-title="notes.find" data-i18n-aria="notes.find" title="Search the notes" aria-label="Search the notes"><svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><circle cx="4" cy="4" r="3" fill="none" stroke="currentColor"/><path d="M6.2 6.2 9.2 9.2" stroke="currentColor" stroke-linecap="round"/></svg></button>
+      <button class="new" id="new-note" data-i18n="notes.new">+&nbsp; NEW NOTE</button>
+    </div>
     <div class="list" id="note-list"></div>
   </section>

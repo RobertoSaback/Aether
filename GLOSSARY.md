@@ -55,6 +55,14 @@ _Avoid_: agent, tool, plugin
 An outside service the Agent reaches to read or act beyond the Vault, such as a calendar or a mailbox.
 _Avoid_: MCP, integration, connector
 
+**History**:
+The record of what changed in the Notes, kept by Git when the Vault is a repository: one commit for each job of the Agent, apart from the user's own changes.
+_Avoid_: backup, versions, undo log
+
+**Usage**:
+What one run of the Agent took and used (time, and the USD-equivalent of the subscription usage), kept as one line per run in a note of the month.
+_Avoid_: cost (it is not a charge), billing, telemetry
+
 **Notice**:
 Something new that Aether shows inside itself (in the menu, on the screen and in the morning brief), once per piece of news.
 _Avoid_: notification, alert, push

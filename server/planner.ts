@@ -1,6 +1,7 @@
 // The Planner: Tasks are checkbox lines in any note, in the Obsidian Tasks format; Blocks, focus time and Goals live in
 // the day and week notes of Aether/Planner. Nothing is cached and there is no data file: see docs/adr/0009.
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { load, store } from './files.ts';
 import { join, relative, basename, dirname, normalize, sep } from 'node:path';
 import { VAULT, files } from './vault.ts';
 import { one } from './cards.ts';
@@ -83,13 +84,13 @@ function notePath(note: unknown): string {
 }
 async function editLine(ref: any, change: (raw: string) => string): Promise<string> {
   const path = notePath(ref?.note), raw = String(ref?.raw ?? '');
-  let text: string;
-  try { text = await readFile(path, 'utf8'); } catch { throw new Fail('error.task_moved'); }
+  const text = await load(path);
+  if (text === null) throw new Fail('error.task_moved');
   const eol = text.includes('\r\n') ? '\r\n' : '\n', lines = text.split(/\r?\n/);
   const i = lines[Number(ref?.line)] === raw ? Number(ref.line) : lines.indexOf(raw);
   if (i < 0 || !TASK.test(lines[i])) throw new Fail('error.task_moved');
   lines[i] = change(lines[i]);
-  await writeFile(path, lines.join(eol));
+  await store(path, lines.join(eol));
   return lines[i];
 }
 // puts a token (a date, a duration, a tag) at the end of the line, before the block id, replacing the one matched by re
@@ -105,10 +106,10 @@ const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u
 /* ---------------- the day note: new Tasks, Blocks, focus time (and, later, the Plan) ---------------- */
 const dayFile = (day: string) => join(DIR, `${day}.md`);
 const weekFile = (id: string) => join(DIR, `${id}.md`);
-const read = async (path: string) => { try { return await readFile(path, 'utf8'); } catch { return ''; } };
+const read = async (path: string) => (await load(path)) ?? '';
 const dayTemplate = (day: string) => `---\ntags: [aether, planner]\n---\n\n# ${day}\n\n## Tasks\n\n## Blocks\n\n## Focus\n\n## Plan\n`;
 const weekTemplate = (w: { id: string; number: number }) => `---\ntags: [aether, planner]\n---\n\n# Week ${w.number} · ${w.id.slice(0, 4)}\n\nEach heading with a #goal/ tag is a Goal of this week. Tasks below it, or anywhere in the vault with the same tag, count for it.\n`;
-async function save(path: string, text: string) { await mkdir(dirname(path), { recursive: true }); await writeFile(path, text.replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n')); }
+const save = (path: string, text: string) => store(path, text.replace(/\n{3,}/g, '\n\n').replace(/\s*$/, '\n'));
 
 // the non-empty lines of a "## name" section
 function lines(text: string, name: string): string[] {
@@ -408,7 +409,7 @@ export async function draftPlan(lang: Lang): Promise<{ cost: number; planned: nu
   if (readPlan(await read(dayFile(day))).length) return undefined;
   let prompt: string;
   try { prompt = await planPrompt(day, null, lang); } catch { return undefined; }
-  const r = await alone(prompt, { readOnly: true });
+  const r = await alone(prompt, { readOnly: true, kind: 'plan' });
   if (!r) return null;
   if (r.error) return { cost: r.cost, planned: 0, error: r.error };
   try { return { cost: r.cost, planned: (await receivePlan(day, parseReply(r.reply))).planned, error: '' }; }

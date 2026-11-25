@@ -15,6 +15,7 @@ user and the agent write.
 │   ├── Conversations/           one note per day (never shown as a layer)
 │   ├── Skills/                  one skill per file, plus Uses.md
 │   ├── Routines/                Routines.md (schedule), Log.md, Brief YYYY-MM-DD.md
+│   ├── Usage/                   YYYY-MM.md: one table row for every run of the agent
 │   └── Proposals/               one proposal per file
 ├── Interviews/
 │   └── <Company - Role>/        Process.md, Dossier.md
@@ -92,3 +93,24 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | `Aether/Skills/<id>.md` | `type: skill`, `description`, `verbs`, `connections` | `# Name`, then the instructions |
 | `Aether/Skills/Uses.md` | | `## Uses`: `when`, `skill`, `notes` (separated by `;`) |
 | `Aether/Conversations/YYYY-MM-DD.md` | `session`, `model` | `## You · HH:MM` and `## Aether · HH:MM` blocks; `<!-- new conversation -->` starts a fresh one |
+
+## Usage
+
+`Aether/Usage/2026-11.md` is a Markdown table the server appends to after every run of the agent:
+
+```
+| when | kind | mode | model | seconds | cost | result |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-25 08:00 | brief | read-only | sonnet | 5.2 | 0.0210 | ok |
+| 2026-11-25 09:14 | chat | chat | opus | 18.7 | 0.0630 | ok |
+```
+
+`kind` is `chat`, `dossier`, `travel`, `cost`, `plan`, `brief` or `calendar`. `mode` is the permission mode. `result` is
+`ok`, `error` or `stopped`. The cost is what the CLI reports: the USD-equivalent of subscription usage, not a charge.
+`bun scripts/usage.ts` sums the table up.
+
+## History
+
+If the vault is a Git repository, Aether commits the notes around every job of the agent
+([ADR 0014](adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)). It adds no file of its own to the
+vault for this: only `.git`, which you create. Files that are not notes are never committed.

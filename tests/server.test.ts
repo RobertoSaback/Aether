@@ -11,10 +11,11 @@ const root = mkdtempSync(join(tmpdir(), 'aether-http-')), V = join(root, 'vault'
 const PORT = 20000 + Math.floor(Math.random() * 20000), URL_ = `http://localhost:${PORT}`;
 let server: ReturnType<typeof Bun.spawn>;
 
-const get = (path: string, init: RequestInit = {}) => fetch(URL_ + path, { redirect: 'manual', ...init });
+type Answer = Omit<Response, 'json'> & { json(): Promise<any> };               // what the API returns is read loosely here
+const get = (path: string, init: RequestInit = {}) => fetch(URL_ + path, { redirect: 'manual', ...init }) as unknown as Promise<Answer>;
 const send = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
-  fetch(URL_ + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
-const lines = async (r: Response) => (await r.text()).trim().split('\n').map(l => JSON.parse(l));
+  fetch(URL_ + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }) as unknown as Promise<Answer>;
+const lines = async (r: Answer) => (await r.text()).trim().split('\n').map(l => JSON.parse(l));
 
 beforeAll(async () => {
   mkdirSync(V); mkdirSync(F);
@@ -28,6 +29,17 @@ beforeAll(async () => {
   throw new Error('the server did not start: ' + await new Response(server.stderr as any).text());
 });
 afterAll(() => { server?.kill(); });
+
+describe('search', () => {
+  test('the notes are searched by word, whatever the accents, and a query cannot break it', async () => {
+    const found = await (await get('/api/search?q=' + encodeURIComponent('PROPÓSAL reading'))).json();
+    expect(found.results.map((h: any) => h.id).sort()).toEqual(['Projects/Site.md', 'Reading list.md']);
+    expect(found.results[0]).toHaveProperty('snippet');
+    expect((await (await get('/api/search?q=' + encodeURIComponent('" OR ('))).json()).results).toEqual([]);
+    expect((await (await get('/api/search')).json()).results).toEqual([]);
+    expect((await (await get('/api/search?q=reading&limit=1')).json()).results.length).toBe(1);
+  });
+});
 
 describe('who may talk to the server', () => {
   test('another site, or a name that only resolves to this machine, is refused', async () => {
@@ -76,7 +88,7 @@ describe('the API', () => {
     // Regression: broken JSON came back as the parser's own message.
     const broken = await fetch(URL_ + '/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"title": ' });
     expect(broken.status).toBe(400);
-    expect((await broken.json()).error).toBe('Send JSON.');
+    expect(((await broken.json()) as any).error).toBe('Send JSON.');
   });
   test('the home screen gets the notes, the projects and the calendar', async () => {
     const s = await (await get('/api/state')).json();

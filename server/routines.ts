@@ -1,7 +1,8 @@
 // Routines: what the agent does alone at a set time. Also proposals and notices.
 // The scheduler belongs to the server itself: every minute it checks what is due and has not run today. A routine missed
 // while the computer was off runs once at start-up; whole missed days do not pile up.
-import { readdir, readFile, appendFile, stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
+import { load, store, watching } from './files.ts';
 import { join, normalize, sep } from 'node:path';
 import { VAULT, state } from './vault.ts';
 import { cards, section, writeCard, readDoc, writeDoc, one, fileName, metaStr } from './cards.ts';
@@ -9,6 +10,7 @@ import { alone, jsonFromReply, openConversation, busy, writeIn } from './agent.t
 import { processes, dossierPrompt, agenda } from './career.ts';
 import { routes } from './travel.ts';
 import { language, t, Fail, say, type Lang } from './i18n.ts';
+import { commit, OUTSIDE } from './history.ts';
 
 const FOLDER = join(VAULT, 'Aether', 'Routines');
 const CONFIG = join(FOLDER, 'Routines.md');
@@ -147,9 +149,9 @@ export async function decideProposal(id: string, action: string) {
   if (action === 'accept') {
     const path = insideVault(p.target);
     if (!path || p.target.startsWith('Aether/')) throw new Fail('error.proposal_target');
-    let current: string;
-    try { current = await readFile(path, 'utf8'); } catch { throw new Fail('error.target_gone'); }
-    await appendFile(path, `${current.endsWith('\n') ? '' : '\n'}\n${p.text}\n`);
+    const current = await load(path);
+    if (current === null) throw new Fail('error.target_gone');
+    await store(path, `${current}${current.endsWith('\n') ? '' : '\n'}\n${p.text}\n`);
     p.state = 'accepted';
   } else if (action === 'reject') p.state = 'rejected';
   else throw new Fail('error.action');
@@ -176,7 +178,7 @@ async function runDossiers(lang: Lang): Promise<Out> {
   if (!due.length) return { result: 'nothing', summary: t(lang, 'log.no_steps', { n: DAYS_BEFORE }), cost: 0, note: '' };
   let cost = 0; const done: string[] = [], errors: string[] = [];
   for (const p of due) {
-    const r = await alone(dossierPrompt(p, lang));
+    const r = await alone(dossierPrompt(p, lang), { kind: 'dossier' });
     if (!r) return cost ? { result: 'error', summary: t(lang, 'log.busy_mid'), cost, note: '' } : null;
     cost += r.cost;
     (r.error ? errors : done).push(r.error ? `${p.company}: ${r.error}` : p.company);
@@ -221,7 +223,7 @@ Answer ONLY with a \`\`\`json block holding an object:
 Rules for the brief: at most 9 lines, for a narrow panel. Start with what has a date (steps today and in the next days), then what has been stalled the longest. Short paragraphs and lists; no headings or tables. Mention notes as [[Title]]. End with one suggestion of what to do first today. If there is almost nothing to say, say so in two lines: do not pad.
 Rules for the proposals: 0 to 2, only when there is something clearly useful and small (for example, adding to a stalled project a "- [ ]" list with the next step, or linking two notes with [[...]]). The target must be one of the files listed above. A proposal only appends text to the end of the note; never ask to delete or rewrite. When in doubt, return [].
 ${writeIn(lang)}`;
-  const r = await alone(prompt, { readOnly: true });
+  const r = await alone(prompt, { readOnly: true, kind: 'brief' });
   if (!r) return null;
   if (r.error) return { result: 'error', summary: r.error.slice(0, 400), cost: r.cost, note: '' };
   let data: any;
@@ -250,6 +252,11 @@ const DO: Record<Id, (lang: Lang) => Promise<Out>> = { calendar: runCalendar, do
 
 /* ---------------- running and scheduling ---------------- */
 export let running = '';                    // the id of the routine in progress, or ''
+// A scheduled run that fails is tried again later the same day, twice at most: a dropped connection or a busy service
+// should not cost the day's brief, and three failures in a row are not going to be fixed by a fourth.
+export const RETRY_MINUTES = [5, 15];
+const failed = new Map<string, { day: string; times: number; next: number }>();   // kept in memory: a restart runs what is due anyway
+export const forgetFailures = () => failed.clear();
 // Returns false when it could not start (agent busy or another routine running).
 export async function runRoutine(id: string, { silent = false } = {}): Promise<boolean> {
   const r = (await config()).find(x => x.id === id);
@@ -258,24 +265,39 @@ export async function runRoutine(id: string, { silent = false } = {}): Promise<b
   running = r.id;
   const start = new Date(), lang = await language();
   try {
-    let out: Out;
-    try { out = await DO[r.id](lang); } catch (e: any) { out = { result: 'error', summary: say(lang, e).slice(0, 400), cost: 0, note: '' }; }
-    if (!out) return false;
-    const list = await config();
-    list.find(x => x.id === r.id)!.lastRun = start.toISOString();
-    await writeConfig(list);
-    // A scheduled run with nothing to do stays out of the log, so it does not fill up with empty lines.
-    if (!(silent && out.result === 'nothing')) await record({ routine: r.id, start: start.toISOString(), duration: Math.round((Date.now() - start.getTime()) / 1000), cost: out.cost, result: out.result, summary: out.summary, note: out.note });
-    return true;
+    await commit(OUTSIDE);
+    return await watching(async () => {
+      let out: Out;
+      try { out = await DO[r.id](lang); } catch (e: any) { out = { result: 'error', summary: say(lang, e).slice(0, 400), cost: 0, note: '' }; }
+      if (!out) return false;
+      // only a scheduled run is tried again: one started by hand has the user there to see it fail
+      const before = failed.get(r.id), times = before?.day === day(start) ? before.times : 0;
+      const again = silent && out.result === 'error' && times < RETRY_MINUTES.length ? new Date(Date.now() + RETRY_MINUTES[times] * 60_000) : null;
+      if (again) {
+        failed.set(r.id, { day: day(start), times: times + 1, next: again.getTime() });
+        out.summary = `${out.summary} ${t(lang, 'log.retry', { time: clock(again) })}`.trim().slice(0, 400);
+      } else {
+        failed.delete(r.id);
+        const list = await config();
+        list.find(x => x.id === r.id)!.lastRun = start.toISOString();
+        await writeConfig(list);
+      }
+      // A scheduled run with nothing to do stays out of the log, so it does not fill up with empty lines.
+      if (!(silent && out.result === 'nothing')) await record({ routine: r.id, start: start.toISOString(), duration: Math.round((Date.now() - start.getTime()) / 1000), cost: out.cost, result: out.result, summary: out.summary, note: out.note });
+      await commit(`Routine: ${r.id}`, { Job: r.id, Mode: 'routine', Result: out.result });
+      return true;
+    });
   } finally { running = ''; }
 }
 // Every minute: the first enabled routine that is past its time and has not run today.
-async function tick() {
+export async function tick() {
   if (running || busy) return;
   try {
     const now = clock(), today = day();
     for (const r of await config()) {
       if (!r.enabled || now < r.time || (r.lastRun && day(new Date(r.lastRun)) === today)) continue;
+      const f = failed.get(r.id);
+      if (f && f.day === today && Date.now() < f.next) continue;   // waiting to be tried again: the next ones go ahead
       await runRoutine(r.id, { silent: true });
       return;                                // one per minute, in order
     }

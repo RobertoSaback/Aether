@@ -18,7 +18,13 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
 | Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
 | Calendar on the Planner | A Routine copies the next 14 days of events into a note; the schedule shows them and the Plan works around them |
-| Tests | 123 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)) |
+| Tests | 163 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
+| Careful writes | Every write replaces the file in one step and is refused when the note changed since it was read ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)) |
+| History | In a vault under Git, one commit per job of the Agent, apart from the user's own changes ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)) |
+| Search | A keyword index that ignores accents and capitals: a search row on the home screen, and the matching Notes handed to the Agent with each chat message ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)) |
+| Usage on record | One line per run of the Agent in a note of the month, and a script that sums it up |
+| Retries | A scheduled Routine that fails is tried again after 5 and 15 minutes before giving up for the day |
+| Installer | `scripts/install.sh` writes the service and the launcher for this copy of the repository and can be run again |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
 
 ## Confirmed by testing
@@ -43,6 +49,12 @@ All of this was run for real against a test Vault during development.
 
 ## Not confirmed
 
+- The history in a real Vault: the commits were checked in the automated tests, on throwaway repositories.
+- A Routine tried again at its real time, 5 and 15 minutes later (the tests call the scheduler's tick directly).
+- Whether the Notes handed to the Agent with a chat message make its answers better or only longer: no real run was made.
+- The search row with a keyboard and a mouse; it was checked with a headless capture and scripted typing.
+- `scripts/install.sh` starting the service: it was run with `--no-start`, into an empty home folder.
+
 - A person clicking through the screens in a browser. The pages were checked with headless screenshots and scripted clicks.
 - Dragging Tasks and Blocks with a mouse, and the browser's location prompt for the weather (the calls behind them were tested).
 - The morning Routine drafting the Plan at its scheduled time (the same function was run by hand).
@@ -53,12 +65,11 @@ All of this was run for real against a test Vault during development.
 
 ## Connections, pending
 
-No Connection is turned on. The user decides when to turn on each one; Aether is built to work without them and to gain
-each one later without redoing a screen.
+One Connection is wired in: Google Calendar, read only. The user decides when to turn on each of the others; Aether is
+built to work without them and to gain each one later without redoing a screen.
 
 | Connection | What it adds | What it needs | Until then |
 | --- | --- | --- | --- |
-| Google Calendar | Appointments on the calendar, on the Planner (read only) and in the morning brief | Connecting it at claude.ai | The calendar shows only the dates of Notes and Steps |
 | Gmail | Interview invitations; LinkedIn and Google Flights alert e-mails | Connecting it at claude.ai and turning on the alerts in each service | Processes are entered by hand; the user reads the alerts |
 | SerpApi | Current flight prices, typical range, price history, a calendar for flexible dates, Routes watched automatically; hotel prices for the stay part of a Trip cost (Google Hotels, same key) | An API key; free up to 250 searches a month | Queries run in Reference mode; Routes wait for a price source; the stay is a web reference |
 | Numbeo | Day-to-day prices by city for the Trip cost | A paid API key | Day-to-day spending is a web reference |
@@ -78,9 +89,11 @@ official MCP are for approved partners only and are out of reach ([ADR 0008](doc
 2. **SerpApi**, the simplest Connection: live prices, the "is this a good price?" verdict from typical range and history,
    and Routes that raise a Notice at the Cap or after a 10% drop since the last Notice.
 3. **Gmail**, read only, once the risk of a planted request in an e-mail has a better answer than a rule in the prompt.
-4. **Two more Routines**, once the usage of the first three is known: links between Notes (as Proposals) and a weekly
-   review.
-5. **A note reader** on the home screen, so a Layer can be opened without leaving Aether.
-6. **Vector search**, when the Vault passes a few thousand Notes ([ADR 0005](docs/adr/0005-few-connections-no-vector-search.md)).
+4. **Two more Routines**, once a month of the usage note shows what the first three use: links between Notes (as
+   Proposals) and a weekly review.
+5. **An undo button** for the last job, on top of the history: today it is `git revert` in the Vault.
+6. **A note reader** on the home screen, so a Layer, or a search result, can be opened without leaving Aether.
+7. **Search by meaning**, when searches start missing Notes that say the same thing in other words
+   ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
 
 Out of scope for now: synthesized voice, Windows, syncing the Vault between machines, more than one user.
