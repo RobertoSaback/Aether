@@ -306,3 +306,8 @@
 .p-row .what { max-width: 138px; overflow: hidden; text-overflow: ellipsis; }
 .p-row .why { max-width: 184px; overflow: hidden; text-overflow: ellipsis; }
 .p-rows { overflow-y: auto; scrollbar-width: none; } .p-rows::-webkit-scrollbar { display: none; }
+
+/* events copied from Google Calendar: fixed like an interview Step, solid and a little dimmer */
+.item.ext.cal { border-style: solid; border-color: rgba(241, 231, 211, .42); background: rgba(241, 231, 211, .045); }
+.item.ext.cal .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item.ext.cal.allday { border-color: var(--line-soft); background: none; color: var(--dim); }

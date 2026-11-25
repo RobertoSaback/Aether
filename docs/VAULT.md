@@ -70,6 +70,7 @@ Checkboxes are not Tasks in `Interviews/` (they are Steps), `Opportunities/`, `T
 | Note | Sections |
 | --- | --- |
 | `Aether/Planner/YYYY-MM-DD.md` | `## Tasks`: the Tasks added on the Planner for that day. `## Blocks`: `- 09:00-09:45 [[note#^t-id\|text]]`. `## Focus`: `- 09:02 25m [[note#^t-id\|text]]` or `free focus`, one line per stretch. `## Plan`: the Agent's draft, `- 10:00-10:30 [[note\|text]] · why`, one line per item not yet accepted |
+| `Aether/Planner/Calendar.md` | `- synced: <ISO time>`, then `## Events`: `- 2026-11-25 09:00-10:00 Title · Calendar` or `- 2026-11-26 all day Title · Calendar`. Rewritten on each sync of Google Calendar; never a source of Tasks |
 | `Aether/Planner/YYYY-Www.md` | One `## Name #goal/<slug>` heading per Goal of that ISO week (Monday to Sunday), five at most. Tasks may be written under it |
 
 A Goal's progress is the share of its linked Tasks that are done, wherever they are written.

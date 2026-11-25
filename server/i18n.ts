@@ -84,6 +84,8 @@ const TEXT: Record<string, [string, string]> = {
   'log.no_steps': ['No step scheduled for the next {n} days.', 'Nenhuma etapa marcada para os próximos {n} dias.'],
   'log.dossier': ['Dossier updated: {list}.', 'Dossiê atualizado: {list}.'],
   'log.brief': ['Brief written.', 'Resumo escrito.'],
+  'log.calendar': ['{n} event(s) copied from Google Calendar.', '{n} evento(s) copiado(s) do Google Calendar.'],
+  'log.calendar_off': ['Google Calendar is not in use.', 'O Google Calendar não está em uso.'],
   'log.brief_proposals': ['Brief written, with {n} proposal(s).', 'Resumo escrito, com {n} proposta(s).'],
   'brief.title': ['Morning brief', 'Resumo da manhã'],
   'brief.proposals': ['I left {n} proposal(s) for you to accept or reject.', 'Deixei {n} proposta(s) para você aceitar ou recusar.'],

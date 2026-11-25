@@ -23,10 +23,11 @@ const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTim
 
 import { draftPlan } from './planner.ts';
 import { forAgent } from './connections.ts';
+import { sync as syncCalendar } from './calendar.ts';
 
 /* ---------------- the routines and each one's settings ---------------- */
-// Order matters: dossiers run before the brief, so it can report them.
-const ROUTINES = [{ id: 'dossier', time: '07:45' }, { id: 'brief', time: '08:00' }] as const;
+// Order matters: the calendar and the dossiers run before the brief, so it can count on them.
+const ROUTINES = [{ id: 'calendar', time: '07:40' }, { id: 'dossier', time: '07:45' }, { id: 'brief', time: '08:00' }] as const;
 type Id = typeof ROUTINES[number]['id'];
 export type Routine = { id: Id; time: string; enabled: boolean; lastRun: string };
 export type Run = { routine: string; start: string; duration: number; cost: number; result: string; summary: string; note: string };
@@ -237,7 +238,15 @@ ${writeIn(lang)}`;
   await openConversation(`**${t(lang, 'brief.title')}**\n\n${text}${made ? `\n\n${t(lang, 'brief.proposals', { n: made })}` : ''}`);
   return { result: 'ok', summary: (made ? t(lang, 'log.brief_proposals', { n: made }) : t(lang, 'log.brief')) + planned, cost: r.cost + extra, note: `Aether/Routines/${name}.md` };
 }
-const DO: Record<Id, (lang: Lang) => Promise<Out>> = { dossier: runDossiers, brief: runBrief };
+// Copies the events of the coming days from Google Calendar into the note the Planner reads.
+async function runCalendar(lang: Lang): Promise<Out> {
+  const r = await syncCalendar();
+  if (!r) return null;
+  if (r.off) return { result: 'nothing', summary: t(lang, 'log.calendar_off'), cost: 0, note: '' };
+  if (r.error) return { result: 'error', summary: t(lang, r.error).slice(0, 400), cost: r.cost, note: '' };
+  return { result: 'ok', summary: t(lang, 'log.calendar', { n: r.count }), cost: r.cost, note: 'Aether/Planner/Calendar.md' };
+}
+const DO: Record<Id, (lang: Lang) => Promise<Out>> = { calendar: runCalendar, dossier: runDossiers, brief: runBrief };
 
 /* ---------------- running and scheduling ---------------- */
 export let running = '';                    // the id of the routine in progress, or ''

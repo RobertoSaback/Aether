@@ -13,7 +13,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **What it does** | Chat over your notes, interview preparation, flight research, day planning, scheduled routines |
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component |
-| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (113 tests, about a second); 12 decision records |
+| **Size** | About 2,200 lines of server code and 3,200 lines of page code; 1,100 lines of tests (123 tests, about a second); 12 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -171,7 +171,8 @@ record and cannot be changed.
 
 ![The routines sheet over the schedule: three routines with their times, a pending proposal and the log of runs](docs/img/planner-routines.png)
 
-**Routines** open on a sheet over the schedule. Two run every morning, in order: a dossier refresh for
+**Routines** open on a sheet over the schedule. Three run every morning, in order: a copy of the next 14 days of
+Google Calendar onto the schedule (it does nothing while the calendar is not in use), a dossier refresh for
 processes with a step in the next two days, and a morning brief that opens the day's conversation and drafts the plan.
 The sheet sets each one's time, turns it on or off, runs it now, and shows what ran, the result and what it used. When a
 routine wants to change one of your notes, it leaves a **proposal** here to accept or reject. A routine missed while the
@@ -208,8 +209,12 @@ A connection is a connector of your Claude account, not a login Aether keeps
 1. Connect it in the account: `/mcp` in Claude Code, or claude.ai → Settings → Connectors.
 2. Tick it in a skill on the Skills screen (the Planning skill of the demo vault already lists it).
 
-The Skills screen then shows it as **in use**. From there the agent can answer about your appointments in the chat, and
-the morning brief mentions the ones that matter. What the agent gets is narrow, and the same in every permission mode:
+The Skills screen then shows it as **in use**. From there the agent can answer about your appointments in the chat, the
+morning brief mentions the ones that matter, and a routine copies the events of the next 14 days onto the Planner's
+schedule. The server cannot read the calendar itself, so that routine is a read-only agent job: the agent returns the
+events as data, the server keeps the well-formed ones in the note `Aether/Planner/Calendar.md`, and the Planner reads
+the note. An event is time that is taken: the plan of the day cannot put a task on top of it, and the agent that drafts
+the plan is told the hour is busy but not what the event is. What the agent gets is narrow, and the same in every permission mode:
 
 | | |
 | --- | --- |
@@ -380,7 +385,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test
 ```
 
-113 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
+123 tests in about a second, with no network and no plan usage. The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
 
@@ -391,6 +396,7 @@ in the same stream format. That makes the important claims of this README checka
 | Chat may edit the vault, an unattended job only its own folders, a read-only job nothing | `tests/agent.test.ts` |
 | No MCP server, no user settings and no shell in any mode; Upwork is denied in every mode | `tests/agent.test.ts` |
 | With a connection in use, only its reading tools are allowed and every other connector is denied | `tests/connections.test.ts` |
+| A calendar event title cannot bring markup, a link or a task into the vault; the plan cannot overlap an event | `tests/calendar.test.ts` |
 | An API key in the environment never reaches the CLI | `tests/agent.test.ts` |
 | A proposal only appends, and never outside the vault or into the agent's own folder | `tests/agent.test.ts` |
 | Other sites and DNS rebinding are refused; paths cannot leave the app folder | `tests/server.test.ts` |
@@ -448,8 +454,8 @@ instead of daily.
 - **No person has clicked through it yet.** The server, the agent's permissions and the file formats are covered by the
   automated tests, and real agent runs were made during development. The pages were checked with headless Chrome
   captures and scripted clicks; dragging with a mouse and the browser's location prompt were not.
-- **The calendar reaches only the agent.** The server cannot read a connection itself, so appointments show up in the
-  chat and the brief, not yet as blocks on the Planner's schedule.
+- **The schedule shows the calendar as of the last sync.** Events are copied once a morning (or with **Run now**), by an
+  agent job that uses plan usage each time; an event created at noon appears the next morning.
 - **Screens stay in memory.** A screen that was opened keeps running off the page, which is what lets a reply or a
   timer survive a change of screen. With five screens that is cheap; with many more they would need to be let go.
 - **Overlapping blocks are drawn on top of each other**, and a block's length can only be changed by the agent or in

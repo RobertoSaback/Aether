@@ -84,7 +84,7 @@ Every route that changes something answers with the whole Planner again, for the
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/planner?day=` | `{ today, day, week, tasks: { day, week, nodate }, blocks, plan, appointments, goals, carry, maxGoals, progress, prefs }` |
+| `GET /api/planner?day=` | `{ today, day, week, tasks: { day, week, nodate }, blocks, plan, appointments, goals, carry, maxGoals, progress, prefs }`. An appointment is `{ kind, day, start, minutes, title, sub, id }` with `kind` `step` (an interview Step), `event` (copied from Google Calendar; `start` empty when it lasts all day) or `routine` |
 | `POST /api/planner/tasks` | `{ text, day, minutes }`: a new Task in that day's note |
 | `PATCH /api/planner/tasks` | A Task reference plus any of `done`, `due`, `minutes`, `goal` |
 | `POST /api/planner/blocks` | A Task reference plus `{ day, start, minutes }` |
@@ -116,7 +116,7 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 | `POST /api/routines/:id/run` | Starts it in the background, `202` |
 | `POST /api/proposals/:id` | `{ action: "accept" \| "reject" }` |
 
-- Routine ids: `dossier`, `brief`.
+- Routine ids: `calendar`, `dossier`, `brief`.
 - **Routine**: `{ id, time, enabled, lastRun, ranToday, next }`, where `next` is `today`, `tomorrow`, `now` or `off`.
 - **Log entry**: `{ routine, start, duration, cost, result, summary, note }`. `result`: `ok`, `error`, `nothing`.
 - **Proposal**: `{ id, title, target, reason, text, state, created, origin }`. `state`: `pending`, `accepted`, `rejected`.

@@ -27,5 +27,7 @@ MCP server at all, as before.
   instructions, and that it must not be carried into a web search or an address. This lowers the risk of a planted
   request and does not remove it, which is why Gmail, where anyone can write to the user, is not wired yet.
 - The server learns what the account has by asking the CLI (`claude mcp list`), at most every five minutes. It cannot
-  read a Connection itself: the calendar reaches the screens only through the Agent.
+  read a Connection itself: the calendar reaches the screens only through the Agent. For the Planner's schedule a
+  Routine asks the Agent for the events as data and the server keeps the well-formed ones in a note, the same pattern
+  as a flight Query; the schedule is therefore as fresh as the last sync.
 - Changing the Claude account means signing in to the connectors again there; nothing in Aether changes.

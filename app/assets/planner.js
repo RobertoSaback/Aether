@@ -92,6 +92,12 @@ function stepItem(a, col) {
   return { kind: `ext go${col == null ? '' : ' wk'}`, start, dur: a.minutes / 60, col, min: col == null ? 25 : 15, title: `${a.start} ${a.title} · ${a.sub}`.trim(),
     html: col == null ? `<a href="interviews"><span class="kind">${t('pl.interview')}</span><i>·</i><span>${esc(a.title)}</span><i>·</i><span>${esc(a.sub)}</span><svg><use href="#i-arrow"/></svg></a>` : `<a href="interviews"><span class="what">${esc(a.sub || a.title)}</span></a>` };
 }
+// an event copied from Google Calendar: fixed, like an interview Step; an all-day one sits at the top of the day
+function eventItem(a, col) {
+  const start = a.start ? hours(a.start) : FROM, where = a.sub ? ` · ${a.sub}` : '';
+  return { kind: `ext cal${col == null ? '' : ' wk'}${a.start ? '' : ' allday'}`, start, dur: a.start ? a.minutes / 60 : .5, col, min: col == null ? 25 : 15, title: `${a.start || t('pl.allday')} ${a.title}${where}`,
+    html: col == null ? `<span class="kind">${t(a.start ? 'pl.event' : 'pl.allday')}</span><i>·</i><span class="what">${esc(a.title)}</span>${a.sub ? `<i>·</i><span>${esc(a.sub)}</span>` : ''}` : `<span class="what">${esc(a.title)}</span>` };
+}
 function renderSchedule() {
   const week = S.view === 'week', g = geo(), want = new Map();
   timeline.classList.toggle('week', week);
@@ -105,6 +111,7 @@ function renderSchedule() {
   if (week) {
     D.week.days.forEach((d, i) => {
       D.appointments.filter(a => a.kind === 'step' && a.day === d).forEach(a => want.set(`s-${a.id}-${a.title}-${d}`, stepItem(a, i)));
+      D.appointments.filter(a => a.kind === 'event' && a.day === d && a.start).forEach(a => want.set(`e-${d}-${a.start}-${a.title}`, eventItem(a, i)));
       D.blocks.filter(b => b.day === d).forEach(b => want.set(b.id, { ...blockItem(b, i), block: b }));
     });
   } else {
@@ -114,6 +121,11 @@ function renderSchedule() {
       for (const [k, list] of slots) want.set('r-' + k, { kind: 'ext', start: k / 2, dur: .5, min: 25, html: `<span class="kind">${t('pl.routine')}</span>` + list.map(r => `<i>·</i><span>${r.start} ${esc(has(`rt.${r.id}.name`) ? t(`rt.${r.id}.name`) : r.id)}</span>`).join('') });
     }
     D.appointments.filter(a => a.kind === 'step' && a.day === S.day).forEach(a => want.set(`s-${a.id}-${a.title}`, stepItem(a)));
+    D.appointments.filter(a => a.kind === 'event' && a.day === S.day && a.start).forEach(a => want.set(`e-${a.start}-${a.title}`, eventItem(a)));
+    // all-day events take no hour: they share the line at the top of the day with the routines, or get one of their own
+    const allDay = D.appointments.filter(a => a.kind === 'event' && a.day === S.day && !a.start).map(a => `<span class="kind">${t('pl.allday')}</span><i>·</i><span>${esc(a.title)}</span>`).join('<i>·</i>');
+    const top = [...want.values()].find(w => w.kind === 'ext' && w.start === FROM);
+    if (allDay && top) top.html += '<i>·</i>' + allDay; else if (allDay) want.set('e-allday', { kind: 'ext cal allday', start: FROM, dur: .5, min: 25, html: allDay });
     D.blocks.filter(b => b.day === S.day).forEach(b => want.set(b.id, { ...blockItem(b), block: b }));
     // the Agent's draft shows as dotted ghosts until accepted
     D.plan.forEach(p => want.set('g-' + p.id, { kind: 'ghost', start: hours(p.start), dur: p.minutes / 60, min: 22, html: `<span class="what">${esc(p.text)}</span><i>·</i><span>${mins(p.minutes)}</span><i>·</i><span class="ptag">${t('pl.plan.tag')}</span>` }));

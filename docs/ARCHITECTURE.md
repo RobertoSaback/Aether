@@ -163,6 +163,7 @@ stateDiagram-v2
 
 | Routine | Default time | Mode | What it does |
 | --- | --- | --- | --- |
+| `calendar` | 07:40 | Read-only | Copies the events of the next 14 days from Google Calendar into `Aether/Planner/Calendar.md`; does nothing while the Connection is not in use |
 | `dossier` | 07:45 | Unattended | Refreshes the Dossier of Processes with a Step dated today or in the next 2 days |
 | `brief` | 08:00 | Read-only | Writes the morning brief, opens the day's Conversation with it, may leave up to 2 Proposals; then drafts today's Plan if there is none |
 
@@ -262,6 +263,7 @@ erDiagram
 | `server/career.ts` | Processes, Steps, the dossier prompt |
 | `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
 | `server/connections.ts` | Which connectors the account has, which are in use, and the tools the agent gets for them |
+| `server/calendar.ts` | The calendar sync: the prompt, the check of what the agent returns, the note the Planner reads |
 | `server/preferences.ts` | The Preferences note |
 | `server/planner.ts` | Tasks scanned from checkbox lines, one-line rewrites, the day and week notes of the Planner (Blocks, focus time, Goals), the Plan prompt and the check of what the agent returns |
 | `server/weather.ts` | The hourly forecast from Open-Meteo, by coordinates or city name, cached in memory |
@@ -379,7 +381,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 113 tests in about a second, with no network and no plan usage. Two things make that possible:
+`bun test` runs 123 tests in about a second, with no network and no plan usage. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
   needs and then reads the files back. Since the vault is the database, asserting on file contents is asserting on state.
@@ -395,6 +397,7 @@ opened from a chat marker) asks the panel to go narrow.
 | `travel.test.ts` | What is kept of the agent's research; the forecast, with a mocked service, including the rounding of coordinates |
 | `server.test.ts` | The real server as a child process: origin and host checks, path traversal, the API, a chat and a Plan end to end, the event stream |
 | `connections.test.ts` | A Connection is in use only when connected and listed by a Skill; the agent then gets its reading tools and no other connector |
+| `calendar.test.ts` | Which events are kept, that a title cannot inject anything into the vault, that the Plan cannot overlap an event, the sync Routine |
 | `pages.test.ts` | Both languages have the same keys, every text and file a page asks for exists, the chat's Markdown cannot inject markup |
 
 Bugs found while writing them, each now with a test marked `Regression`: a vault given as a relative path or with a

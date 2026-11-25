@@ -162,10 +162,10 @@ describe('data the agent returns', () => {
 describe('routines and proposals', () => {
   const proposal = (id: string, target: string, state = 'pending') => put(`Aether/Proposals/${id}.md`, `---\ntype: proposal\ntarget: ${target}\nstate: ${state}\norigin: brief\ncreated: 2026-11-24T08:00:00.000Z\ntags: [aether]\n---\n\n# Proposal: Next step\n\n## Reason\n\nThe project stalled.\n\n## Append to the end of the note\n\n- [ ] Write the case study\n`);
 
-  test('two routines, in order, with times the user can change', async () => {
-    expect((await config()).map(r => [r.id, r.time, r.enabled])).toEqual([['dossier', '07:45', true], ['brief', '08:00', true]]);
+  test('three routines, in order, with times the user can change', async () => {
+    expect((await config()).map(r => [r.id, r.time, r.enabled])).toEqual([['calendar', '07:40', true], ['dossier', '07:45', true], ['brief', '08:00', true]]);
     await changeRoutine('brief', { time: '06:15', enabled: false });
-    expect((await config())[1]).toMatchObject({ time: '06:15', enabled: false });
+    expect((await config())[2]).toMatchObject({ time: '06:15', enabled: false });
     expect(await failure(() => changeRoutine('brief', { time: '25:00' }))).toBe('error.time');
     expect(await failure(() => changeRoutine('searches', { enabled: true }))).toBe('error.routine_missing');
   });
@@ -202,7 +202,7 @@ describe('routines and proposals', () => {
     expect(flag(calls()[0].args, '--allowedTools')).toContain(`Write(/${VAULT}/Interviews/**/Dossier.md)`);
     const [run] = await log();
     expect(run).toMatchObject({ routine: 'dossier', result: 'ok', cost: 0.0123 });
-    expect((await panel()).routines[0].ranToday).toBe(true);
+    expect((await panel()).routines.find(r => r.id === 'dossier')!.ranToday).toBe(true);
   });
   test('the brief is written by the server from what the agent returned, with at most two checked proposals', async () => {
     put('Projects/Portfolio.md', '---\ntype: project\n---\n# Portfolio\n- [ ] one\n');

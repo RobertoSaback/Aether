@@ -5,6 +5,7 @@ import { join, relative, basename, dirname, normalize, sep } from 'node:path';
 import { VAULT, files } from './vault.ts';
 import { one } from './cards.ts';
 import { agenda } from './career.ts';
+import { events as calendarEvents } from './calendar.ts';
 import { config as routines } from './routines.ts';
 import { preferences } from './preferences.ts';
 import { weather, lastPlace } from './weather.ts';
@@ -168,7 +169,7 @@ const pub = (t: Task, today: string) => ({
 });
 export async function planner(dayArg?: unknown) {
   const today = ymd(), day = isDay(dayArg) ? dayArg : today, week = weekOf(day), [first, last] = [week.days[0], week.days[6]];
-  const [all, prefs, steps, rts] = await Promise.all([scan(), preferences(), agenda(), routines()]);
+  const [all, prefs, steps, rts, cal] = await Promise.all([scan(), preferences(), agenda(), routines(), calendarEvents()]);
   const byId = new Map(all.filter(t => t.id).map(t => [t.id, t]));
 
   // the Blocks and the focus time of the week on screen
@@ -208,6 +209,8 @@ export async function planner(dayArg?: unknown) {
     blocks, plan,
     appointments: [
       ...steps.filter(s => s.day >= first && s.day <= last).map(s => ({ kind: 'step', day: s.day, start: isTime(s.when.slice(11, 16)) ? s.when.slice(11, 16) : '', minutes: 60, title: s.step, sub: s.company, id: s.id })),
+      // what the calendar Routine copied from Google Calendar; start '' is an all-day event
+      ...cal.events.filter(e => e.day >= first && e.day <= last).map(e => ({ kind: 'event', day: e.day, start: e.start, minutes: e.minutes, title: e.title, sub: e.calendar, id: '' })),
       ...rts.filter(r => r.enabled).map(r => ({ kind: 'routine', day: '', start: r.time, minutes: 0, title: r.id, sub: '', id: r.id })),
     ],
     goals, carry, maxGoals: MAX_GOALS,
@@ -332,6 +335,7 @@ export async function planPrompt(dayArg: unknown, where: any, lang: Lang): Promi
   const busy = [
     ...p.blocks.filter(b => b.day === day).map(b => `- ${b.start}-${toTime(toMin(b.start) + b.minutes)} ${b.title}${b.done ? ' (done)' : ''}`),
     ...p.appointments.filter(a => a.kind === 'step' && a.day === day && a.start).map(a => `- ${a.start}-${toTime(toMin(a.start) + a.minutes)} interview: ${a.title}, ${a.sub} (cannot move)`),
+    ...p.appointments.filter(a => a.kind === 'event' && a.day === day && a.start).map(a => `- ${a.start}-${toTime(toMin(a.start) + a.minutes)} on the calendar (cannot move)`),
   ];
   return `Draft the user's plan for ${day} (${WEEKDAY[fromYmd(day).getDay()]}). You are in read-only mode: do not write files; return only the data. The server gathered the facts below; do not read notes unless a task is impossible to judge without it.
 
@@ -367,7 +371,7 @@ export async function receivePlan(dayArg: unknown, data: any): Promise<{ planned
   const from = opens(day, p.prefs.start), to = toMin(p.prefs.end);
   const busy: [number, number][] = [
     ...p.blocks.filter(b => b.day === day && !b.done).map(b => [toMin(b.start), toMin(b.start) + b.minutes] as [number, number]),
-    ...p.appointments.filter(a => a.kind === 'step' && a.day === day && a.start).map(a => [toMin(a.start), toMin(a.start) + a.minutes] as [number, number]),
+    ...p.appointments.filter(a => (a.kind === 'step' || a.kind === 'event') && a.day === day && a.start).map(a => [toMin(a.start), toMin(a.start) + a.minutes] as [number, number]),
   ];
   const out: PlanLine[] = [], used = new Set<number>();
   for (const x of data.plan.slice(0, 12)) {
