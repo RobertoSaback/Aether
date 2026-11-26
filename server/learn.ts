@@ -9,6 +9,7 @@ import { cards as readCards, writeCard, one, fileName, writeDoc, yaml, isLink } 
 import { load } from './files.ts';
 import { Fail, type Lang } from './i18n.ts';
 import { processes, process_ } from './career.ts';
+import { videoAt, videoReady } from './video.ts';
 
 const FOLDER = join(VAULT, 'Learn');
 // where Claude Code keeps the skills the user installed; the two Learn knows are "lesson" and "video-lesson"
@@ -17,7 +18,7 @@ const ORDER = ['id', 'about', 'practice', 'link', 'done', 'stored'];
 const MAX_SECTIONS = 12, MAX_CARDS = 80;
 
 // lesson: when its file was written. stored: put away by the user; it stays in the note, off the board and out of the count.
-export type Card = { id: string; title: string; about: string; practice: string; link: string; done: boolean; stored: boolean; lesson: string | null };
+export type Card = { id: string; title: string; about: string; practice: string; link: string; done: boolean; stored: boolean; lesson: string | null; video: string | null };   // video: when its film was made
 export type Section = { name: string; cards: Card[] };
 // process: the Process of the Interviews board this Track prepares for, when it was started from one.
 // shown: the switch of the Track on the screen; off keeps the note and takes its Cards off the board.
@@ -56,7 +57,7 @@ async function read(id: string): Promise<Track | null> {
       let cid = validCard(c.fields['id'] || '') ? c.fields['id'] : idOf(c.title);
       while (seen.has(cid)) cid += 'x';
       seen.add(cid);
-      found.push({ id: cid, title: c.title, about: c.fields['about'] || '', practice: c.fields['practice'] || '', link: link(c.fields['link']), done: /^(yes|true|x)$/i.test(c.fields['done'] || ''), stored: /^(yes|true|x)$/i.test(c.fields['stored'] || ''), lesson: await lessonAt(id, cid) });
+      found.push({ id: cid, title: c.title, about: c.fields['about'] || '', practice: c.fields['practice'] || '', link: link(c.fields['link']), done: /^(yes|true|x)$/i.test(c.fields['done'] || ''), stored: /^(yes|true|x)$/i.test(c.fields['stored'] || ''), lesson: await lessonAt(id, cid), video: await videoAt(id, cid) });
     }
     sections.push({ name: parts[i].trim(), cards: found });
   }
@@ -95,7 +96,8 @@ export const track = (id: string) => (validId(id) ? read(id) : Promise.resolve(n
 // which of the two skills are installed: the page says so instead of failing halfway
 export async function skillState() {
   const has = async (name: string) => { try { return (await stat(join(SKILLS, name, 'SKILL.md'))).isFile(); } catch { return false; } };
-  return { lesson: await has('lesson'), video: await has('video-lesson') };
+  // video: the skill is there; videoSetup: its one-time setup was run on this machine, so it can make a film
+  return { lesson: await has('lesson'), video: await has('video-lesson'), videoSetup: await videoReady() };
 }
 
 // The Processes still open on the Interviews board, each with the Track that prepares for it, when there is one.
@@ -187,14 +189,14 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     t.sections.splice(place(d.to, t.sections.length), 0, s);
   } else if (op === 'section.remove') {
     const [s] = t.sections.splice(sectionAt(d.section), 1);
-    for (const c of s.cards) if (c.lesson) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
+    for (const c of s.cards) if (c.lesson || c.video) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
   } else if (op === 'card.add') {
     const title = text(d.title, 90);
     if (!title) throw new Fail('error.learn_title');
     if (t.total >= MAX_CARDS) throw new Fail('error.cards_many', { n: MAX_CARDS });
     if (!t.sections.length) t.sections.push({ name: text(d.section, 60) || 'Concepts', cards: [] });
     const s = t.sections[d.section == null || d.section === '' ? 0 : sectionAt(d.section)];
-    s.cards.splice(place(d.to, s.cards.length), 0, { id: newCardId(), title, about: text(d.about, 400), practice: text(d.practice, 300), link: link(d.link), done: false, stored: false, lesson: null });
+    s.cards.splice(place(d.to, s.cards.length), 0, { id: newCardId(), title, about: text(d.about, 400), practice: text(d.practice, 300), link: link(d.link), done: false, stored: false, lesson: null, video: null });
   } else if (op === 'card.change') {
     const { c } = find(d.card);
     if ('title' in d) { const v = text(d.title, 90); if (!v) throw new Fail('error.learn_title'); c.title = v; }
@@ -220,7 +222,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     if (!target) { if (u.sections.length >= MAX_SECTIONS) target = u.sections[0]; else { target = { name, cards: [] }; u.sections.push(target); } }
     const taken = new Set(u.sections.flatMap(x => x.cards.map(k => k.id)));
     let nid = c.id; while (taken.has(nid)) nid = newCardId();
-    if (c.lesson) {
+    if (c.lesson || c.video) {
       await mkdir(join(FOLDER, u.id, 'lessons'), { recursive: true });
       await rename(join(FOLDER, t.id, 'lessons', c.id), join(FOLDER, u.id, 'lessons', nid));
     }
@@ -230,7 +232,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
   } else if (op === 'card.remove') {
     const { s, i, c } = find(d.card);
     s.cards.splice(i, 1);
-    if (c.lesson) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
+    if (c.lesson || c.video) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
   } else throw new Fail('error.action');
   await write(t);
   return (await read(id))!;
@@ -286,7 +288,7 @@ export async function receiveBreakdown(id: string, data: any): Promise<{ added: 
       if (!title || !key || known.has(key) || t.total + added >= MAX_CARDS) continue;
       if (!target) { if (t.sections.length >= MAX_SECTIONS) break; target = { name, cards: [] }; t.sections.push(target); }
       known.add(key);
-      target.cards.push({ id: newCardId(), title, about: text(c?.about, 400), practice: text(c?.practice, 300), link: '', done: false, stored: false, lesson: null });
+      target.cards.push({ id: newCardId(), title, about: text(c?.about, 400), practice: text(c?.practice, 300), link: '', done: false, stored: false, lesson: null, video: null });
       added++;
     }
   }

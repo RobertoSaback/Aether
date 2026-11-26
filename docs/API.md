@@ -80,13 +80,15 @@ Reading the boards and judging what is new is the `openings` Routine: `POST /api
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/learn` | `{ tracks, jobs, skills: { lesson, video }, models }`; a job is an open Process, `{ id, company, role, link, track }` with the id of its track or `null`; a track is `{ id, title, source, kind, summary, created, process, shown, sections: [{ name, cards }], done, total }`, a card `{ id, title, about, practice, link, done, stored, lesson }` where `lesson` is when its file was written, or `null` |
+| `GET /api/learn` | `{ tracks, jobs, skills: { lesson, video, videoSetup }, models }`; a job is an open Process, `{ id, company, role, link, track }` with the id of its track or `null`; a track is `{ id, title, source, kind, summary, created, process, shown, sections: [{ name, cards }], done, total }`, a card `{ id, title, about, practice, link, done, stored, lesson, video }` where `lesson` is when its file was written, or `null` |
 | `POST /api/learn/tracks` | `{ source }`: a link, a topic or the pasted text of a posting → the new track, with no cards. `{ process }`: the track of that Process, made when there is none and switched on |
 | `PATCH /api/learn/tracks/:id` | One change, `{ op, … }` → the track. `track` (`title`, `summary`, `shown`), `section.add` (`name`, `to`), `section.change` (`section`, `name`), `section.move` (`section`, `to`), `section.remove` (`section`), `card.add` (`section`, `title`, `about`, `practice`, `link`, `to`), `card.change` (`card`, any field, `done`), `card.move` (`card`, `section`, `to`), `card.remove` (`card`) `card.change` also takes `stored`; `card.send` (`card`, `track`, `section?`, `to?`) moves a Card to another Track with its Lesson |
 | `DELETE /api/learn/tracks/:id` | Moves the track to `Learn/.trash` → `{ tracks }` |
 | `POST /api/learn/tracks/:id/breakdown` | `{ source? }` → the agent's stream; read-only. `done` carries `added`. With `source`, that material is added to the track |
 | `POST /api/learn/tracks/:id/cards/:card/lesson` | `{ model? }` → the agent's stream; the agent writes `Learn/<id>/lessons/<card>/lesson.html` and nothing else |
 | `GET /api/learn/tracks/:id/cards/:card/lesson` | The lesson as `text/html`, with `Content-Security-Policy: sandbox …`; 404 while there is none |
+| `POST /api/learn/tracks/:id/cards/:card/video` | `{ model?, fresh? }` → the agent's stream, with `{ type: "phase", key, n, of }` at each of six steps (`script`, `voice`, `scene`, `review`, `render`, `page`); `fresh` starts over, otherwise it goes on from the files already made |
+| `GET /api/learn/tracks/:id/cards/:card/<file>` | `lesson.html`, `video.html`, `video.mp4` or `poster.jpg` of the Card's folder; the pages with the `sandbox` policy, the film by `Range`; 404 for any other name |
 
 ## Preferences
 

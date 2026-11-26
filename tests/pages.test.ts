@@ -89,8 +89,8 @@ describe('the pages hang together', () => {
     expect(code).not.toMatch(/srcdoc|allow-same-origin/);
     expect(server).toMatch(/'content-security-policy': 'sandbox [^']*allow-scripts[^']*'/);
     expect(server).not.toMatch(/allow-same-origin/);
-    expect(src('screens/learn.html')).toMatch(/data-tab="video"/);                                  // the place kept for the video
-    expect(code).not.toMatch(/video-lesson['"`]?\s*,\s*['"`]POST|\/video['"`]/);                     // and nothing runs it yet
+    expect(src('screens/learn.html')).toMatch(/data-tab="video"/);                                  // the video has its tab
+    expect(code).toMatch(/confirm\(t\(c\.video \? 'ln\.video\.confirm\.again' : 'ln\.video\.confirm'\)\)\) makeVideo\(/);   // a video costs: it starts only after a yes
   });
   test('nothing in the app mentions the screen that was removed', () => {
     for (const f of [...pages, ...scripts.map(s => 'assets/' + s), 'assets/i18n.js']) expect(`${f}: ${/opportunit|oportunidade/i.test(src(f))}`).toBe(`${f}: false`);

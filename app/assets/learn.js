@@ -16,6 +16,7 @@ let work = null;      // the job the agent is doing for this screen: { kind: 'br
 let win = null;       // the Card whose window is open: { track, card, tab }
 let told = null;      // how the last breakdown ended, until the next thing the user does: { track, ok, text }
 const ended = {};     // card id → how its last Lesson job ended: { error, said, cost }
+const filmed = {};    // card id → how its last video job ended: { error, said, cost }
 const MODEL_KEY = 'aether-learn-model';
 let model = ''; try { model = localStorage.getItem(MODEL_KEY) || ''; } catch {}
 
@@ -29,7 +30,8 @@ const lessonUrl = (tr, c) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}
 const plain = v => String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const byId = id => data.tracks.find(x => x.id === id) || null;
 const visible = () => (cur ? [cur] : data.tracks.filter(x => x.shown));       // the Tracks whose Cards are on the board
-const busyWith = (kind, id) => !!work && work.kind === kind && (kind === 'lesson' ? work.card === id : work.track === id);
+const busyWith = (kind, id) => !!work && work.kind === kind && (kind === 'lesson' || kind === 'video' ? work.card === id : work.track === id);
+const cardFileUrl = (tr, c, name) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}/${name}`;
 
 /* ---------------- left: the Tracks ---------------- */
 const plist = $('#plist');
@@ -125,6 +127,7 @@ async function follow(job, url, body) {
     else await readStream(r, ev => {
       if (ev.type === 'text') mine.said += ev.delta;
       else if (ev.type === 'step') { const a = label('step', ev.action); mine.step = ev.target ? `${a}: ${ev.target}` : a; }
+      else if (ev.type === 'phase') { mine.phase = ev; mine.said = ''; mine.step = ''; }      // a video is made in steps; each starts a clean page
       else if (ev.type === 'error') mine.error = ev.text;
       else if (ev.type === 'done') { mine.cost = ev.cost; mine.added = ev.added || 0; mine.process = ev.process || ''; }
       paintWork();
@@ -159,6 +162,14 @@ async function writeLesson(track, id) {
   // the agent may answer without having saved the file: say so instead of calling it written
   if (!r.error && !data.tracks.find(x => x.id === track)?.sections.some(s => s.cards.some(c => c.id === id && c.lesson))) { ended[id].error = t('ln.lesson.nofile'); paintWork(); }
 }
+// The video of a Card: about half an hour of the agent and of the skill's programs, in six steps the window names.
+async function makeVideo(track, id, fresh) {
+  if (work || !byId(track) || !data.skills.videoSetup) return;
+  delete filmed[id];
+  const r = await follow({ kind: 'video', track, card: id }, `learn/tracks/${enc(track)}/cards/${enc(id)}/video`, { model, fresh });
+  filmed[id] = { error: r.error, said: r.said, cost: r.cost };
+  await refresh();
+}
 // what changes while the agent works: the line under the board's title, and the box in the Card's window
 function paintWork() {
   const status = $('#b-status'), how = $('#how');
@@ -169,6 +180,13 @@ function paintWork() {
   else if (mine) status.textContent = mine.text;
   const box = $('#w-work'), id = win?.card;
   if (!id) return;
+  if (win.tab === 'video') {
+    const filming = busyWith('video', id), was = filmed[id];
+    box.hidden = !(filming || was);
+    if (filming) { const p = work.phase; box.innerHTML = `<small>${p ? t('ln.video.phase', { n: p.n, of: p.of, name: t('ln.video.p.' + p.key) }) : t('step.starting')}${work.step ? ' · ' + esc(work.step) : ''}…</small>${work.said ? md(work.said) : ''}`; }
+    else if (was) box.innerHTML = was.error ? `<p class="err">${esc(was.error)}</p>` : `<small class="ok">${t('ln.video.done', { cost: t('cost.equiv.caps', { cost: cost(was.cost) }) })}</small>${md(was.said)}`;
+    return;
+  }
   const writing = busyWith('lesson', id), end = ended[id];
   box.hidden = !(writing || end);
   if (writing) box.innerHTML = `<small>${esc(work.step || t('step.thinking'))}…</small>${work.said ? md(work.said) : ''}`;
@@ -436,8 +454,14 @@ function drawWin() {
   const go = $('#w-go');
   go.disabled = writing; go.classList.toggle('off', !writing && (!!work || !data.skills.lesson));
   go.innerHTML = t(writing ? 'ln.lesson.writing' : c.lesson ? 'ln.lesson.again' : 'ln.lesson.write');
-  go.hidden = $('#w-model').hidden = video;
-  const tab = $('#w-tab'); tab.hidden = video || !c.lesson; tab.href = lessonUrl(tr, c);
+  const filming = busyWith('video', c.id), canFilm = data.skills.videoSetup;
+  if (video) {
+    go.disabled = filming; go.classList.toggle('off', !filming && (!!work || !canFilm));
+    go.innerHTML = t(filming ? 'ln.video.making' : c.video ? 'ln.video.again' : 'ln.video.go');
+    go.hidden = !c.video && !filming;                             // with no video yet the button is in the middle of the window
+  } else go.hidden = false;
+  $('#w-model').hidden = video && go.hidden;
+  const tab = $('#w-tab'); tab.hidden = video ? !c.video : !c.lesson; tab.href = video ? cardFileUrl(tr, c, 'video.html') : lessonUrl(tr, c);
   $('#w-prev').disabled = i <= 0; $('#w-next').disabled = i >= list.length - 1;
   $('#w-info').innerHTML = `<div class="lab">${t('ln.f.about')}</div><p>${esc(c.about) || `<span class="small">${t('ln.nothing')}</span>`}</p>
     <div class="lab">${t('ln.f.practice')}</div><p>${esc(c.practice) || `<span class="small">${t('ln.nothing')}</span>`}</p>
@@ -445,11 +469,18 @@ function drawWin() {
     <button type="button" class="mark${c.done ? ' on' : ''}" id="w-done"><i></i>${t(c.done ? 'ln.win.learned' : 'ln.win.learn')}</button>
     <p class="small">${c.lesson ? t('ln.lesson.at', { date: stamp(c.lesson) }) : t('ln.lesson.never')}</p>`;
   // the page of the Lesson is rebuilt only when it is another one: a redraw must not reload what is being read
-  const key = video ? `video ${data.skills.video}` : c.lesson ? `${tr.id} ${c.id} ${c.lesson}` : `none ${c.id} ${writing} ${!!work} ${data.skills.lesson}`;
+  const key = video ? `video ${c.id} ${c.video} ${filming} ${!!work} ${data.skills.video} ${canFilm}` : c.lesson ? `${tr.id} ${c.id} ${c.lesson}` : `none ${c.id} ${writing} ${!!work} ${data.skills.lesson}`;
   if (view.dataset.key !== key) {
     view.dataset.key = key;
-    if (video) view.innerHTML = `<div class="lnone"><div class="frame">${PLAY}<span class="seal${data.skills.video ? '' : ' warn'}">${t(data.skills.video ? 'ln.video.installed' : 'ln.video.missing')}</span></div>
-      <b>${t('ln.video.title')}</b>${t('ln.video.text')}<br><button type="button" class="solid off" disabled>${t('ln.video.go')}</button></div>`;
+    if (video && c.video && !filming) {
+      view.innerHTML = '';
+      // the page of the video is a document the skill built from what the agent wrote: sandboxed like a Lesson
+      const frame = el('iframe');
+      frame.referrerPolicy = 'no-referrer'; frame.title = c.title; frame.allow = 'fullscreen'; frame.src = `${cardFileUrl(tr, c, 'video.html')}?v=${Date.parse(c.video)}`;
+      view.append(frame);
+    } else if (video) view.innerHTML = `<div class="lnone"><div class="frame">${PLAY}<span class="seal${canFilm ? '' : ' warn'}">${t(canFilm ? 'ln.video.installed' : data.skills.video ? 'ln.video.nosetup' : 'ln.video.missing')}</span></div>
+      <b>${t(filming ? 'ln.video.making' : 'ln.video.title')}</b>${t(filming ? 'ln.video.wait' : c.lesson ? 'ln.video.text' : 'ln.video.text.nolesson')}
+      ${canFilm ? `<br><button type="button" class="solid" id="w-film"${filming || work ? ' disabled' : ''}>${t(filming ? 'ln.video.making' : work ? 'ln.seek.busy' : 'ln.video.go')}</button>` : `<p class="warn">${t(data.skills.video ? 'ln.video.setup' : 'ln.video.noskill')}</p>`}</div>`;
     else if (c.lesson) {
       view.innerHTML = '';
       // The file the agent wrote runs with an origin of its own and cannot reach Aether: the server sends it with a
@@ -468,6 +499,7 @@ lwin.addEventListener('click', e => {
   if (!c) return;
   if (at('#w-close')) closeWin();
   else if (at('[data-tab]')) { win.tab = at('[data-tab]').dataset.tab; drawWin(); }
+  else if (at('#w-film') || (at('#w-go') && win.tab === 'video')) { if (confirm(t(c.video ? 'ln.video.confirm.again' : 'ln.video.confirm'))) makeVideo(tr.id, c.id, !!c.video); }
   else if (at('#w-go') || at('#w-go2')) { if (!c.lesson || confirm(t('ln.confirm.again'))) writeLesson(tr.id, c.id); }
   else if (at('#w-model')) { model = data.models[(data.models.indexOf(model) + 1) % data.models.length]; try { localStorage.setItem(MODEL_KEY, model); } catch {} drawWin(); }
   else if (at('#w-done')) change({ op: 'card.change', card: c.id, done: !c.done }, tr.id);
