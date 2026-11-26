@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,600 lines of server code and 4,900 lines of page code; 2,450 lines of tests (202 tests, about three seconds); 20 decision records |
+| **Size** | About 3,600 lines of server code and 4,900 lines of page code; 2,450 lines of tests (202 tests, about three seconds); 21 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -520,6 +520,7 @@ Each one records the alternatives that were turned down and why.
 | [0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md) | Processes sit on a board from a first step called "Applied"; the résumé is a file dropped on the screen |
 | [0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md) | A Tag (primary, secondary) says how often a watched company is looked at and whether it is researched; the research note is written by the server |
 | [0020](docs/adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md) | A lesson is a file the agent writes by following a skill of Claude Code, in a folder of its own and shown sandboxed |
+| [0021](docs/adr/0021-the-look-is-a-choice-of-the-device.md) | The look is a choice of the device: a dark and a light theme as two sets of the same variables, canvases inverted by a filter, and a text size that is a step added to every text; set from `Aa` in the header and kept in the browser |
 
 ## What was measured
 
