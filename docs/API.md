@@ -55,6 +55,18 @@ The agent may end a reply with a marker that the page turns into a button:
 **Process**: `{ id, company, role, country, currency, mode, link, outcome, steps: [{ name, done, when }], current, notes, created, dossier, dossierAt }`.
 `mode`: `remote`, `hybrid`, `onsite` or `""`. `outcome`: `hired`, `rejected`, `withdrawn` or `""`. `when`: `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. `current` is the index of the first step not done, or `-1`.
 
+## Learn
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/learn` | `{ tracks, skills: { lesson, video }, models }`; a track is `{ id, title, source, kind, summary, created, sections: [{ name, cards }], done, total }`, a card `{ id, title, about, practice, link, done, lesson }` where `lesson` is when its file was written, or `null` |
+| `POST /api/learn/tracks` | `{ source }`: a link, a topic or the pasted text of a posting → the new track, with no cards |
+| `PATCH /api/learn/tracks/:id` | One change, `{ op, … }` → the track. `track` (`title`, `summary`), `section.add` (`name`, `to`), `section.change` (`section`, `name`), `section.move` (`section`, `to`), `section.remove` (`section`), `card.add` (`section`, `title`, `about`, `practice`, `link`, `to`), `card.change` (`card`, any field, `done`), `card.move` (`card`, `section`, `to`), `card.remove` (`card`) |
+| `DELETE /api/learn/tracks/:id` | Moves the track to `Learn/.trash` → `{ tracks }` |
+| `POST /api/learn/tracks/:id/breakdown` | `{ source? }` → the agent's stream; read-only. `done` carries `added`. With `source`, that material is added to the track |
+| `POST /api/learn/tracks/:id/cards/:card/lesson` | `{ model? }` → the agent's stream; the agent writes `Learn/<id>/lessons/<card>/lesson.html` and nothing else |
+| `GET /api/learn/tracks/:id/cards/:card/lesson` | The lesson as `text/html`, with `Content-Security-Policy: sandbox …`; 404 while there is none |
+
 ## Preferences
 
 `GET /api/preferences`, `PUT /api/preferences` → `{ values: { work, travel, planner }, fields: { work: [...keys], travel: [...keys], planner: [...keys] } }`.

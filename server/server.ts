@@ -3,7 +3,7 @@ import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { VAULT, state, createNote } from './vault.ts';
-import { conversation, newConversation, ask, job, jsonFromReply } from './agent.ts';
+import { conversation, newConversation, ask, job, jsonFromReply, MODELS } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses } from './skills.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
@@ -15,6 +15,7 @@ import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
 import { watching, Changed } from './files.ts';
 import { search } from './search.ts';
+import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState } from './learn.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -90,6 +91,33 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
   }
 
+  // learn: Tracks of Cards, and the Lesson of a Card
+  if (path === '/api/learn' && method === 'GET') return json({ tracks: await tracks(), skills: await skillState(), models: MODELS });
+  if (path === '/api/learn/tracks' && method === 'POST') return json(await createTrack(await body()), 201);
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)$/))) {
+    if (method === 'PATCH') return json(await changeTrack(id(m[1]), await body()));
+    if (method === 'DELETE') { await removeTrack(id(m[1])); return json({ tracks: await tracks() }); }
+  }
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/breakdown$/)) && method === 'POST') {
+    const tid = id(m[1]), tr = await track(tid), d = await body();
+    return tr ? ndjson(job(l => breakdownPrompt(tr, l, String(d.source ?? '')), req.signal, { readOnly: true, kind: 'breakdown', about: tr.title, after: async r => receiveBreakdown(tid, jsonFromReply(r)) })) : missing('error.track_missing');
+  }
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/lesson$/))) {
+    const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2]));
+    if (!tr || !card) return missing(tr ? 'error.card_missing' : 'error.track_missing');
+    if (method === 'GET') {
+      // What the agent wrote is shown as a document of its own, with no way back into Aether: the sandbox gives it an
+      // origin of its own, so a script in it cannot call this API (docs/adr/0016).
+      const file = await lessonFile(tr.id, card.id);
+      return file ? new Response(Bun.file(file), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals', 'x-content-type-options': 'nosniff' } }) : missing('error.lesson_missing');
+    }
+    if (method === 'POST') {
+      const d = await body();
+      // the Lesson is the one job that writes a file that is not a note: only inside the folder of this Card
+      return ndjson(job(l => lessonPrompt(tr, card, l), req.signal, { only: lessonScope(tr.id, card.id), model: String(d.model ?? ''), limitMs: 20 * 60 * 1000, kind: 'lesson', about: card.title }));
+    }
+  }
+
   // preferences
   if (path === '/api/preferences' && method === 'GET') return json({ values: await preferences(), fields: FIELDS });
   if (path === '/api/preferences' && method === 'PUT') return json({ values: await savePreferences(await body()), fields: FIELDS });
@@ -150,7 +178,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   return missing('error.not_found');
 }
 
-const SCREENS = new Set(['/', '/interviews', '/travel', '/planner', '/skills']);
+const SCREENS = new Set(['/', '/interviews', '/travel', '/planner', '/skills', '/learn']);
 Bun.serve({
   hostname: '127.0.0.1',
   port: PORT,

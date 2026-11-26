@@ -1,0 +1,168 @@
+// Learn: a Track is a note of Sections and Cards the server owns, the breakdown is data the agent returns and the server
+// checks, and a Lesson is the one job that writes a file that is not a note, only inside the folder of its Card.
+import { test, expect, describe, beforeEach } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } from './helpers.ts';
+
+// the skills folder of Claude Code, replaced by a throwaway one before the module reads where it is
+const SKILLS = mkdtempSync(join(tmpdir(), 'aether-skills-'));
+process.env.AETHER_SKILLS_DIR = SKILLS;
+const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState } = await import('../server/learn.ts');
+const { job } = await import('../server/agent.ts');
+const { state } = await import('../server/vault.ts');
+
+const never = new AbortController().signal;
+const POSTING = 'https://jobs.example.com/acme/fde';
+const DATA = { title: 'FDE · Acme', summary: 'Prepares for the FDE interview.', sections: [
+  { name: 'Security', cards: [{ title: 'Prompt injection', about: 'Data read as orders.', practice: 'Plant a trap note.' }, { title: 'OAuth', about: 'Access without the password.', practice: 'Follow the login.' }] },
+  { name: 'Platform', cards: [{ title: 'Durable Objects', about: 'State and one queue per user.', practice: 'Say why the saver is one.' }] },
+] };
+const titles = (t: { sections: { name: string; cards: { title: string }[] }[] }) => t.sections.map(s => `${s.name}: ${s.cards.map(c => c.title).join(', ')}`);
+async function made() {
+  const t = await createTrack({ source: POSTING });
+  await receiveBreakdown(t.id, DATA);
+  return (await track(t.id))!;
+}
+beforeEach(() => { vault({}); agent(); });
+
+describe('a track is a note', () => {
+  test('a link, a topic and a pasted posting each start a track; nothing starts one from nothing', async () => {
+    const link = await createTrack({ source: POSTING });
+    expect([link.id, link.kind, link.source, link.total]).toEqual(['jobs.example.com', 'link', POSTING, 0]);
+    expect(read('Learn/jobs.example.com/Track.md')).toContain('type: track');
+    const topic = await createTrack({ source: 'Kubernetes: networking (CNI)' });
+    expect([topic.id, topic.kind, topic.title]).toEqual(['Kubernetes networking CNI', 'topic', 'Kubernetes: networking (CNI)']);
+    const pasted = await createTrack({ source: 'Senior Engineer at Acme\n\n## Requirements\n- 5 years of Go\n- Kubernetes' });
+    expect(pasted.kind).toBe('text');
+    expect(read(`Learn/${pasted.id}/Posting.md`)).toContain('- 5 years of Go');
+    expect((await createTrack({ source: POSTING })).id).toBe('jobs.example.com 2');                // the same posting twice: two tracks
+    expect(await failure(() => createTrack({ source: '  ' }))).toBe('error.learn_source');
+    expect((await tracks()).length).toBe(4);
+    expect((await state()).total).toBe(0);                                                       // tracks stay off the prism
+  });
+  test('what the agent returns is checked item by item, and the first breakdown names the track', async () => {
+    const t = await createTrack({ source: POSTING });
+    const r = await receiveBreakdown(t.id, { ...DATA, sections: [...DATA.sections, { name: 'Junk', cards: [{ title: '' }, { about: 'no title' }, 'x'] }, { cards: [{ title: 'No section' }] }, 7] });
+    expect(r).toEqual({ added: 3 });
+    const now = (await track(t.id))!;
+    expect([now.title, now.summary]).toEqual(['FDE · Acme', 'Prepares for the FDE interview.']);
+    expect(titles(now)).toEqual(['Security: Prompt injection, OAuth', 'Platform: Durable Objects']);
+    expect(now.sections[0].cards[0]).toMatchObject({ about: 'Data read as orders.', practice: 'Plant a trap note.', done: false, lesson: null });
+    expect(new Set(now.sections.flatMap(s => s.cards.map(c => c.id))).size).toBe(3);
+    // a second breakdown adds only what is new, into the section that exists, and leaves the name alone
+    await changeTrack(t.id, { op: 'track', title: 'My FDE prep' });
+    expect(await receiveBreakdown(t.id, { title: 'Other', sections: [{ name: 'security', cards: [{ title: 'OAUTH' }, { title: 'Least privilege' }] }] })).toEqual({ added: 1 });
+    const later = (await track(t.id))!;
+    expect(later.title).toBe('My FDE prep');
+    expect(titles(later)[0]).toBe('Security: Prompt injection, OAuth, Least privilege');
+    expect(await failure(() => receiveBreakdown(t.id, { sections: [{ name: 'Security', cards: [{ title: 'OAuth' }] }] }))).toBe('error.learn_nothing');
+    expect(await failure(() => receiveBreakdown(t.id, { error: 'The page asked for a login.' }))).toBe('error.learn_unreadable');
+    expect(await failure(() => receiveBreakdown(t.id, 'nonsense'))).toBe('error.bad_data');
+  });
+  test('a card written by hand in the note is read, and markup in what the agent returns stays text', async () => {
+    put('Learn/Hand/Track.md', '# By hand\n\n## Basics\n\n### TCP handshake\n\n- about: Three messages before any data.\n- done: yes\n\n### TLS\n');
+    const t = (await track('Hand'))!;
+    expect(titles(t)).toEqual(['Basics: TCP handshake, TLS']);
+    expect([t.done, t.total, t.sections[0].cards[0].done]).toEqual([1, 2, true]);
+    expect((await track('Hand'))!.sections[0].cards[0].id).toBe(t.sections[0].cards[0].id);          // the same id on every read
+    await receiveBreakdown('Hand', { sections: [{ name: '## Evil\n### Injected', cards: [{ title: '# Heading\n- done: yes', about: 'line one\n- id: c-stolen' }] }] });
+    const now = (await track('Hand'))!;
+    expect(now.sections.map(s => s.name)).toEqual(['Basics', 'Evil ### Injected']);
+    expect(now.sections[1].cards).toMatchObject([{ title: 'Heading - done: yes', done: false, about: 'line one - id: c-stolen' }]);
+  });
+});
+
+describe('every part of a track can be changed', () => {
+  test('cards are added, edited, ticked, moved inside and across sections, and removed', async () => {
+    const t = await made(), [inj, oauth] = t.sections[0].cards, dur = t.sections[1].cards[0];
+    const added = await changeTrack(t.id, { op: 'card.add', section: 'Platform', title: 'Workflows', practice: 'Index with retries', link: 'https://example.com/v', to: 0 });
+    expect(titles(added)[1]).toBe('Platform: Workflows, Durable Objects');
+    expect(added.sections[1].cards[0]).toMatchObject({ practice: 'Index with retries', link: 'https://example.com/v' });
+    const edited = await changeTrack(t.id, { op: 'card.change', card: oauth.id, title: 'OAuth 2.1', about: 'New text', link: 'javascript:alert(1)', done: true });
+    expect(cardOf(edited, oauth.id)).toMatchObject({ title: 'OAuth 2.1', about: 'New text', link: '', done: true });
+    expect([edited.done, edited.total]).toEqual([1, 4]);
+    expect(titles(await changeTrack(t.id, { op: 'card.move', card: oauth.id, to: 0 }))[0]).toBe('Security: OAuth 2.1, Prompt injection');
+    expect(titles(await changeTrack(t.id, { op: 'card.move', card: inj.id, section: 'Platform', to: 1 }))).toEqual(['Security: OAuth 2.1', 'Platform: Workflows, Prompt injection, Durable Objects']);
+    expect(titles(await changeTrack(t.id, { op: 'card.remove', card: dur.id }))[1]).toBe('Platform: Workflows, Prompt injection');
+    expect(await failure(() => changeTrack(t.id, { op: 'card.change', card: dur.id, done: true }))).toBe('error.card_missing');
+    expect(await failure(() => changeTrack(t.id, { op: 'card.change', card: oauth.id, title: ' ' }))).toBe('error.learn_title');
+    expect(await failure(() => changeTrack(t.id, { op: 'card.move', card: oauth.id, section: 'Gone' }))).toBe('error.section_missing');
+    expect(await failure(() => changeTrack(t.id, { op: 'burn' }))).toBe('error.action');
+    expect(await failure(() => changeTrack('../Aether', { op: 'track', title: 'x' }))).toBe('error.track_missing');
+  });
+  test('sections are added, renamed without clashing, reordered and removed; an empty track takes a first card', async () => {
+    const t = await made();
+    expect((await changeTrack(t.id, { op: 'section.add', name: 'security' })).sections.map(s => s.name)).toEqual(['Security', 'Platform', 'security 2']);
+    expect((await changeTrack(t.id, { op: 'section.change', section: 'security 2', name: 'Platform' })).sections[2].name).toBe('Platform 2');
+    expect((await changeTrack(t.id, { op: 'section.move', section: 'Platform 2', to: 0 })).sections.map(s => s.name)).toEqual(['Platform 2', 'Security', 'Platform']);
+    const less = await changeTrack(t.id, { op: 'section.remove', section: 'Security' });
+    expect([less.sections.map(s => s.name), less.total]).toEqual([['Platform 2', 'Platform'], 1]);
+    const empty = await createTrack({ source: 'Rust' });
+    expect(titles(await changeTrack(empty.id, { op: 'card.add', title: 'Ownership' }))).toEqual(['Concepts: Ownership']);
+  });
+  test('what is deleted goes to Learn/.trash: a track, and the lesson of a card', async () => {
+    const t = await made(), card = t.sections[0].cards[0];
+    put(`Learn/${t.id}/lessons/${card.id}/lesson.html`, '<h1>Lesson</h1>');
+    expect((await track(t.id))!.sections[0].cards[0].lesson).toMatch(/^\d{4}-/);
+    await changeTrack(t.id, { op: 'card.remove', card: card.id });
+    expect(exists(`Learn/${t.id}/lessons/${card.id}`)).toBe(false);
+    await removeTrack(t.id);
+    expect(await tracks()).toEqual([]);
+    expect(exists(`Learn/${t.id}`)).toBe(false);
+    expect(exists('Learn/.trash')).toBe(true);
+    expect(await failure(() => removeTrack(t.id))).toBe('error.track_missing');
+  });
+});
+
+describe('the agent in Learn', () => {
+  test('the breakdown is a read-only job that names the material and what the track already has', async () => {
+    const t = await made();
+    const first = await breakdownPrompt((await createTrack({ source: 'Rust' }))!, 'pt');
+    expect(first).toContain('the topic "Rust"');
+    expect(first).toContain('Brazilian Portuguese');
+    expect(first).not.toContain('already has these cards');
+    const again = await breakdownPrompt(t, 'en');
+    expect(again).toContain(`the job posting at ${POSTING} (open it with WebFetch)`);
+    expect(again).toContain('do not repeat them: Prompt injection; OAuth; Durable Objects.');
+    expect(await breakdownPrompt(t, 'en', 'https://other.example/job')).toContain('the page at https://other.example/job');
+    agent({ reply: 'Done.\n```json\n{"sections":[{"name":"Platform","cards":[{"title":"Workflows"}]}]}\n```' });
+    const { jsonFromReply } = await import('../server/agent.ts');
+    const out = await events(job(l => breakdownPrompt(t, l), never, { readOnly: true, kind: 'breakdown', after: async r => receiveBreakdown(t.id, jsonFromReply(r)) }));
+    expect(out.at(-1)).toMatchObject({ type: 'done', added: 1 });
+    expect(flag(calls()[0].args, '--tools')).toEqual(['Read,Glob,Grep,WebSearch,WebFetch']);
+    expect(titles((await track(t.id))!)[1]).toBe('Platform: Durable Objects, Workflows');
+  });
+  test('a lesson follows the installed skill and may write only in the folder of its card', async () => {
+    const t = await made(), card = t.sections[0].cards[0];
+    expect(await skillState()).toEqual({ lesson: false, video: false });
+    expect(await failure(() => lessonPrompt(t, card, 'en'))).toBe('error.lesson_skill');
+    put('lesson/SKILL.md', '---\nname: lesson\n---\n\nA **lesson** is one self-contained HTML file.', SKILLS);
+    put('lesson/STYLE.md', 'White page, navy ink.', SKILLS);
+    put('video-lesson/SKILL.md', 'A video.', SKILLS);
+    expect(await skillState()).toEqual({ lesson: true, video: true });
+    const prompt = await lessonPrompt(t, card, 'pt');
+    expect(prompt).toContain('"Prompt injection"');
+    expect(prompt).toContain(`"Learn/${t.id}/lessons/${card.id}/lesson.html"`);
+    expect(prompt).toContain('A **lesson** is one self-contained HTML file.');
+    expect(prompt).toContain('White page, navy ink.');
+    expect(prompt).not.toContain('name: lesson');                                                // the header of the skill is not part of its text
+    expect(prompt).toContain('Brazilian Portuguese');
+    await events(job(l => lessonPrompt(t, card, l), never, { only: lessonScope(t.id, card.id), model: 'opus', kind: 'lesson', about: card.title }));
+    const [c] = calls(), scope = `/${VAULT}/Learn/${t.id}/lessons/${card.id}/**`;
+    expect(flag(c.args, '--allowedTools')).toEqual([`Edit(${scope})`, `Write(${scope})`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
+    expect(flag(c.args, '--model')).toEqual(['opus']);
+    expect(flag(c.args, '--tools')[0]).not.toContain('Bash');
+    expect(read(`Aether/Usage/${new Date().toISOString().slice(0, 7)}.md`)).toMatch(/\| lesson \| scoped \| opus \|/);
+  });
+  test('the lesson file is found only by a real track and card, never by a path', async () => {
+    const t = await made(), card = t.sections[0].cards[0];
+    expect(await lessonFile(t.id, card.id)).toBe(null);
+    put(`Learn/${t.id}/lessons/${card.id}/lesson.html`, '<h1>Lesson</h1>');
+    expect(await lessonFile(t.id, card.id)).toBe(join(VAULT, `Learn/${t.id}/lessons/${card.id}/lesson.html`));
+    expect(await lessonFile('..', card.id)).toBe(null);
+    expect(await lessonFile(t.id, '../../x')).toBe(null);
+    expect(cardOf(t, 'c-nope')).toBe(null);
+  });
+});

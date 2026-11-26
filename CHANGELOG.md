@@ -6,6 +6,13 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Learn.** A sixth screen. A job posting (its link or its text) or a topic becomes a Track of Cards, one concept
+  each; every part of it can be edited, moved, ticked and deleted, on the screen or in the note. A Card opens a window
+  where the agent writes its Lesson with the `lesson` skill installed for Claude Code, in a new *scoped* permission
+  mode, and the Lesson is shown sandboxed. A place is kept for the `video-lesson` skill, switched off
+  ([ADR 0016](docs/adr/0016-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)).
+- **The tests start the stand-in agent on Windows**, where a script cannot be started as a program: it is compiled once
+  per run.
 - **Search over the notes.** A search row on the home screen's note list, and `GET /api/search`. It ignores accents and
   capitals, matches the start of a word and ranks the results. A chat message now reaches the agent with the notes that
   best match its words ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
