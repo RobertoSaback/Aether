@@ -109,6 +109,32 @@ async function remove(p) {
 
 /* ---------------- a new application, typed by hand ---------------- */
 const form = $('#form');
+// …or from the link of its posting: a known job board answers at once, any other page is read by the agent
+const plink = $('#plink');
+let linking = false;
+plink.addEventListener('submit', async e => {
+  e.preventDefault();
+  const link = plink.link.value.trim(), go = $('button', plink), sub = $('.sub', $('#board'));
+  if (!link || linking) return;
+  linking = true; go.disabled = true; plink.classList.add('busy');
+  let made = '', error = '';
+  try {
+    const r = await fetch('/api/processes/link', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ link }) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    if ((r.headers.get('content-type') || '').includes('application/json')) made = (await r.json()).process.id;
+    else await readStream(r, ev => {
+      if (ev.type === 'step') { const a = label('step', ev.action); sub.textContent = `${t('bd.link.reading')} · ${ev.target ? `${a}: ${ev.target}` : a}`.toUpperCase(); }
+      else if (ev.type === 'text') sub.textContent = t('bd.link.reading');
+      else if (ev.type === 'error') error = ev.text;
+      else if (ev.type === 'done') made = ev.process || '';
+    });
+  } catch (err) { error = err.message || t('err.server'); }
+  linking = false; go.disabled = false; plink.classList.remove('busy'); sub.textContent = t('bd.sub');
+  if (made) { plink.reset(); await refresh(made); await loadOpenings(); return; }
+  // the posting could not be read: the form opens with the link, for the company and the role to be typed
+  alert(error || t('err.server'));
+  if (form.hidden && !list.some(p => p.link === link)) { form.hidden = false; form.link.value = link; form.country.value ||= t('country.default'); form.company.focus(); }
+});
 $('#new').addEventListener('click', () => { form.hidden = !form.hidden; if (!form.hidden) { form.country.value ||= t('country.default'); form.company.focus(); } });
 $('#cancel').addEventListener('click', () => { form.hidden = true; });
 form.addEventListener('submit', async e => {

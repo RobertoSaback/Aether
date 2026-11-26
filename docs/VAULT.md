@@ -31,7 +31,7 @@ user and the agent write.
 
 `Learn/<track>/Track.md` is one study Track. The header holds `type: track`, `source` (the link or the topic),
 `created`, `process` (the folder of the Process it was started from, when there is one) and `shown: no` while its switch is off. The first heading is its title and the line under it its summary. Each `## Section` holds Cards:
-`### Concept` followed by `- id`, `- about`, `- practice`, `- link` (optional) and `- done: yes | no`. A Card written
+`### Concept` followed by `- id`, `- about`, `- practice`, `- link` (optional), `- done: yes | no` and `- stored: yes` while the Card is put away. A Card written
 by hand needs only its heading: the id comes from the title until the server next writes the note.
 
 `Learn/<track>/Posting.md` keeps a posting that was pasted as text. `Learn/<track>/lessons/<card id>/lesson.html` is

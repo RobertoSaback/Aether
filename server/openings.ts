@@ -86,6 +86,22 @@ export function boardOf(input: string): { source: string; slug: string } | null 
   const source = host === 'boards.greenhouse.io' || host === 'job-boards.greenhouse.io' ? 'greenhouse' : host === 'jobs.ashbyhq.com' ? 'ashby' : host === 'jobs.lever.co' ? 'lever' : '';
   return source && validSlug(slug) ? { source, slug } : null;
 }
+// The posting a link points at, when it is on one of the three boards: read from the board's own list, with no agent.
+// null for any other address, and for a posting the board no longer lists.
+const bare = (link: string) => { try { const u = new URL(link); return (u.hostname.replace(/^www\./, '') + u.pathname).replace(/\/(application|apply)\/?$/, '').replace(/\/+$/, '').toLowerCase(); } catch { return ''; } };
+export async function postingAt(link: string): Promise<{ company: string; role: string; location: string; mode: string; salary: string } | null> {
+  const b = boardOf(link);
+  if (!b) return null;
+  let r: { postings: Posting[]; name: string };
+  try { r = await ask(b.source, b.slug); } catch { return null; }
+  const want = bare(link), parts = want.split('/');
+  const p = r.postings.find(x => bare(x.link) === want) || r.postings.find(x => parts.includes(x.id.toLowerCase()));
+  if (!p) return null;
+  const watched = (await watches()).find(w => w.source === b.source && w.board === b.slug);
+  const company = watched?.company || text(r.name, 60) || b.slug.replace(/[-_.]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  return { company, role: p.title, location: p.location, mode: p.remote ? 'remote' : '', salary: p.salary };
+}
+
 // With only a name, try it as the slug on each service. A board of another company with the same slug is the risk: where
 // the service gives the board's name it must start with the company's, and the screen shows what was found.
 async function findBoard(company: string) {
@@ -261,7 +277,7 @@ export async function panel() {
   const all = await openings(), { list, viewed, rules } = await watchDoc();
   const after = (iso: string, days: number) => (iso ? new Date(new Date(iso).getTime() + days * 864e5).toISOString() : new Date().toISOString());
   const watched = await Promise.all(list.map(async w => ({ ...w, reviewed: reviewed(w, rules), nextRead: w.state === 'active' && w.source ? after(w.read, w.tag ? daysBetween(ruleFor(w, rules)) : 3) : '', nextResearch: reviewed(w, rules) ? after(w.researched, daysBetween(ruleFor(w, rules))) : '', research: await load(researchOf(w.company)).then(raw => (raw === null ? null : split(raw).body.trim())) })));
-  return { watches: watched, tags: rules.map(r => ({ ...r, days: daysBetween(r) })), sections: SECTIONS.filter(k => k !== 'preparation'), openings: all.filter(o => o.fit !== 'low' || o.state !== 'new'), hidden: all.filter(o => o.fit === 'low' && o.state === 'new').length, waiting: all.filter(o => !o.fit).length, viewed, sources: Object.keys(SOURCES), resume: (await load(RESUME)) !== null };
+  return { watches: watched, tags: rules.map(r => ({ ...r, days: daysBetween(r) })), sections: SECTIONS.filter(k => k !== 'preparation' && k !== 'project'), openings: all.filter(o => o.fit !== 'low' || o.state !== 'new'), hidden: all.filter(o => o.fit === 'low' && o.state === 'new').length, waiting: all.filter(o => !o.fit).length, viewed, sources: Object.keys(SOURCES), resume: (await load(RESUME)) !== null };
 }
 
 async function find(company: string, id: string) {

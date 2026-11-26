@@ -13,10 +13,11 @@ import { processes, process_ } from './career.ts';
 const FOLDER = join(VAULT, 'Learn');
 // where Claude Code keeps the skills the user installed; the two Learn knows are "lesson" and "video-lesson"
 const SKILLS = process.env.AETHER_SKILLS_DIR || join(homedir(), '.claude', 'skills');
-const ORDER = ['id', 'about', 'practice', 'link', 'done'];
+const ORDER = ['id', 'about', 'practice', 'link', 'done', 'stored'];
 const MAX_SECTIONS = 12, MAX_CARDS = 80;
 
-export type Card = { id: string; title: string; about: string; practice: string; link: string; done: boolean; lesson: string | null };   // lesson: when its file was written
+// lesson: when its file was written. stored: put away by the user; it stays in the note, off the board and out of the count.
+export type Card = { id: string; title: string; about: string; practice: string; link: string; done: boolean; stored: boolean; lesson: string | null };
 export type Section = { name: string; cards: Card[] };
 // process: the Process of the Interviews board this Track prepares for, when it was started from one.
 // shown: the switch of the Track on the screen; off keeps the note and takes its Cards off the board.
@@ -55,11 +56,11 @@ async function read(id: string): Promise<Track | null> {
       let cid = validCard(c.fields['id'] || '') ? c.fields['id'] : idOf(c.title);
       while (seen.has(cid)) cid += 'x';
       seen.add(cid);
-      found.push({ id: cid, title: c.title, about: c.fields['about'] || '', practice: c.fields['practice'] || '', link: link(c.fields['link']), done: /^(yes|true|x)$/i.test(c.fields['done'] || ''), lesson: await lessonAt(id, cid) });
+      found.push({ id: cid, title: c.title, about: c.fields['about'] || '', practice: c.fields['practice'] || '', link: link(c.fields['link']), done: /^(yes|true|x)$/i.test(c.fields['done'] || ''), stored: /^(yes|true|x)$/i.test(c.fields['stored'] || ''), lesson: await lessonAt(id, cid) });
     }
     sections.push({ name: parts[i].trim(), cards: found });
   }
-  const all = sections.flatMap(s => s.cards), source = one(meta.source);
+  const all = sections.flatMap(s => s.cards).filter(c => !c.stored), source = one(meta.source);
   let posted = false; try { posted = (await stat(join(FOLDER, id, 'Posting.md'))).isFile(); } catch {}
   return {
     id, title: h1 ? h1[1].trim() : id, source, kind: isLink(source) ? 'link' : posted ? 'text' : 'topic', summary, created: one(meta.created),
@@ -69,7 +70,7 @@ async function read(id: string): Promise<Track | null> {
 }
 
 async function write(t: Track) {
-  const body = t.sections.map(s => `## ${s.name}\n\n${s.cards.map(c => writeCard({ title: c.title, fields: { id: c.id, about: c.about, practice: c.practice, ...(c.link ? { link: c.link } : {}), done: c.done ? 'yes' : 'no' } }, ORDER)).join('\n')}`).join('\n');
+  const body = t.sections.map(s => `## ${s.name}\n\n${s.cards.map(c => writeCard({ title: c.title, fields: { id: c.id, about: c.about, practice: c.practice, ...(c.link ? { link: c.link } : {}), done: c.done ? 'yes' : 'no', ...(c.stored ? { stored: 'yes' } : {}) } }, ORDER)).join('\n')}`).join('\n');
   await writeDoc(join(FOLDER, t.id, 'Track.md'), `---
 type: track
 source: ${yaml(t.source)}
@@ -113,6 +114,14 @@ async function trackOfProcess(pid: string): Promise<Track> {
   for (let k = 2; await read(id); k++) id = `${base} ${k}`;
   await write({ id, title, source: isLink(p.link) ? one(p.link).slice(0, 300) : `${p.role} at ${p.company}`, kind: 'topic', summary: '', created: new Date().toISOString(), process: p.id, shown: true, sections: [], done: 0, total: 0 });
   return (await read(id))!;
+}
+
+// A Track made from a posting whose job then went onto the Interviews board: from now on it is the Track of that Process.
+export async function linkTrack(id: string, pid: string) {
+  const t = await track(id);
+  if (!t || t.process || !(await process_(pid))) return;
+  t.process = pid;
+  await write(t);
 }
 
 // What the user typed in the search bar: the link of a job posting, a topic, or the pasted text of a posting.
@@ -185,7 +194,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     if (t.total >= MAX_CARDS) throw new Fail('error.cards_many', { n: MAX_CARDS });
     if (!t.sections.length) t.sections.push({ name: text(d.section, 60) || 'Concepts', cards: [] });
     const s = t.sections[d.section == null || d.section === '' ? 0 : sectionAt(d.section)];
-    s.cards.splice(place(d.to, s.cards.length), 0, { id: newCardId(), title, about: text(d.about, 400), practice: text(d.practice, 300), link: link(d.link), done: false, lesson: null });
+    s.cards.splice(place(d.to, s.cards.length), 0, { id: newCardId(), title, about: text(d.about, 400), practice: text(d.practice, 300), link: link(d.link), done: false, stored: false, lesson: null });
   } else if (op === 'card.change') {
     const { c } = find(d.card);
     if ('title' in d) { const v = text(d.title, 90); if (!v) throw new Fail('error.learn_title'); c.title = v; }
@@ -193,11 +202,31 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     if ('practice' in d) c.practice = text(d.practice, 300);
     if ('link' in d) c.link = link(d.link);
     if ('done' in d) c.done = !!d.done;
+    if ('stored' in d) c.stored = !!d.stored;
   } else if (op === 'card.move') {
     const { s, i, c } = find(d.card);
     const target = t.sections[d.section == null ? t.sections.indexOf(s) : sectionAt(d.section)];
     s.cards.splice(i, 1);
     target.cards.splice(place(d.to, target.cards.length), 0, c);
+  } else if (op === 'card.send') {
+    // to another Track: the Card goes with its tick and its Lesson, into the section of the same name or the one asked for
+    const u = await track(String(d.track ?? ''));
+    if (!u) throw new Fail('error.track_missing');
+    if (u.id === t.id) throw new Fail('error.action');
+    if (u.sections.reduce((n, x) => n + x.cards.length, 0) >= MAX_CARDS) throw new Fail('error.cards_many', { n: MAX_CARDS });
+    const { s, i, c } = find(d.card);
+    const name = text(d.section, 60) || s.name;
+    let target = u.sections.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!target) { if (u.sections.length >= MAX_SECTIONS) target = u.sections[0]; else { target = { name, cards: [] }; u.sections.push(target); } }
+    const taken = new Set(u.sections.flatMap(x => x.cards.map(k => k.id)));
+    let nid = c.id; while (taken.has(nid)) nid = newCardId();
+    if (c.lesson) {
+      await mkdir(join(FOLDER, u.id, 'lessons'), { recursive: true });
+      await rename(join(FOLDER, t.id, 'lessons', c.id), join(FOLDER, u.id, 'lessons', nid));
+    }
+    s.cards.splice(i, 1);
+    target.cards.splice(place(d.to, target.cards.length), 0, { ...c, id: nid });
+    await write(u);
   } else if (op === 'card.remove') {
     const { s, i, c } = find(d.card);
     s.cards.splice(i, 1);
@@ -257,7 +286,7 @@ export async function receiveBreakdown(id: string, data: any): Promise<{ added: 
       if (!title || !key || known.has(key) || t.total + added >= MAX_CARDS) continue;
       if (!target) { if (t.sections.length >= MAX_SECTIONS) break; target = { name, cards: [] }; t.sections.push(target); }
       known.add(key);
-      target.cards.push({ id: newCardId(), title, about: text(c?.about, 400), practice: text(c?.practice, 300), link: '', done: false, lesson: null });
+      target.cards.push({ id: newCardId(), title, about: text(c?.about, 400), practice: text(c?.practice, 300), link: '', done: false, stored: false, lesson: null });
       added++;
     }
   }

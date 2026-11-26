@@ -6,6 +6,17 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **A project idea in the Dossier.** A new section suggests one project to build for the role: a smaller version of
+  what the company itself builds, sized for one person with AI tools in two to six weeks, covering the requirements
+  of the posting, with milestones, the hard part and how to show it.
+- **Cards can be stored and moved to another track.** A Card put away leaves the board and the count and waits in a
+  STORED drawer at the foot of its Track; a Card dragged to another Track (or sent there from its sheet) takes its
+  tick and its Lesson along. Editing, reordering and deleting were already there; their buttons are now always
+  visible on the Card.
+- **A posting link becomes a Process.** A bar on the Processes board takes the link of a job posting: one on
+  Greenhouse, Ashby or Lever is read from the board at once, any other page is read by the agent. Learn asks, each
+  time a link starts a Track, whether to add it to the Interviews board too, and a Track made from a link has a
+  button for it ([ADR 0023](docs/adr/0023-a-posting-link-becomes-a-process.md)).
 - **Jobs from the Interviews board in Learn, and a switch on every track.** Each open Process is listed in Learn;
   switching it on makes its Track and has the agent break the job down into Cards. A Track switched off keeps its
   Cards in the vault and takes them off the board, which now shows every Track that is on, with a field to filter
@@ -70,6 +81,7 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Changed
 
+- The menu order is Home, Interviews, Learn, Planner, Skills, Travel.
 - A new process has six steps, starting with "Applied". The steps of the open process are a list; the prism of steps
   left this screen.
 - One run of the openings routine judges everything that waits, a batch of 250 at a time.

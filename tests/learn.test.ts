@@ -9,7 +9,7 @@ import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } 
 // the skills folder of Claude Code, replaced by a throwaway one before the module reads where it is
 const SKILLS = mkdtempSync(join(tmpdir(), 'aether-skills-'));
 process.env.AETHER_SKILLS_DIR = SKILLS;
-const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs } = await import('../server/learn.ts');
+const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
 const { job, ruleRoot } = await import('../server/agent.ts');
 const { state } = await import('../server/vault.ts');
@@ -117,6 +117,37 @@ describe('every part of a track can be changed', () => {
   });
 });
 
+describe('a card can be kept, put away and moved', () => {
+  test('a stored card stays in the note, off the count, and comes back as it was', async () => {
+    const t = await made(), id = t.sections[0].cards[0].id;
+    await changeTrack(t.id, { op: 'card.change', card: id, done: true });
+    const off = await changeTrack(t.id, { op: 'card.change', card: id, stored: true });
+    expect([off.total, off.done, cardOf(off, id)!.stored]).toEqual([2, 0, true]);
+    expect(read(`Learn/${t.id}/Track.md`)).toContain('- stored: yes');
+    const on = await changeTrack(t.id, { op: 'card.change', card: id, stored: false });
+    expect([on.total, on.done, cardOf(on, id)!.stored]).toEqual([3, 1, false]);
+    expect(read(`Learn/${t.id}/Track.md`)).not.toContain('stored');
+  });
+
+  test('a card goes to another track with its tick and its lesson, into the section of the same name', async () => {
+    const a = await made(), b = await createTrack({ source: 'Kubernetes' });
+    const c = a.sections[0].cards[1];                                                               // "OAuth", in "Security"
+    await changeTrack(a.id, { op: 'card.change', card: c.id, done: true });
+    put(`Learn/${a.id}/lessons/${c.id}/lesson.html`, '<h1>OAuth</h1>');
+    const left = await changeTrack(a.id, { op: 'card.send', card: c.id, track: b.id });
+    expect(titles(left)).toEqual(['Security: Prompt injection', 'Platform: Durable Objects']);
+    const got = (await track(b.id))!;
+    expect(titles(got)).toEqual(['Security: OAuth']);
+    expect([got.sections[0].cards[0].done, !!got.sections[0].cards[0].lesson]).toEqual([true, true]);
+    expect(exists(`Learn/${a.id}/lessons/${c.id}/lesson.html`)).toBe(false);
+    expect(read(`Learn/${b.id}/lessons/${c.id}/lesson.html`)).toBe('<h1>OAuth</h1>');
+    await changeTrack(a.id, { op: 'card.send', card: left.sections[1].cards[0].id, track: b.id, section: 'Security', to: 0 });
+    expect(titles((await track(b.id))!)).toEqual(['Security: Durable Objects, OAuth']);
+    expect(await failure(() => changeTrack(a.id, { op: 'card.send', card: left.sections[0].cards[0].id, track: 'No such track' }))).toBe('error.track_missing');
+    expect(await failure(() => changeTrack(a.id, { op: 'card.send', card: left.sections[0].cards[0].id, track: a.id }))).toBe('error.action');
+  });
+});
+
 describe('the agent in Learn', () => {
   test('the breakdown is a read-only job that names the material and what the track already has', async () => {
     const t = await made();
@@ -203,6 +234,18 @@ describe('a job on the Interviews board becomes a track', () => {
     expect([on.id, on.shown, on.total]).toEqual([t.id, true, 3]);
     expect(read(`Learn/${t.id}/Track.md`)).not.toContain('shown:');
     expect((await made()).shown).toBe(true);                                                        // a track from the bar starts on
+  });
+
+  test('a track made from a posting becomes the track of the process that posting turned into', async () => {
+    const t = await createTrack({ source: POSTING });
+    const p = await createProcess({ company: 'Acme', role: 'Engineer', link: POSTING });
+    await linkTrack(t.id, p.id);
+    expect((await track(t.id))!.process).toBe(p.id);
+    expect((await jobs())[0].track).toBe(t.id);
+    const other = await createProcess({ company: 'Globex', role: 'Engineer' });
+    await linkTrack(t.id, other.id);                                                                // already tied: left as it is
+    await linkTrack(t.id, 'Nobody - Nothing');
+    expect((await track(t.id))!.process).toBe(p.id);
   });
 
   test('the breakdown of a job reads the notes of its process, and searches when there is no posting link', async () => {
