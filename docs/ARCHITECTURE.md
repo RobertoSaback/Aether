@@ -292,6 +292,7 @@ erDiagram
 | `server/routines.ts` | The scheduler, the four routines, the log, Proposals, Notices |
 | `server/skills.ts` | Skill files, the use log, the list of Connections, the Routine a Skill guides |
 | `server/i18n.ts` | Server-side strings in English and Portuguese |
+| `app/assets/airports.js`, `airport-search.js`, `airports.txt` | The airports: the well-known ones with the city they serve, the table of every airport with a code ([OurAirports](https://ourairports.com/data/), public domain), the search over it and the suggestions under a field |
 | `app/assets/interviews.js`, `board.js` | The Interviews screen: the Board of Processes, with its plain functions apart so they can be tested |
 | `app/assets/prism.js` | The prism: Three.js, orthographic isometric camera, wave shader, glow on a second canvas |
 | `app/assets/app.js` | The home screen |
@@ -406,7 +407,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 188 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 189 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it

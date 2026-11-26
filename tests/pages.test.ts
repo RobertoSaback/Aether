@@ -103,6 +103,24 @@ describe('page code that is plain functions', () => {
     g.fetch = real;
   });
 
+  test('an airport is found by its code, its city, its name or its country, the busiest first', async () => {
+    const { parse, find } = await import('../app/assets/airport-search.js') as any;
+    const rows = parse(await Bun.file(join(import.meta.dir, '../app/assets/airports.txt')).text());
+    expect(rows.length).toBeGreaterThan(5000);
+    expect(new Set(rows.map((r: any) => r.code)).size).toBe(rows.length);
+    const codes = (q: string, n = 6, names?: any) => find(rows, q, n, names).map((r: any) => r.code);
+    expect(rows.find((r: any) => r.code === 'CWB')).toMatchObject({ city: 'Curitiba', region: 'Paraná', cc: 'BR' });
+    expect(codes('cwb')).toEqual(['CWB']);
+    expect(codes('curitiba')[0]).toBe('CWB');
+    expect(codes('Sao Paulo').slice(0, 2).sort()).toEqual(['CGH', 'GRU']);          // no accent needed
+    expect(codes('guarulhos')).toContain('GRU');                                    // a word of the airport's name
+    expect(codes('heathrow')[0]).toBe('LHR');
+    expect(codes('gr')).toContain('GRU');                                           // a code being typed
+    expect(codes('brasil', 6, (cc: string) => (cc === 'BR' ? ['Brazil', 'Brasil'] : [cc])).length).toBe(6);
+    expect(codes('')).toEqual([]);
+    expect(codes('zzzzqq')).toEqual([]);
+    expect(parse('bad line\nXX|a|b|c|BR|1|2\nABC|Name|City|Region|BR|x|2\nABC|Name|City|Region|BR|1.5|2')).toHaveLength(1);
+  });
   test('what the agent writes cannot inject markup into the page', () => {
     const html = md('<img src=x onerror=alert(1)> **bold** `<b>` [x](javascript:alert(1)) [ok](https://a.b/c?d="e")');
     expect(html).not.toContain('<img');

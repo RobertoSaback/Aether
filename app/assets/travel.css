@@ -257,3 +257,15 @@
 .travel .map-pill { max-width: 330px; overflow: hidden; text-overflow: ellipsis; }
 .travel .ticket .end b.long { font-size: 17px; letter-spacing: .03em; }
 .travel .c-note { overflow: hidden; text-overflow: ellipsis; }
+
+/* an airport picked from the world table: region and country under the city, and the suggestions under a field */
+.travel .q-end .reg { margin: 3px 0 0 4px; max-width: 150px; font-family: var(--label); font-size: 8px; line-height: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.travel .fld { position: relative; }
+.travel .ap-list { position: absolute; left: 0; top: 60px; width: 322px; z-index: 8; padding: 4px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 6px; background: #0b0b0b; box-shadow: 0 14px 30px rgba(0, 0, 0, .7); }
+.travel .fld.w4 .ap-list { left: auto; right: 0; }
+.travel .ap-list button { display: grid; grid-template-columns: 58px 1fr; column-gap: 8px; align-items: baseline; width: 100%; padding: 6px 8px; border-radius: 4px; text-align: left; }
+.travel .ap-list button.on { background: rgba(241, 231, 211, .09); }
+.travel .ap-list b { grid-row: span 2; align-self: center; font-family: var(--label); font-weight: 300; font-size: 22px; line-height: 26px; letter-spacing: .04em; color: var(--cream); }
+.travel .ap-list span { display: block; margin: 0; font-family: inherit; font-size: 13px; line-height: 16px; letter-spacing: 0; color: var(--cream); overflow: hidden; text-overflow: ellipsis; }
+.travel .ap-list small { font-family: var(--label); font-size: 8px; line-height: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.travel .ap-list i { display: none; }

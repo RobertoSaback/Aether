@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (188 tests, about three seconds); 18 decision records |
+| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (189 tests, about three seconds); 18 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -164,7 +164,8 @@ the panel above the chat folds to its title. The choice is remembered and is the
 
 ![A flight query in reference mode: the route of the selected reference on a world map, the references below it, the ticket and the trip cost](docs/img/travel.png)
 
-1. Fill in a query: origin, one or more destinations, dates, passengers.
+1. Fill in a query: origin, one or more destinations, dates, passengers. Type a city, a country or an airport and
+   pick from the suggestions; the query keeps the airport's code and shows its city, region and country.
 2. **Check prices** builds the Google Flights link for the trip and collects reference prices from public pages.
 3. Select a reference to draw its route on the map and estimate the whole trip: flight, stay and day to day, each part
    with its own source ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)).
@@ -438,7 +439,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-188 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+189 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:

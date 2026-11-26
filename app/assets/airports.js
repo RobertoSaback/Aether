@@ -1,7 +1,9 @@
 // Where the airports are, for the Travel map: the IATA code, the city it serves and its coordinates (longitude, latitude).
-// Only the busiest ones. A Query brings the places of anything that is not here (the agent returns them with the references).
+// The busiest ones are here, with the name of the city they serve; the rest of the world's airports with a code are in
+// airports.txt (from OurAirports, public domain), loaded when the Travel screen opens.
 import { lang } from './i18n.js';
 import { plain } from './common.js';
+import { parse, find } from './airport-search.js';
 
 const AIRPORTS = {
   GRU: ['São Paulo', -46.47, -23.43], CGH: ['São Paulo', -46.66, -23.63], VCP: ['Campinas', -47.13, -23.01], GIG: ['Rio de Janeiro', -43.25, -22.81],
@@ -61,7 +63,61 @@ export function place(text) {
   const raw = String(text || '').trim(), code = raw.toUpperCase();
   let hit = AIRPORTS[code] ? code : null;
   if (!hit && raw.length > 3) { const k = plain(raw); hit = Object.keys(AIRPORTS).find(c => plain(AIRPORTS[c][0]) === k || plain(PT[AIRPORTS[c][0]] || '') === k) || null; }
-  return hit ? { id: raw, city: name(AIRPORTS[hit][0]), lon: AIRPORTS[hit][1], lat: AIRPORTS[hit][2] } : null;
+  if (hit) return { id: raw, city: name(AIRPORTS[hit][0]), lon: AIRPORTS[hit][1], lat: AIRPORTS[hit][2] };
+  const w = BY.get(code);
+  return w ? { id: raw, city: name(w.city) || code, lon: w.lon, lat: w.lat } : null;
+}
+
+/* ---------------- every airport with a code ---------------- */
+let WORLD = [], loading = null;
+const BY = new Map();
+export function loadWorld() {
+  loading ??= fetch('/assets/airports.txt').then(r => (r.ok ? r.text() : '')).then(text => { WORLD = parse(text); for (const a of WORLD) BY.set(a.code, a); }).catch(() => {});
+  return loading;
+}
+const NAMES = {};
+const country = (cc, l = lang) => { try { NAMES[l] ??= new Intl.DisplayNames([l], { type: 'region' }); return NAMES[l].of(cc) || cc; } catch { return cc; } };
+// what shows under a code: the city, then its region and country
+const shown = a => { const city = name(AIRPORTS[a.code]?.[0] || a.city || a.name), nation = country(a.cc); return { code: a.code, airport: a.name, city, region: plain(a.region) === plain(city) ? '' : a.region, country: nation, where: [a.region, nation].filter((v, i) => v && (i || plain(v) !== plain(city))).join(', ') }; };
+export const detail = code => { const a = BY.get(String(code || '').trim().toUpperCase()); return a ? shown(a) : null; };
+export const suggest = (text, limit = 6) => find(WORLD, text, limit, cc => [country(cc, 'en'), country(cc, 'pt'), ...(cc === 'US' ? ['usa', 'eua'] : cc === 'GB' ? ['uk', 'england'] : [])]).map(shown);
+
+// Suggestions under a field while a place is typed. With `several`, only the part after the last comma is looked up.
+export function pickAirports(input, several = false) {
+  const box = document.createElement('div');
+  box.className = 'ap-list'; box.hidden = true;
+  input.after(box);
+  let list = [], at = 0;
+  const part = () => { if (!several) return { before: '', text: input.value.trim() }; const i = Math.max(input.value.lastIndexOf(','), input.value.lastIndexOf(';')) + 1; return { before: input.value.slice(0, i).trim() ? input.value.slice(0, i).trimEnd() + ' ' : '', text: input.value.slice(i).trim() }; };
+  const close = () => { box.hidden = true; list = []; };
+  const mark = () => [...box.children].forEach((c, i) => c.classList.toggle('on', i === at));
+  const take = a => { input.value = part().before + a.code; close(); input.dispatchEvent(new Event('change', { bubbles: true })); };
+  async function draw() {
+    const { text } = part();
+    if (text.length < 2) return close();
+    await loadWorld();
+    if (text !== part().text) return;
+    list = suggest(text); at = 0;
+    if (!list.length) return close();
+    box.replaceChildren(...list.map((a, i) => {
+      const row = document.createElement('button');
+      row.type = 'button'; row.tabIndex = -1; row.title = a.airport;
+      for (const [tag, value] of [['b', a.code], ['span', a.city], ['small', a.where], ['i', a.airport]]) { const e = document.createElement(tag); e.textContent = value; row.append(e); }
+      row.addEventListener('mousedown', e => { e.preventDefault(); take(a); });
+      row.addEventListener('mousemove', () => { if (at !== i) { at = i; mark(); } });
+      return row;
+    }));
+    box.hidden = false; mark();
+  }
+  input.addEventListener('input', draw);
+  input.addEventListener('focus', () => { if (!/^[A-Za-z]{3}$/.test(part().text)) draw(); });
+  input.addEventListener('blur', close);
+  input.addEventListener('keydown', e => {
+    if (box.hidden) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); at = (at + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; mark(); }
+    else if (e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) { e.preventDefault(); take(list[at]); }
+    else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+  });
 }
 // the city of the closest airport in the table: the Planner uses it to name the place the browser detected
 export function nearestCity(lat, lon) {

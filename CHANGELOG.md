@@ -6,6 +6,9 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Airports by name on the Travel form.** Typing a city, a country, an airport or a code in Origin or Destinations
+  suggests airports with their codes; the Query then shows the code with its city, region and country, for any of
+  5,333 airports (table from OurAirports, public domain).
 - **The salary on the card.** A posting that publishes its pay brings it along; otherwise the card shows the typical
   range the dossier found, and the field can be written by hand.
 - **A process can be deleted** from its card or its panel. It goes to the vault's trash folder, and the opening it came
