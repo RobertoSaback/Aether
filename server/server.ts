@@ -16,7 +16,7 @@ import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
-import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState } from './learn.ts';
+import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs } from './learn.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -124,11 +124,11 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
 
   // learn: Tracks of Cards, and the Lesson of a Card
-  if (path === '/api/learn' && method === 'GET') return json({ tracks: await tracks(), skills: await skillState(), models: MODELS });
+  if (path === '/api/learn' && method === 'GET') return json({ tracks: await tracks(), jobs: await jobs(), skills: await skillState(), models: MODELS });
   if (path === '/api/learn/tracks' && method === 'POST') return json(await createTrack(await body()), 201);
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)$/))) {
     if (method === 'PATCH') return json(await changeTrack(id(m[1]), await body()));
-    if (method === 'DELETE') { await removeTrack(id(m[1])); return json({ tracks: await tracks() }); }
+    if (method === 'DELETE') { await removeTrack(id(m[1])); return json({ tracks: await tracks(), jobs: await jobs() }); }
   }
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/breakdown$/)) && method === 'POST') {
     const tid = id(m[1]), tr = await track(tid), d = await body();

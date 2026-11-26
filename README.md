@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,600 lines of server code and 4,900 lines of page code; 2,450 lines of tests (201 tests, about three seconds); 21 decision records |
+| **Size** | About 3,600 lines of server code and 4,900 lines of page code; 2,450 lines of tests (204 tests, about three seconds); 22 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -229,6 +229,11 @@ Paste the link of a job posting (or its text) in the bar at the top, or type a t
 can be changed: rename the track and the sections, edit any field of a card, add cards and sections by hand, drag a
 card to another place or section, tick it when learned, delete what you do not want (it goes to `Learn/.trash`). The
 track is a note, `Learn/<track>/Track.md`, so the same edits can be made in Obsidian.
+
+The jobs on the Interviews board are listed on the left, each with a switch: on, the agent breaks what the job asks
+for down into cards; off, its cards leave the board and stay in the vault. Every track has the same switch, the board
+shows the cards of all the tracks that are on, and a field filters them by a word
+([ADR 0022](docs/adr/0022-a-process-becomes-a-track-by-a-switch.md)).
 
 A card opens a window. **Write the lesson** runs the `lesson` skill installed for Claude Code
 (`~/.claude/skills/lesson`): the agent researches the concept and writes one HTML page, which the window then shows
@@ -463,7 +468,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-201 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+204 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -521,6 +526,7 @@ Each one records the alternatives that were turned down and why.
 | [0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md) | A Tag (primary, secondary) says how often a watched company is looked at and whether it is researched; the research note is written by the server |
 | [0020](docs/adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md) | A lesson is a file the agent writes by following a skill of Claude Code, in a folder of its own and shown sandboxed |
 | [0021](docs/adr/0021-the-look-is-a-choice-of-the-device.md) | The look is a choice of the device: a dark and a light theme as two sets of the same variables, canvases inverted by a filter, and a text size that is a step added to every text; set from `Aa` in the header and kept in the browser |
+| [0022](docs/adr/0022-a-process-becomes-a-track-by-a-switch.md) | Every open Process is listed in Learn and becomes a Track by a switch; every Track has a switch kept in its note, and the board shows the Cards of the Tracks that are on |
 
 ## What was measured
 

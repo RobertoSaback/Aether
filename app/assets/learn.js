@@ -8,9 +8,11 @@ const stage = mount('learn');
 const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
 fitStage(stage);
 
-let data = { tracks: [], skills: { lesson: false, video: false }, models: ['sonnet'] }, cur = null;
+let data = { tracks: [], jobs: [], skills: { lesson: false, video: false }, models: ['sonnet'] };
+let cur = null;      // the Track on the board; none means every Track that is switched on
+let q = '';          // what the Cards on the board are filtered by
 let work = null;      // the job the agent is doing for this screen: { kind: 'breakdown' | 'lesson', track, card, step, said }
-let win = null;       // the Card whose window is open: { card, tab }
+let win = null;       // the Card whose window is open: { track, card, tab }
 let told = null;      // how the last breakdown ended, until the next thing the user does: { track, ok, text }
 const ended = {};     // card id → how its last Lesson job ended: { error, said, cost }
 const MODEL_KEY = 'aether-learn-model';
@@ -23,23 +25,61 @@ const all = tr => tr.sections.flatMap(s => s.cards);
 const host = link => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch { return link; } };
 const sourceText = tr => (tr.kind === 'link' ? host(tr.source) : tr.kind === 'text' ? t('ln.src.text') : tr.source || t('ln.src.hand'));
 const lessonUrl = (tr, c) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}/lesson`;
+const plain = v => String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const byId = id => data.tracks.find(x => x.id === id) || null;
+const visible = () => (cur ? [cur] : data.tracks.filter(x => x.shown));       // the Tracks whose Cards are on the board
 const busyWith = (kind, id) => !!work && work.kind === kind && (kind === 'lesson' ? work.card === id : work.track === id);
 
 /* ---------------- left: the Tracks ---------------- */
 const plist = $('#plist');
+function trackCard(tr, job) {
+  const pct = tr.total ? Math.round((tr.done / tr.total) * 100) : 0, busy = busyWith('breakdown', tr.id);
+  const c = el('div', `pcard tcard${cur && tr.id === cur.id ? ' on' : ''}${busy ? ' busy' : ''}${tr.shown ? '' : ' off'}`,
+    `<div class="t">${esc(tr.title)}</div><div class="d">${esc(job ? job.company : sourceText(tr))}</div>
+     <div class="s">${busy ? t('ln.breaking') : `${tn('ln.cards', tr.total)} · ${t('ln.pct', { n: pct })}`}</div>
+     <i class="bar"><i></i></i><button class="sw${tr.shown ? ' on' : ''}" role="switch" aria-checked="${tr.shown}" title="${esc(t(tr.shown ? 'ln.sw.off' : 'ln.sw.on'))}"><i></i></button>`);
+  $('.bar i', c).style.width = pct + '%';
+  c.addEventListener('click', e => { if (e.target.closest('.sw')) toggle(tr); else open(tr.id); });
+  return c;
+}
 function drawList() {
   plist.innerHTML = '';
-  data.tracks.forEach(tr => {
-    const pct = tr.total ? Math.round((tr.done / tr.total) * 100) : 0, busy = busyWith('breakdown', tr.id);
-    const c = el('div', `pcard tcard${cur && tr.id === cur.id ? ' on' : ''}${busy ? ' busy' : ''}`,
-      `<div class="t">${esc(tr.title)}</div><div class="d">${esc(sourceText(tr))}</div>
-       <div class="s">${busy ? t('ln.breaking') : `${tn('ln.cards', tr.total)} · ${t('ln.pct', { n: pct })}`}</div>
-       <i class="bar"><i></i></i><span class="date">${esc(stamp(tr.created).split(' · ')[0])}</span>`);
-    $('.bar i', c).style.width = pct + '%';
-    c.addEventListener('click', () => open(tr.id));
+  const on = data.tracks.filter(x => x.shown);
+  const every = el('div', `pcard allrow${cur ? '' : ' on'}`, `<div class="t">${t('ln.all')}</div><div class="s">${tn('ln.all.tracks', on.length)} · ${tn('ln.cards', on.reduce((n, x) => n + x.total, 0))}</div>`);
+  every.addEventListener('click', () => open(null));
+  if (data.tracks.length) plist.append(every);
+  // the jobs on the Interviews board come first: a switch turns one into a Track, and takes its Cards off again
+  if (data.jobs.length) plist.append(el('h4', '', t('ln.jobs')));
+  data.jobs.forEach(j => {
+    const tr = j.track && byId(j.track);
+    if (tr) { plist.append(trackCard(tr, j)); return; }
+    const c = el('div', 'pcard tcard jcard off', `<div class="t">${esc(j.role)}</div><div class="d">${esc(j.company)}</div><div class="s">${t(j.link ? 'ln.job.link' : 'ln.job.nolink')}</div>
+      <button class="sw" role="switch" aria-checked="false" title="${esc(t('ln.sw.job'))}"><i></i></button>`);
+    c.addEventListener('click', () => activate(j));
     plist.append(c);
   });
-  if (!data.tracks.length) plist.append(el('div', 'empty', t('ln.tracks.none')));
+  const linked = new Set(data.jobs.map(j => j.track).filter(Boolean)), rest = data.tracks.filter(x => !linked.has(x.id));
+  if (rest.length && data.jobs.length) plist.append(el('h4', '', t('ln.others')));
+  rest.forEach(tr => plist.append(trackCard(tr)));
+  if (!data.tracks.length && !data.jobs.length) plist.append(el('div', 'empty', t('ln.tracks.none')));
+}
+// the switch of a Track: off keeps the note as it is and takes its Cards off the board
+async function toggle(tr) {
+  const was = cur?.id;
+  await change({ op: 'track', shown: !tr.shown }, tr.id);
+  if (was === tr.id && tr.shown) open(null);
+}
+// the switch of a job that has no Track yet: the Track is made, and the agent breaks the job down into Cards
+let starting = false;
+async function activate(j) {
+  if (starting) return;
+  starting = true;
+  try {
+    const tr = await api('learn/tracks', 'POST', { process: j.id });
+    await refresh();
+    if (!tr.total && !work) await breakdown(tr.id);
+  } catch (err) { alert(err.message); }
+  starting = false;
 }
 $('#empty').addEventListener('click', async () => {
   try { const tr = await api('learn/tracks', 'POST', { source: t('ln.track.name') }); put(tr); open(tr.id); rename(); }
@@ -96,9 +136,8 @@ async function breakdown(id, source = '') {
   await refresh();
   if (mine.ok) setTimeout(() => { if (told === mine) { told = null; paintWork(); } }, 9000);     // good news steps aside; an error stays until clicked
 }
-async function writeLesson(id) {
-  if (work || !cur || !data.skills.lesson) return;
-  const track = cur.id;
+async function writeLesson(track, id) {
+  if (work || !byId(track) || !data.skills.lesson) return;
   delete ended[id];
   const r = await follow({ kind: 'lesson', track, card: id }, `learn/tracks/${enc(track)}/cards/${enc(id)}/lesson`, { model });
   ended[id] = { error: r.error, said: r.said, cost: r.cost };
@@ -109,10 +148,10 @@ async function writeLesson(id) {
 // what changes while the agent works: the line under the board's title, and the box in the Card's window
 function paintWork() {
   const status = $('#b-status'), how = $('#how');
-  const breaking = cur && busyWith('breakdown', cur.id), mine = cur && told?.track === cur.id ? told : null;
+  const breaking = work?.kind === 'breakdown' && (!cur || cur.id === work.track), mine = told && (!cur || told.track === cur.id) ? told : null;
   status.hidden = !(breaking || mine); how.hidden = !status.hidden;
   status.className = `status${breaking ? '' : mine?.ok ? ' ok' : ' err'}`;
-  if (breaking) status.textContent = `${t('ln.breaking')} · ${work.step || t('step.thinking')}…`;
+  if (breaking) status.textContent = `${t('ln.breaking')}${cur ? '' : ' · ' + (byId(work.track)?.title || '')} · ${work.step || t('step.thinking')}…`;
   else if (mine) status.textContent = mine.text;
   const box = $('#w-work'), id = win?.card;
   if (!id) return;
@@ -154,36 +193,55 @@ function cardHtml(c) {
     <span class="tools"><button data-a="edit" title="${esc(t('ln.card.edit'))}">✎</button><button data-a="del" title="${esc(t('ln.card.del.tip'))}">×</button></span></div>`;
 }
 function drawBoard() {
-  const tr = cur, top = lanes.scrollTop;
+  const list = visible(), top = lanes.scrollTop, one = !!cur, f = plain(q).trim();
   const title = $('#b-title');
-  if (!title.isContentEditable) title.textContent = tr.title.toUpperCase();
-  const pct = tr.total ? Math.round((tr.done / tr.total) * 100) : 0;
-  $('#b-sub').innerHTML = [tr.kind === 'link' ? `<a href="${esc(tr.source)}" target="_blank" rel="noopener noreferrer">${esc(host(tr.source))} ↗</a>` : esc(sourceText(tr)), esc(tr.summary)].filter(Boolean).join(' &nbsp;·&nbsp; ');
-  $('#b-count').textContent = t('ln.count', { done: tr.done, total: tr.total });
+  if (!title.isContentEditable) title.textContent = one ? cur.title.toUpperCase() : t('ln.all');
+  title.classList.toggle('fixed', !one);
+  const done = list.reduce((n, x) => n + x.done, 0), total = list.reduce((n, x) => n + x.total, 0), pct = total ? Math.round((done / total) * 100) : 0;
+  $('#b-sub').innerHTML = one ? [cur.kind === 'link' ? `<a href="${esc(cur.source)}" target="_blank" rel="noopener noreferrer">${esc(host(cur.source))} ↗</a>` : esc(sourceText(cur)), esc(cur.summary)].filter(Boolean).join(' &nbsp;·&nbsp; ')
+    : `${tn('ln.all.tracks', list.length)} &nbsp;·&nbsp; ${t('ln.all.sub')}`;
+  $('#b-count').textContent = t('ln.count', { done, total });
   $('#b-meter').style.width = pct + '%';
+  $('#b-again').hidden = $('#b-section').hidden = $('#b-del').hidden = !one;
   lanes.innerHTML = '';
-  tr.sections.forEach((s, i) => {
-    const lane = el('div', 'lane', `<div class="lhead">${HEX}<span class="n">${pad2(i + 1)}</span><span class="name" title="${esc(t('ln.rename.tip'))}">${esc(s.name)}</span>
-      <span class="c">${s.cards.filter(c => c.done).length} / ${s.cards.length}</span><i></i>
-      <span class="tools"><button data-a="up" title="${esc(t('ln.section.up'))}">↑</button><button data-a="down" title="${esc(t('ln.section.down'))}">↓</button><button data-a="del" title="${esc(t('ln.section.del'))}">×</button></span></div><div class="grid"></div>`);
-    lane.dataset.section = s.name;
-    const grid = $('.grid', lane);
-    s.cards.forEach(c => {
-      const card = el('div', `lcard${c.done ? ' done' : ''}${win?.card === c.id ? ' on' : ''}`, cardHtml(c));
-      card.dataset.card = c.id; card.draggable = true;
-      grid.append(card);
+  let hits = 0;
+  list.forEach(tr => {
+    if (one && !tr.shown) { lanes.append(el('div', 'none', `<b>${t('ln.off.title')}</b>${t('ln.off.text')}`)); return; }
+    const made = [];
+    tr.sections.forEach((s, i) => {
+      const cards = f ? s.cards.filter(c => plain(`${c.title} ${c.about} ${c.practice} ${s.name} ${tr.title}`).includes(f)) : s.cards;
+      if (f && !cards.length) return;
+      const lane = el('div', 'lane', `<div class="lhead">${HEX}<span class="n">${pad2(i + 1)}</span><span class="name" title="${esc(t('ln.rename.tip'))}">${esc(s.name)}</span>
+        <span class="c">${s.cards.filter(c => c.done).length} / ${s.cards.length}</span><i></i>
+        <span class="tools"><button data-a="up" title="${esc(t('ln.section.up'))}">↑</button><button data-a="down" title="${esc(t('ln.section.down'))}">↓</button><button data-a="del" title="${esc(t('ln.section.del'))}">×</button></span></div><div class="grid"></div>`);
+      lane.dataset.section = s.name; lane.dataset.track = tr.id;
+      const grid = $('.grid', lane);
+      cards.forEach(c => {
+        const card = el('div', `lcard${c.done ? ' done' : ''}${win?.card === c.id && win.track === tr.id ? ' on' : ''}`, cardHtml(c));
+        card.dataset.card = c.id; card.draggable = !f;            // a filtered lane has no true positions to drop on
+        grid.append(card); hits++;
+      });
+      if (!f) grid.append(el('div', 'addcard', t('ln.card.new')));
+      made.push(lane);
     });
-    grid.append(el('div', 'addcard', t('ln.card.new')));
-    lanes.append(lane);
+    if (f && !made.length) return;
+    // every Track that is on, one under the other: each starts with its name, which opens it alone
+    if (!one) {
+      const head = el('div', 'tgroup', `<b>${esc(tr.title)}</b><span>${t('ln.count', { done: tr.done, total: tr.total })}</span><i></i><a class="more">${t('ln.all.open')}</a>`);
+      head.dataset.track = tr.id;
+      lanes.append(head);
+    }
+    lanes.append(...made);
+    if (!tr.sections.length) lanes.append(el('div', one ? 'none' : 'none slim', `<b>${t('ln.none.title')}</b>${t(busyWith('breakdown', tr.id) ? 'ln.none.busy' : one ? 'ln.none.text' : 'ln.none.open')}`));
   });
-  if (!tr.sections.length) {
-    const none = el('div', 'none', `<b>${t('ln.none.title')}</b>${t(busyWith('breakdown', tr.id) ? 'ln.none.busy' : 'ln.none.text')}`);
-    lanes.append(none);
-  }
-  lanes.append(el('div', 'addlane', t('ln.section.add')));
+  if (!one && !list.length) lanes.append(el('div', 'none', `<b>${t('ln.all.none.title')}</b>${t('ln.all.none.text')}`));
+  else if (f && !hits) lanes.append(el('div', 'none', `<b>${t('ln.filter.none')}</b>${esc(q.trim())}`));
+  if (one && cur.shown && !f) lanes.append(el('div', 'addlane', t('ln.section.add')));
   lanes.scrollTop = top;
   paintWork();
 }
+$('#b-filter').addEventListener('input', e => { q = e.target.value; lanes.scrollTop = 0; drawBoard(); });
+$('#b-filter').addEventListener('keydown', e => { if (e.key === 'Escape' && q) { e.stopPropagation(); e.target.value = q = ''; drawBoard(); } });
 
 // One change to the open Track; the server answers with the Track as it now is.
 async function change(op, id = cur?.id) {
@@ -198,13 +256,13 @@ function put(tr) {
   if (cur?.id === tr.id) cur = tr;
   draw();
 }
-const sectionOf = id => cur.sections.find(s => s.cards.some(c => c.id === id));
-const cardOf = id => (cur ? all(cur).find(c => c.id === id) : null);
-async function removeCard(id) {
-  const c = cardOf(id);
+const sectionOf = (tr, id) => tr.sections.find(s => s.cards.some(c => c.id === id));
+const cardOf = (tr, id) => (tr ? all(tr).find(c => c.id === id) : null) || null;
+async function removeCard(track, id) {
+  const c = cardOf(byId(track), id);
   if (!c || (c.lesson && !confirm(t('ln.confirm.card', { name: c.title })))) return;
-  if (win?.card === id) win = null;
-  await change({ op: 'card.remove', card: id });
+  if (win?.card === id && win.track === track) win = null;
+  await change({ op: 'card.remove', card: id }, track);
 }
 function addSection() {
   const row = $('.addlane', lanes);
@@ -215,17 +273,17 @@ function addSection() {
 }
 function addCard(tile) {
   if ($('input', tile)) return;
-  const section = tile.closest('.lane').dataset.section, box = el('input');
+  const { section, track } = tile.closest('.lane').dataset, box = el('input');
   box.maxLength = 90; box.placeholder = t('ln.card.name');
   tile.textContent = ''; tile.append(box); box.focus();
   let sent = false;
   const done = async ok => {
     if (sent) return; sent = true;
-    const title = box.value.trim(), before = new Set(all(cur).map(c => c.id));
+    const title = box.value.trim(), before = new Set(all(byId(track)).map(c => c.id));
     if (!ok || !title) { draw(); return; }
-    const tr = await change({ op: 'card.add', section, title });
+    const tr = await change({ op: 'card.add', section, title }, track);
     const made = tr && all(tr).find(c => !before.has(c.id));
-    if (made) openSheet(made.id);                              // straight to the rest of its fields
+    if (made) openSheet(track, made.id);                              // straight to the rest of its fields
   };
   box.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
   box.addEventListener('blur', () => done(true));
@@ -234,37 +292,39 @@ function addCard(tile) {
 lanes.addEventListener('click', e => {
   const at = s => e.target.closest(s);
   if (at('a.ext') || at('[contenteditable="plaintext-only"]') || at('input')) return;
-  const card = at('.lcard'), lane = at('.lane'), a = at('[data-a]')?.dataset.a;
-  if (card) {
+  const card = at('.lcard'), lane = at('.lane'), a = at('[data-a]')?.dataset.a, track = lane?.dataset.track, tr = byId(track);
+  if (at('.tgroup')) open(at('.tgroup').dataset.track);
+  else if (card) {
     const id = card.dataset.card;
-    if (at('.tick')) change({ op: 'card.change', card: id, done: !card.classList.contains('done') });
-    else if (a === 'edit') openSheet(id);
-    else if (a === 'del') removeCard(id);
-    else openWin(id);
+    if (at('.tick')) change({ op: 'card.change', card: id, done: !card.classList.contains('done') }, track);
+    else if (a === 'edit') openSheet(track, id);
+    else if (a === 'del') removeCard(track, id);
+    else openWin(track, id);
   } else if (at('.addcard')) addCard(at('.addcard'));
   else if (at('.addlane')) addSection();
-  else if (lane && at('.lhead')) {
-    const name = lane.dataset.section, i = cur.sections.findIndex(s => s.name === name), s = cur.sections[i];
-    if (a === 'up' && i > 0) change({ op: 'section.move', section: name, to: i - 1 });
-    else if (a === 'down' && i < cur.sections.length - 1) change({ op: 'section.move', section: name, to: i + 1 });
-    else if (a === 'del') { if (!s.cards.length || confirm(t('ln.confirm.section', { name, n: s.cards.length }))) change({ op: 'section.remove', section: name }); }
-    else if (at('.name')) edit(at('.name'), v => change({ op: 'section.change', section: name, name: v }));
+  else if (lane && tr && at('.lhead')) {
+    const name = lane.dataset.section, i = tr.sections.findIndex(s => s.name === name), s = tr.sections[i];
+    if (a === 'up' && i > 0) change({ op: 'section.move', section: name, to: i - 1 }, track);
+    else if (a === 'down' && i < tr.sections.length - 1) change({ op: 'section.move', section: name, to: i + 1 }, track);
+    else if (a === 'del') { if (!s.cards.length || confirm(t('ln.confirm.section', { name, n: s.cards.length }))) change({ op: 'section.remove', section: name }, track); }
+    else if (at('.name')) edit(at('.name'), v => change({ op: 'section.change', section: name, name: v }, track));
   }
 });
 
 // a Card is moved by dragging it: onto another Card (before or after it) or into a section
-let drag = null;
+let drag = null, dragTrack = null;      // a Card moves inside its own Track
 const clearMarks = () => lanes.querySelectorAll('.before, .after, .into, .drag').forEach(n => n.classList.remove('before', 'after', 'into', 'drag'));
 const firstHalf = (e, node) => { const r = node.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; };
 lanes.addEventListener('dragstart', e => {
   const c = e.target.closest?.('.lcard');
   if (!c) return;
-  drag = c.dataset.card; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag);
+  drag = c.dataset.card; dragTrack = c.closest('.lane').dataset.track; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag);
   requestAnimationFrame(() => c.classList.add('drag'));
 });
 lanes.addEventListener('dragend', () => { drag = null; clearMarks(); });
+const home = e => { const lane = drag && e.target.closest?.('.lane'); return lane && lane.dataset.track === dragTrack ? lane : null; };
 lanes.addEventListener('dragover', e => {
-  const lane = drag && e.target.closest?.('.lane');
+  const lane = home(e);
   if (!lane) return;
   e.preventDefault(); e.dataTransfer.dropEffect = 'move';
   const over = e.target.closest('.lcard'), dragged = lanes.querySelector('.drag');
@@ -273,14 +333,14 @@ lanes.addEventListener('dragover', e => {
   else if (!over) $('.grid', lane).classList.add('into');
 });
 lanes.addEventListener('drop', e => {
-  const lane = drag && e.target.closest?.('.lane');
+  const lane = home(e);
   if (!lane) return;
   e.preventDefault();
   const ids = [...lane.querySelectorAll('.lcard')].map(x => x.dataset.card).filter(id => id !== drag);
   const over = e.target.closest('.lcard');
   const to = over && over.dataset.card !== drag ? ids.indexOf(over.dataset.card) + (firstHalf(e, over) ? 0 : 1) : ids.length;
   const card = drag; drag = null; clearMarks();
-  change({ op: 'card.move', card, section: lane.dataset.section, to });
+  change({ op: 'card.move', card, section: lane.dataset.section, to }, lane.dataset.track);
 });
 
 // the title is shown in capitals and edited as it was written
@@ -295,44 +355,44 @@ $('#b-section').addEventListener('click', () => { lanes.scrollTop = lanes.scroll
 $('#b-again').addEventListener('click', () => { if (cur && !work) breakdown(cur.id); });
 $('#b-del').addEventListener('click', async () => {
   if (!cur || busyWith('breakdown', cur.id) || !confirm(t('ln.confirm.track', { name: cur.title }))) return;
-  try { data.tracks = (await api('learn/tracks/' + enc(cur.id), 'DELETE')).tracks; win = null; cur = null; open(data.tracks[0]?.id); }
+  try { const r = await api('learn/tracks/' + enc(cur.id), 'DELETE'); data.tracks = r.tracks; data.jobs = r.jobs; win = null; open(null); }
   catch (err) { alert(err.message); }
 });
 
 /* ---------------- a Card, field by field ---------------- */
 const sheet = $('#sheet'), cform = $('#cform'), F = cform.elements;
 let sheetCard = null;
-function openSheet(id) {
-  const c = cardOf(id);
+function openSheet(track, id) {
+  const tr = byId(track), c = cardOf(tr, id);
   if (!c) return;
-  sheetCard = id;
+  sheetCard = { track, id };
   F.title.value = c.title; F.about.value = c.about; F.practice.value = c.practice; F.link.value = c.link;
-  F.section.innerHTML = cur.sections.map(s => `<option${s === sectionOf(id) ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  F.section.innerHTML = tr.sections.map(s => `<option${s === sectionOf(tr, id) ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
   sheet.hidden = false; F.title.focus();
 }
 const closeSheet = () => { sheet.hidden = true; sheetCard = null; };
 $('#c-cancel').addEventListener('click', closeSheet);
 sheet.addEventListener('mousedown', e => { if (e.target === sheet) closeSheet(); });
-$('#c-del').addEventListener('click', () => { const id = sheetCard; closeSheet(); removeCard(id); });
+$('#c-del').addEventListener('click', () => { const at = sheetCard; closeSheet(); removeCard(at.track, at.id); });
 cform.addEventListener('submit', async e => {
   e.preventDefault();
-  const id = sheetCard, from = sectionOf(id)?.name, to = F.section.value;
+  const { track, id } = sheetCard, from = sectionOf(byId(track), id)?.name, to = F.section.value;
   const d = { op: 'card.change', card: id, title: F.title.value, about: F.about.value, practice: F.practice.value, link: F.link.value.trim() };
   closeSheet();
-  if ((await change(d)) && to && to !== from) await change({ op: 'card.move', card: id, section: to });
+  if ((await change(d, track)) && to && to !== from) await change({ op: 'card.move', card: id, section: to }, track);
 });
 
 /* ---------------- the window of a Card: its Lesson, and the place kept for the video ---------------- */
 const lwin = $('#lwin'), view = $('#w-view');
-function openWin(id, tab = 'lesson') { win = { card: id, tab }; draw(); }
+function openWin(track, id, tab = 'lesson') { win = { track, card: id, tab }; draw(); }
 function closeWin() { win = null; draw(); }
 function drawWin() {
-  const c = win && cur ? cardOf(win.card) : null;
+  const tr = win && byId(win.track), c = tr ? cardOf(tr, win.card) : null;
   if (!c) { win = null; lwin.hidden = true; view.dataset.key = ''; view.innerHTML = ''; return; }
   lwin.hidden = false;
-  const list = all(cur), i = list.indexOf(c), writing = busyWith('lesson', c.id), video = win.tab === 'video';
+  const list = all(tr), i = list.indexOf(c), writing = busyWith('lesson', c.id), video = win.tab === 'video';
   $('#w-title').textContent = c.title.toUpperCase();
-  $('#w-sub').textContent = `${sectionOf(c.id).name} · ${cur.title} · ${i + 1} / ${list.length}`;
+  $('#w-sub').textContent = `${sectionOf(tr, c.id).name} · ${tr.title} · ${i + 1} / ${list.length}`;
   $('#w-tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === win.tab));
   if (!data.models.includes(model)) model = data.models[0];
   $('#w-model').textContent = model;
@@ -340,7 +400,7 @@ function drawWin() {
   go.disabled = writing; go.classList.toggle('off', !writing && (!!work || !data.skills.lesson));
   go.innerHTML = t(writing ? 'ln.lesson.writing' : c.lesson ? 'ln.lesson.again' : 'ln.lesson.write');
   go.hidden = $('#w-model').hidden = video;
-  const tab = $('#w-tab'); tab.hidden = video || !c.lesson; tab.href = lessonUrl(cur, c);
+  const tab = $('#w-tab'); tab.hidden = video || !c.lesson; tab.href = lessonUrl(tr, c);
   $('#w-prev').disabled = i <= 0; $('#w-next').disabled = i >= list.length - 1;
   $('#w-info').innerHTML = `<div class="lab">${t('ln.f.about')}</div><p>${esc(c.about) || `<span class="small">${t('ln.nothing')}</span>`}</p>
     <div class="lab">${t('ln.f.practice')}</div><p>${esc(c.practice) || `<span class="small">${t('ln.nothing')}</span>`}</p>
@@ -348,7 +408,7 @@ function drawWin() {
     <button type="button" class="mark${c.done ? ' on' : ''}" id="w-done"><i></i>${t(c.done ? 'ln.win.learned' : 'ln.win.learn')}</button>
     <p class="small">${c.lesson ? t('ln.lesson.at', { date: stamp(c.lesson) }) : t('ln.lesson.never')}</p>`;
   // the page of the Lesson is rebuilt only when it is another one: a redraw must not reload what is being read
-  const key = video ? `video ${data.skills.video}` : c.lesson ? `${c.id} ${c.lesson}` : `none ${c.id} ${writing} ${!!work} ${data.skills.lesson}`;
+  const key = video ? `video ${data.skills.video}` : c.lesson ? `${tr.id} ${c.id} ${c.lesson}` : `none ${c.id} ${writing} ${!!work} ${data.skills.lesson}`;
   if (view.dataset.key !== key) {
     view.dataset.key = key;
     if (video) view.innerHTML = `<div class="lnone"><div class="frame">${PLAY}<span class="seal${data.skills.video ? '' : ' warn'}">${t(data.skills.video ? 'ln.video.installed' : 'ln.video.missing')}</span></div>
@@ -358,7 +418,7 @@ function drawWin() {
       // The file the agent wrote runs with an origin of its own and cannot reach Aether: the server sends it with a
       // "sandbox" policy, which also holds when it is opened in a tab (docs/adr/0020).
       const frame = el('iframe');
-      frame.referrerPolicy = 'no-referrer'; frame.title = c.title; frame.src = `${lessonUrl(cur, c)}?v=${Date.parse(c.lesson)}`;
+      frame.referrerPolicy = 'no-referrer'; frame.title = c.title; frame.src = `${lessonUrl(tr, c)}?v=${Date.parse(c.lesson)}`;
       view.append(frame);
     } else view.innerHTML = `<div class="lnone"><b>${t(writing ? 'ln.lesson.writing' : 'ln.lesson.none')}</b>${t(writing ? 'ln.lesson.wait' : 'ln.lesson.what')}
       ${data.skills.lesson ? `<br><button type="button" class="solid" id="w-go2"${writing || work ? ' disabled' : ''}>${t(writing ? 'ln.lesson.writing' : work ? 'ln.seek.busy' : 'ln.lesson.write')}</button>` : `<p class="warn">${t('ln.lesson.noskill')}</p>`}</div>`;
@@ -367,14 +427,14 @@ function drawWin() {
 }
 lwin.addEventListener('mousedown', e => { if (e.target === lwin) closeWin(); });
 lwin.addEventListener('click', e => {
-  const at = s => e.target.closest(s), c = win && cardOf(win.card);
+  const at = s => e.target.closest(s), tr = win && byId(win.track), c = tr && cardOf(tr, win.card);
   if (!c) return;
   if (at('#w-close')) closeWin();
   else if (at('[data-tab]')) { win.tab = at('[data-tab]').dataset.tab; drawWin(); }
-  else if (at('#w-go') || at('#w-go2')) { if (!c.lesson || confirm(t('ln.confirm.again'))) writeLesson(c.id); }
+  else if (at('#w-go') || at('#w-go2')) { if (!c.lesson || confirm(t('ln.confirm.again'))) writeLesson(tr.id, c.id); }
   else if (at('#w-model')) { model = data.models[(data.models.indexOf(model) + 1) % data.models.length]; try { localStorage.setItem(MODEL_KEY, model); } catch {} drawWin(); }
-  else if (at('#w-done')) change({ op: 'card.change', card: c.id, done: !c.done });
-  else if (at('#w-prev') || at('#w-next')) { const list = all(cur), n = list[list.indexOf(c) + (at('#w-next') ? 1 : -1)]; if (n) openWin(n.id, win.tab); }
+  else if (at('#w-done')) change({ op: 'card.change', card: c.id, done: !c.done }, tr.id);
+  else if (at('#w-prev') || at('#w-next')) { const list = all(tr), n = list[list.indexOf(c) + (at('#w-next') ? 1 : -1)]; if (n) openWin(tr.id, n.id, win.tab); }
 });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !stage.isConnected || $('[contenteditable="plaintext-only"]')) return;
@@ -383,24 +443,26 @@ addEventListener('keydown', e => {
 
 /* ---------------- loading ---------------- */
 function draw() {
-  stage.classList.toggle('open', !!cur);
+  stage.classList.toggle('open', !!data.tracks.length);
   drawList(); drawSeek();
-  if (cur) drawBoard();
+  if (data.tracks.length) drawBoard();
   drawWin();
 }
+// a Track alone on the board, or with no id every Track that is switched on
 function open(id) {
-  cur = data.tracks.find(x => x.id === id) || data.tracks[0] || null;
-  if (win && !(cur && cardOf(win.card))) win = null;
+  cur = byId(id);
+  if (win && !byId(win.track)) win = null;
   history.replaceState(null, '', location.pathname + (cur ? '#' + enc(cur.id) : ''));
   lanes.scrollTop = 0;
   draw();
 }
 async function refresh(id) {
   try {
-    data = await api('learn');
+    const first = !data.loaded;
+    data = { ...(await api('learn')), loaded: true };
     conn(true);
-    const want = id || cur?.id || decodeURIComponent(location.hash.slice(1));
-    cur = data.tracks.find(x => x.id === want) || data.tracks[0] || null;
+    const want = id || cur?.id || (first ? decodeURIComponent(location.hash.slice(1)) : '');
+    cur = byId(want);
     draw();
   } catch { conn(false); }
 }
@@ -409,6 +471,6 @@ onVaultChange(() => { if (!editing()) refresh(); }, 600, stage);
 // called by the router each time this screen is put on the stage; "learn#id" opens that Track
 export function show({ hash }) {
   if (hash && hash !== cur?.id && data.tracks.some(x => x.id === hash)) open(hash);
-  else if (cur) history.replaceState(null, '', location.pathname + '#' + enc(cur.id));
+  else history.replaceState(null, '', location.pathname + (cur ? '#' + enc(cur.id) : ''));
 }
 export const aether = { refresh, get data() { return data; }, get cur() { return cur; }, get work() { return work; }, get win() { return win; } };
