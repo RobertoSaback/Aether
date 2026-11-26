@@ -102,10 +102,13 @@ seek.addEventListener('submit', async e => {
   if (!source || work) return;
   try {
     const target = into === 'cur' && cur ? cur : null;
+    // a posting that starts a Track may also go onto the Interviews board: asked every time, never assumed
+    const also = !target && /^https?:\/\/\S+$/.test(source) && confirm(t('ln.toint.ask'));
     const tr = target || await api('learn/tracks', 'POST', { source });
     if (!target) { put(tr); open(tr.id); }
     input.value = '';
     await breakdown(tr.id, target ? source : '');
+    if (also) await toInterviews(tr.id, source);
   } catch (err) { alert(err.message); }
 });
 
@@ -117,11 +120,12 @@ async function follow(job, url, body) {
   try {
     const r = await fetch('/api/' + url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error((await r.json()).error);
-    await readStream(r, ev => {
+    if ((r.headers.get('content-type') || '').includes('application/json')) mine.process = (await r.json()).process?.id || '';     // answered at once, with no agent
+    else await readStream(r, ev => {
       if (ev.type === 'text') mine.said += ev.delta;
       else if (ev.type === 'step') { const a = label('step', ev.action); mine.step = ev.target ? `${a}: ${ev.target}` : a; }
       else if (ev.type === 'error') mine.error = ev.text;
-      else if (ev.type === 'done') { mine.cost = ev.cost; mine.added = ev.added || 0; }
+      else if (ev.type === 'done') { mine.cost = ev.cost; mine.added = ev.added || 0; mine.process = ev.process || ''; }
       paintWork();
     });
   } catch (e) { mine.error = e.message || t('err.server'); }
@@ -136,6 +140,15 @@ async function breakdown(id, source = '') {
   await refresh();
   if (mine.ok) setTimeout(() => { if (told === mine) { told = null; paintWork(); } }, 9000);     // good news steps aside; an error stays until clicked
 }
+// The posting a Track was made from goes onto the Interviews board as a Process, and the Track becomes that Process's.
+async function toInterviews(id, link) {
+  if (work) return;
+  const before = told;
+  const r = await follow({ kind: 'posting', track: id }, 'processes/link', { link, track: id });
+  const mine = told = { track: id, ok: !r.error && !!r.process, text: r.error || (r.process ? t('ln.toint.done', { name: r.process }) : t('err.server')) };
+  await refresh();
+  if (mine.ok) setTimeout(() => { if (told === mine) { told = before?.ok === false ? before : null; paintWork(); } }, 9000);
+}
 async function writeLesson(track, id) {
   if (work || !byId(track) || !data.skills.lesson) return;
   delete ended[id];
@@ -148,10 +161,10 @@ async function writeLesson(track, id) {
 // what changes while the agent works: the line under the board's title, and the box in the Card's window
 function paintWork() {
   const status = $('#b-status'), how = $('#how');
-  const breaking = work?.kind === 'breakdown' && (!cur || cur.id === work.track), mine = told && (!cur || told.track === cur.id) ? told : null;
+  const breaking = (work?.kind === 'breakdown' || work?.kind === 'posting') && (!cur || cur.id === work.track), mine = told && (!cur || told.track === cur.id) ? told : null;
   status.hidden = !(breaking || mine); how.hidden = !status.hidden;
   status.className = `status${breaking ? '' : mine?.ok ? ' ok' : ' err'}`;
-  if (breaking) status.textContent = `${t('ln.breaking')}${cur ? '' : ' · ' + (byId(work.track)?.title || '')} · ${work.step || t('step.thinking')}…`;
+  if (breaking) status.textContent = `${t(work.kind === 'posting' ? 'ln.toint.busy' : 'ln.breaking')}${cur ? '' : ' · ' + (byId(work.track)?.title || '')} · ${work.step || t('step.thinking')}…`;
   else if (mine) status.textContent = mine.text;
   const box = $('#w-work'), id = win?.card;
   if (!id) return;
@@ -203,6 +216,7 @@ function drawBoard() {
   $('#b-count').textContent = t('ln.count', { done, total });
   $('#b-meter').style.width = pct + '%';
   $('#b-again').hidden = $('#b-section').hidden = $('#b-del').hidden = !one;
+  $('#b-toint').hidden = !(one && cur.kind === 'link' && !cur.process);
   lanes.innerHTML = '';
   let hits = 0;
   list.forEach(tr => {
@@ -353,6 +367,7 @@ function rename() {
 $('#b-title').addEventListener('click', rename);
 $('#b-section').addEventListener('click', () => { lanes.scrollTop = lanes.scrollHeight; addSection(); });
 $('#b-again').addEventListener('click', () => { if (cur && !work) breakdown(cur.id); });
+$('#b-toint').addEventListener('click', () => { if (cur && !work && confirm(t('ln.toint.ask'))) toInterviews(cur.id, cur.source); });
 $('#b-del').addEventListener('click', async () => {
   if (!cur || busyWith('breakdown', cur.id) || !confirm(t('ln.confirm.track', { name: cur.title }))) return;
   try { const r = await api('learn/tracks/' + enc(cur.id), 'DELETE'); data.tracks = r.tracks; data.jobs = r.jobs; win = null; open(null); }

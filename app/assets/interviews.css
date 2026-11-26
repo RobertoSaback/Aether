@@ -382,3 +382,12 @@ input[type="datetime-local"] { }
 .tags .lrow .x { flex: none; width: 17px; height: 17px; font-size: calc(13px + var(--ts2)); line-height: calc(15px + var(--ts)); color: var(--dim); border-radius: 3px; }
 .tags .lrow .x:hover { color: var(--red); background: rgb(var(--red-c) / .12); }
 .tags .lrow.paused .nm, .tags .lrow.paused small { opacity: .5; }
+
+/* the link of a posting, pasted on the board: it becomes a Process */
+.plink { right: 132px; top: 12px; width: 330px; height: 26px; display: flex; gap: 6px; }
+.plink input { flex: 1; min-width: 0; height: 26px; padding: 0 9px; box-sizing: border-box; border: 1px solid var(--line-soft); border-radius: 4px; font-size: calc(11px + var(--ts2)); color: var(--cream); }
+.plink input:focus { border-color: var(--cream); }
+.plink input::placeholder { color: var(--dim); }
+.plink button { flex: none; height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; font-family: var(--label); font-size: calc(8px + var(--ts2)); letter-spacing: .16em; color: var(--cream); transition: border-color .2s, background .2s; }
+.plink button:hover { border-color: var(--cream); background: rgb(var(--cream-c) / .08); }
+.plink.busy button { color: var(--red); border-color: var(--red); animation: blink 1.4s infinite; }

@@ -115,6 +115,14 @@ async function trackOfProcess(pid: string): Promise<Track> {
   return (await read(id))!;
 }
 
+// A Track made from a posting whose job then went onto the Interviews board: from now on it is the Track of that Process.
+export async function linkTrack(id: string, pid: string) {
+  const t = await track(id);
+  if (!t || t.process || !(await process_(pid))) return;
+  t.process = pid;
+  await write(t);
+}
+
 // What the user typed in the search bar: the link of a job posting, a topic, or the pasted text of a posting.
 export async function createTrack(d: any): Promise<Track> {
   if (d?.process) return trackOfProcess(String(d.process));

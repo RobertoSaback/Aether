@@ -9,7 +9,7 @@ import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } 
 // the skills folder of Claude Code, replaced by a throwaway one before the module reads where it is
 const SKILLS = mkdtempSync(join(tmpdir(), 'aether-skills-'));
 process.env.AETHER_SKILLS_DIR = SKILLS;
-const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs } = await import('../server/learn.ts');
+const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
 const { job } = await import('../server/agent.ts');
 const { state } = await import('../server/vault.ts');
@@ -203,6 +203,18 @@ describe('a job on the Interviews board becomes a track', () => {
     expect([on.id, on.shown, on.total]).toEqual([t.id, true, 3]);
     expect(read(`Learn/${t.id}/Track.md`)).not.toContain('shown:');
     expect((await made()).shown).toBe(true);                                                        // a track from the bar starts on
+  });
+
+  test('a track made from a posting becomes the track of the process that posting turned into', async () => {
+    const t = await createTrack({ source: POSTING });
+    const p = await createProcess({ company: 'Acme', role: 'Engineer', link: POSTING });
+    await linkTrack(t.id, p.id);
+    expect((await track(t.id))!.process).toBe(p.id);
+    expect((await jobs())[0].track).toBe(t.id);
+    const other = await createProcess({ company: 'Globex', role: 'Engineer' });
+    await linkTrack(t.id, other.id);                                                                // already tied: left as it is
+    await linkTrack(t.id, 'Nobody - Nothing');
+    expect((await track(t.id))!.process).toBe(p.id);
   });
 
   test('the breakdown of a job reads the notes of its process, and searches when there is no posting link', async () => {

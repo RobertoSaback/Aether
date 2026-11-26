@@ -44,7 +44,7 @@ describe('two languages', () => {
 describe('the pages hang together', () => {
   test('every menu item leads to a page, and no page is left out of the menu', () => {
     const items = [...src('assets/menu.js').matchAll(/\['([a-z./]+)', 'nav\.[a-z]+'/g)].map(m => m[1]);
-    expect(items).toEqual(['./', 'interviews', 'travel', 'planner', 'skills', 'learn']);
+    expect(items).toEqual(['./', 'interviews', 'learn', 'planner', 'skills', 'travel']);
     for (const href of items) expect(existsSync(join(APP, 'screens', (href === './' ? 'home' : href) + '.html'))).toBe(true);
     expect(screens.sort()).toEqual(['screens/home.html', 'screens/interviews.html', 'screens/learn.html', 'screens/planner.html', 'screens/skills.html', 'screens/travel.html']);
     expect(readdirSync(APP).filter(n => n.endsWith('.html'))).toEqual(['index.html']);                // one page, not six

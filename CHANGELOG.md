@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **A posting link becomes a Process.** A bar on the Processes board takes the link of a job posting: one on
+  Greenhouse, Ashby or Lever is read from the board at once, any other page is read by the agent. Learn asks, each
+  time a link starts a Track, whether to add it to the Interviews board too, and a Track made from a link has a
+  button for it ([ADR 0023](docs/adr/0023-a-posting-link-becomes-a-process.md)).
 - **Jobs from the Interviews board in Learn, and a switch on every track.** Each open Process is listed in Learn;
   switching it on makes its Track and has the agent break the job down into Cards. A Track switched off keeps its
   Cards in the vault and takes them off the board, which now shows every Track that is on, with a field to filter
@@ -70,6 +74,7 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Changed
 
+- The menu order is Home, Interviews, Learn, Planner, Skills, Travel.
 - A new process has six steps, starting with "Applied". The steps of the open process are a list; the prism of steps
   left this screen.
 - One run of the openings routine judges everything that waits, a batch of 250 at a time.
