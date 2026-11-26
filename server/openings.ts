@@ -277,7 +277,7 @@ export async function panel() {
   const all = await openings(), { list, viewed, rules } = await watchDoc();
   const after = (iso: string, days: number) => (iso ? new Date(new Date(iso).getTime() + days * 864e5).toISOString() : new Date().toISOString());
   const watched = await Promise.all(list.map(async w => ({ ...w, reviewed: reviewed(w, rules), nextRead: w.state === 'active' && w.source ? after(w.read, w.tag ? daysBetween(ruleFor(w, rules)) : 3) : '', nextResearch: reviewed(w, rules) ? after(w.researched, daysBetween(ruleFor(w, rules))) : '', research: await load(researchOf(w.company)).then(raw => (raw === null ? null : split(raw).body.trim())) })));
-  return { watches: watched, tags: rules.map(r => ({ ...r, days: daysBetween(r) })), sections: SECTIONS.filter(k => k !== 'preparation'), openings: all.filter(o => o.fit !== 'low' || o.state !== 'new'), hidden: all.filter(o => o.fit === 'low' && o.state === 'new').length, waiting: all.filter(o => !o.fit).length, viewed, sources: Object.keys(SOURCES), resume: (await load(RESUME)) !== null };
+  return { watches: watched, tags: rules.map(r => ({ ...r, days: daysBetween(r) })), sections: SECTIONS.filter(k => k !== 'preparation' && k !== 'project'), openings: all.filter(o => o.fit !== 'low' || o.state !== 'new'), hidden: all.filter(o => o.fit === 'low' && o.state === 'new').length, waiting: all.filter(o => !o.fit).length, viewed, sources: Object.keys(SOURCES), resume: (await load(RESUME)) !== null };
 }
 
 async function find(company: string, id: string) {

@@ -215,7 +215,7 @@ export async function agenda() {
 
 // The request the agent gets to build or update the dossier of a process.
 // The parts of a Dossier, by the key a Tag uses to leave one out.
-export const SECTIONS = ['company', 'news', 'people', 'candidates', 'salary', 'questions', 'ask', 'preparation'];
+export const SECTIONS = ['company', 'news', 'people', 'candidates', 'salary', 'questions', 'ask', 'project', 'preparation'];
 export type Wish = { skip: string[]; focus: string };
 export function dossierPrompt(p: Process, lang: Lang, instructions = '', wish: Wish = { skip: [], focus: '' }): string {
   const cur = p.current >= 0 ? p.steps[p.current] : null;
@@ -234,6 +234,15 @@ The first line is exactly "Typical: " followed by the typical range for this rol
 5 to 8 questions for the current step (${cur ? cur.name : 'general'}), each with a hint for the answer that uses what is in the user's notes when there is something.`],
     ['ask', `## Questions to ask
 3 to 5 good questions for the user to ask this company.`],
+    ['project', `## Project idea
+One project the user could build to impress whoever interviews for this role. It is your suggestion; the facts it leans on about the company and the posting still need their source. Start from what this company's own product does and shrink it to what one person can build at home with AI coding tools in two to six weeks: a smaller version of a real problem this team has. Not a tutorial app, a to-do list or a clone of a famous product: it has to hold a reviewer's attention. It must use every main requirement of the job posting${p.link ? '' : ' (there is no link to the posting: use what this role at this company usually asks, and say that you did)'}. Write, in this order:
+- the name of the project and one sentence saying what it is;
+- **Why it lands:** what about this company and this role it speaks to;
+- **Covers:** the requirements of the posting, each with the part of the project that shows it;
+- **Scope:** 4 to 6 milestones, the first one working within a week, and a rough time for the whole;
+- **The hard part:** the one or two things that make it more than a demo (real data, scale, correctness, evaluation, a failure it has to survive) and how to show they work;
+- **How to show it:** what the interviewer sees in two minutes (the repository, a short written decision, a demo).
+When a note of the Vault shows a project of the user that could grow into this, build on it and name it as [[Title]].`],
     ['preparation', `## Preparation
 A short list of "- [ ]" tasks for before the next step.`],
   ];

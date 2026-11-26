@@ -11,6 +11,7 @@ fitStage(stage);
 let data = { tracks: [], jobs: [], skills: { lesson: false, video: false }, models: ['sonnet'] };
 let cur = null;      // the Track on the board; none means every Track that is switched on
 let q = '';          // what the Cards on the board are filtered by
+const shelf = new Set();   // the Tracks whose stored Cards are shown
 let work = null;      // the job the agent is doing for this screen: { kind: 'breakdown' | 'lesson', track, card, step, said }
 let win = null;       // the Card whose window is open: { track, card, tab }
 let told = null;      // how the last breakdown ended, until the next thing the user does: { track, ok, text }
@@ -203,7 +204,7 @@ function cardHtml(c) {
     <div class="t">${esc(c.title)}</div>${c.about ? `<div class="d">${esc(c.about)}</div>` : ''}${c.practice ? `<div class="p">${esc(c.practice)}</div>` : ''}
     ${c.link ? `<a class="ext" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(host(c.link))} ↗</a>` : ''}
     <div class="foot"><button class="go${writing ? ' busy' : c.lesson ? ' ready' : ''}"><i></i>${t(writing ? 'ln.card.writing' : c.lesson ? 'ln.card.open' : 'ln.card.write')}</button>
-    <span class="tools"><button data-a="edit" title="${esc(t('ln.card.edit'))}">✎</button><button data-a="del" title="${esc(t('ln.card.del.tip'))}">×</button></span></div>`;
+    <span class="tools"><button data-a="edit" title="${esc(t('ln.card.edit'))}">✎</button><button data-a="${c.stored ? 'restore' : 'store'}" title="${esc(t(c.stored ? 'ln.card.restore' : 'ln.card.store'))}">${c.stored ? '↥' : '↧'}</button><button data-a="del" title="${esc(t('ln.card.del.tip'))}">×</button></span></div>`;
 }
 function drawBoard() {
   const list = visible(), top = lanes.scrollTop, one = !!cur, f = plain(q).trim();
@@ -223,10 +224,11 @@ function drawBoard() {
     if (one && !tr.shown) { lanes.append(el('div', 'none', `<b>${t('ln.off.title')}</b>${t('ln.off.text')}`)); return; }
     const made = [];
     tr.sections.forEach((s, i) => {
-      const cards = f ? s.cards.filter(c => plain(`${c.title} ${c.about} ${c.practice} ${s.name} ${tr.title}`).includes(f)) : s.cards;
+      const live = s.cards.filter(c => !c.stored);
+      const cards = f ? live.filter(c => plain(`${c.title} ${c.about} ${c.practice} ${s.name} ${tr.title}`).includes(f)) : live;
       if (f && !cards.length) return;
       const lane = el('div', 'lane', `<div class="lhead">${HEX}<span class="n">${pad2(i + 1)}</span><span class="name" title="${esc(t('ln.rename.tip'))}">${esc(s.name)}</span>
-        <span class="c">${s.cards.filter(c => c.done).length} / ${s.cards.length}</span><i></i>
+        <span class="c">${live.filter(c => c.done).length} / ${live.length}</span><i></i>
         <span class="tools"><button data-a="up" title="${esc(t('ln.section.up'))}">↑</button><button data-a="down" title="${esc(t('ln.section.down'))}">↓</button><button data-a="del" title="${esc(t('ln.section.del'))}">×</button></span></div><div class="grid"></div>`);
       lane.dataset.section = s.name; lane.dataset.track = tr.id;
       const grid = $('.grid', lane);
@@ -238,7 +240,9 @@ function drawBoard() {
       if (!f) grid.append(el('div', 'addcard', t('ln.card.new')));
       made.push(lane);
     });
-    if (f && !made.length) return;
+    // what the user put away: kept in the note, shown only when its drawer is opened
+    const kept = tr.sections.flatMap(s => s.cards.filter(c => c.stored && (!f || plain(`${c.title} ${c.about} ${c.practice}`).includes(f))));
+    if (f && !made.length && !kept.length) return;
     // every Track that is on, one under the other: each starts with its name, which opens it alone
     if (!one) {
       const head = el('div', 'tgroup', `<b>${esc(tr.title)}</b><span>${t('ln.count', { done: tr.done, total: tr.total })}</span><i></i><a class="more">${t('ln.all.open')}</a>`);
@@ -246,6 +250,13 @@ function drawBoard() {
       lanes.append(head);
     }
     lanes.append(...made);
+    if (kept.length) {
+      const open = shelf.has(tr.id) || !!f;
+      const box = el('div', `sdrawer${open ? ' open' : ''}`, `<div class="shead">${t('ln.stored', { n: kept.length })}<span>${open ? '▾' : '▸'}</span></div>${open ? '<div class="grid"></div>' : ''}`);
+      box.dataset.track = tr.id;
+      if (open) kept.forEach(c => { const card = el('div', `lcard kept${c.done ? ' done' : ''}`, cardHtml(c)); card.dataset.card = c.id; $('.grid', box).append(card); hits++; });
+      lanes.append(box);
+    }
     if (!tr.sections.length) lanes.append(el('div', one ? 'none' : 'none slim', `<b>${t('ln.none.title')}</b>${t(busyWith('breakdown', tr.id) ? 'ln.none.busy' : one ? 'ln.none.text' : 'ln.none.open')}`));
   });
   if (!one && !list.length) lanes.append(el('div', 'none', `<b>${t('ln.all.none.title')}</b>${t('ln.all.none.text')}`));
@@ -306,13 +317,15 @@ function addCard(tile) {
 lanes.addEventListener('click', e => {
   const at = s => e.target.closest(s);
   if (at('a.ext') || at('[contenteditable="plaintext-only"]') || at('input')) return;
-  const card = at('.lcard'), lane = at('.lane'), a = at('[data-a]')?.dataset.a, track = lane?.dataset.track, tr = byId(track);
+  const card = at('.lcard'), lane = at('.lane'), a = at('[data-a]')?.dataset.a, track = (lane || at('.sdrawer'))?.dataset.track, tr = byId(track);
   if (at('.tgroup')) open(at('.tgroup').dataset.track);
+  else if (at('.shead')) { shelf.has(track) ? shelf.delete(track) : shelf.add(track); drawBoard(); }
   else if (card) {
     const id = card.dataset.card;
     if (at('.tick')) change({ op: 'card.change', card: id, done: !card.classList.contains('done') }, track);
     else if (a === 'edit') openSheet(track, id);
     else if (a === 'del') removeCard(track, id);
+    else if (a === 'store' || a === 'restore') { if (a === 'store' && win?.card === id) win = null; change({ op: 'card.change', card: id, stored: a === 'store' }, track); }
     else openWin(track, id);
   } else if (at('.addcard')) addCard(at('.addcard'));
   else if (at('.addlane')) addSection();
@@ -326,17 +339,18 @@ lanes.addEventListener('click', e => {
 });
 
 // a Card is moved by dragging it: onto another Card (before or after it) or into a section
-let drag = null, dragTrack = null;      // a Card moves inside its own Track
+let drag = null, dragTrack = null;      // the Card being dragged and the Track it is in: it may land in any Track on the board
 const clearMarks = () => lanes.querySelectorAll('.before, .after, .into, .drag').forEach(n => n.classList.remove('before', 'after', 'into', 'drag'));
 const firstHalf = (e, node) => { const r = node.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; };
 lanes.addEventListener('dragstart', e => {
   const c = e.target.closest?.('.lcard');
   if (!c) return;
+  if (!c.closest('.lane')) return;                                  // a stored Card is restored first
   drag = c.dataset.card; dragTrack = c.closest('.lane').dataset.track; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', drag);
   requestAnimationFrame(() => c.classList.add('drag'));
 });
 lanes.addEventListener('dragend', () => { drag = null; clearMarks(); });
-const home = e => { const lane = drag && e.target.closest?.('.lane'); return lane && lane.dataset.track === dragTrack ? lane : null; };
+const home = e => (drag && e.target.closest?.('.lane')) || null;
 lanes.addEventListener('dragover', e => {
   const lane = home(e);
   if (!lane) return;
@@ -354,7 +368,9 @@ lanes.addEventListener('drop', e => {
   const over = e.target.closest('.lcard');
   const to = over && over.dataset.card !== drag ? ids.indexOf(over.dataset.card) + (firstHalf(e, over) ? 0 : 1) : ids.length;
   const card = drag; drag = null; clearMarks();
-  change({ op: 'card.move', card, section: lane.dataset.section, to }, lane.dataset.track);
+  const from = dragTrack, into = lane.dataset.track;
+  if (into === from) change({ op: 'card.move', card, section: lane.dataset.section, to }, from);
+  else { if (win?.card === card) win = null; change({ op: 'card.send', card, track: into, section: lane.dataset.section, to }, from).then(() => refresh()); }
 });
 
 // the title is shown in capitals and edited as it was written
@@ -383,18 +399,24 @@ function openSheet(track, id) {
   sheetCard = { track, id };
   F.title.value = c.title; F.about.value = c.about; F.practice.value = c.practice; F.link.value = c.link;
   F.section.innerHTML = tr.sections.map(s => `<option${s === sectionOf(tr, id) ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
+  F.track.innerHTML = data.tracks.map(x => `<option value="${esc(x.id)}"${x.id === track ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
+  $('#c-store').textContent = t(c.stored ? 'ln.card.restore.btn' : 'ln.card.store.btn');
   sheet.hidden = false; F.title.focus();
 }
 const closeSheet = () => { sheet.hidden = true; sheetCard = null; };
 $('#c-cancel').addEventListener('click', closeSheet);
 sheet.addEventListener('mousedown', e => { if (e.target === sheet) closeSheet(); });
 $('#c-del').addEventListener('click', () => { const at = sheetCard; closeSheet(); removeCard(at.track, at.id); });
+$('#c-store').addEventListener('click', () => { const at = sheetCard, c = cardOf(byId(at.track), at.id); closeSheet(); if (c) change({ op: 'card.change', card: at.id, stored: !c.stored }, at.track); });
 cform.addEventListener('submit', async e => {
   e.preventDefault();
-  const { track, id } = sheetCard, from = sectionOf(byId(track), id)?.name, to = F.section.value;
+  const { track, id } = sheetCard, from = sectionOf(byId(track), id)?.name, to = F.section.value, other = F.track.value;
   const d = { op: 'card.change', card: id, title: F.title.value, about: F.about.value, practice: F.practice.value, link: F.link.value.trim() };
   closeSheet();
-  if ((await change(d, track)) && to && to !== from) await change({ op: 'card.move', card: id, section: to }, track);
+  if (!(await change(d, track))) return;
+  // another Track was chosen: the Card goes there, into the section of the same name
+  if (other && other !== track) { if (win?.card === id) win = null; await change({ op: 'card.send', card: id, track: other, section: to || from }, track); await refresh(); }
+  else if (to && to !== from) await change({ op: 'card.move', card: id, section: to }, track);
 });
 
 /* ---------------- the window of a Card: its Lesson, and the place kept for the video ---------------- */
@@ -405,7 +427,7 @@ function drawWin() {
   const tr = win && byId(win.track), c = tr ? cardOf(tr, win.card) : null;
   if (!c) { win = null; lwin.hidden = true; view.dataset.key = ''; view.innerHTML = ''; return; }
   lwin.hidden = false;
-  const list = all(tr), i = list.indexOf(c), writing = busyWith('lesson', c.id), video = win.tab === 'video';
+  const list = all(tr).filter(x => !x.stored || x === c), i = list.indexOf(c), writing = busyWith('lesson', c.id), video = win.tab === 'video';
   $('#w-title').textContent = c.title.toUpperCase();
   $('#w-sub').textContent = `${sectionOf(tr, c.id).name} · ${tr.title} · ${i + 1} / ${list.length}`;
   $('#w-tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === win.tab));
@@ -449,7 +471,7 @@ lwin.addEventListener('click', e => {
   else if (at('#w-go') || at('#w-go2')) { if (!c.lesson || confirm(t('ln.confirm.again'))) writeLesson(tr.id, c.id); }
   else if (at('#w-model')) { model = data.models[(data.models.indexOf(model) + 1) % data.models.length]; try { localStorage.setItem(MODEL_KEY, model); } catch {} drawWin(); }
   else if (at('#w-done')) change({ op: 'card.change', card: c.id, done: !c.done }, tr.id);
-  else if (at('#w-prev') || at('#w-next')) { const list = all(tr), n = list[list.indexOf(c) + (at('#w-next') ? 1 : -1)]; if (n) openWin(tr.id, n.id, win.tab); }
+  else if (at('#w-prev') || at('#w-next')) { const list = all(tr).filter(x => !x.stored || x === c), n = list[list.indexOf(c) + (at('#w-next') ? 1 : -1)]; if (n) openWin(tr.id, n.id, win.tab); }
 });
 addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !stage.isConnected || $('[contenteditable="plaintext-only"]')) return;

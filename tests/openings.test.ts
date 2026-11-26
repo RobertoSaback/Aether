@@ -364,6 +364,20 @@ describe('responses', () => {
   });
 });
 
+describe('the project idea', () => {
+  test('the dossier asks for one project sized for one person, covering the posting, and a tag cannot be asked to leave it out by name', async () => {
+    const p = await createProcess({ company: 'Acme', role: 'Engineer', link: 'https://jobs.example.com/acme/1' });
+    const prompt = dossierPrompt(p, 'en');
+    expect(prompt).toContain('## Project idea');
+    expect(prompt).toContain('one person can build at home with AI coding tools in two to six weeks');
+    expect(prompt).toContain('It must use every main requirement of the job posting.');
+    expect(prompt.indexOf('## Project idea')).toBeLessThan(prompt.indexOf('## Preparation'));
+    expect(dossierPrompt(await createProcess({ company: 'Globex', role: 'Engineer' }), 'en')).toContain('there is no link to the posting');
+    expect(dossierPrompt(p, 'en', '', { skip: ['project'], focus: '' })).not.toContain('## Project idea');
+    expect((await panel()).sections).not.toContain('project');
+  });
+});
+
 describe('a posting link becomes a process', () => {
   test('a posting on a known board is read from the board, by its address or its apply page; anything else is not', async () => {
     serve({ 'api.ashbyhq.com/posting-api/job-board/acme': ashby('Support Engineer', 'Account Executive') });

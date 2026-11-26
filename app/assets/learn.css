@@ -175,3 +175,11 @@
 .tgroup .more { position: static; }
 .tgroup + .lane .lhead { margin-top: 6px; }
 .lanes .none.slim { margin: 14px 0 0; max-width: none; text-align: left; }
+
+/* ---- Cards put away: a drawer at the foot of their Track ---- */
+.sdrawer { margin: 18px 0 4px; }
+.shead { height: 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border: 1px dashed var(--line-soft); border-radius: 5px; font-family: var(--label); font-size: calc(8.5px + var(--ts)); letter-spacing: .18em; color: var(--dim); cursor: pointer; transition: color .2s, border-color .2s; }
+.shead:hover, .sdrawer.open .shead { color: var(--cream); border-color: var(--line); }
+.lcard.kept { border-style: dashed; opacity: .72; }
+.lcard.kept:hover { opacity: 1; }
+.lcard .tools { opacity: .45; }
