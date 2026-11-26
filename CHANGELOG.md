@@ -76,6 +76,8 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Fixed
 
+- **On Windows the Agent could not write.** The write rules named the Vault as `C:\Users\…`, a form the CLI does not
+  compare paths in, so every Edit and Write was refused while reading worked. The rules now name it as `/c/Users/…`.
 - A crash in the middle of a write could leave a note cut short.
 - One test failed when run after 21:00 in Brazil: the test runner and the server it started disagreed on the day.
 - The README and the roadmap said no connection was wired in, after Google Calendar was.

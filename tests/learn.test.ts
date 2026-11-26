@@ -10,7 +10,7 @@ import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } 
 const SKILLS = mkdtempSync(join(tmpdir(), 'aether-skills-'));
 process.env.AETHER_SKILLS_DIR = SKILLS;
 const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState } = await import('../server/learn.ts');
-const { job } = await import('../server/agent.ts');
+const { job, ruleRoot } = await import('../server/agent.ts');
 const { state } = await import('../server/vault.ts');
 
 const never = new AbortController().signal;
@@ -150,7 +150,7 @@ describe('the agent in Learn', () => {
     expect(prompt).not.toContain('name: lesson');                                                // the header of the skill is not part of its text
     expect(prompt).toContain('Write the lesson in English');
     await events(job(l => lessonPrompt(t, card, l), never, { only: lessonScope(t.id, card.id), model: 'opus', kind: 'lesson', about: card.title }));
-    const [c] = calls(), scope = `/${VAULT}/Learn/${t.id}/lessons/${card.id}/**`;
+    const [c] = calls(), scope = `/${ruleRoot(VAULT)}/Learn/${t.id}/lessons/${card.id}/**`;
     expect(flag(c.args, '--allowedTools')).toEqual([`Edit(${scope})`, `Write(${scope})`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
     expect(flag(c.args, '--model')).toEqual(['opus']);
     expect(flag(c.args, '--tools')[0]).not.toContain('Bash');
