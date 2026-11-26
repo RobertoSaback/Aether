@@ -111,7 +111,9 @@ Portuguese.
 1. Type a question in the chat. The agent searches the vault, reads what matters and answers with clickable note names.
 2. Ask it to create or change a note ("add this to my reading list") and it edits the file.
 3. Click a layer of the prism, or a note in the list, to select it. Click a skill to light the notes it last touched.
-   Double-click a note in the list to read it there, in the Notes panel; the button at its top brings the list back.
+   A click on a note in the list also opens it there, in the Notes panel, to be read. The three buttons at its top
+   make the panel wider, taller (the chat folds to its title) or fill the screen (Esc leaves), as the chat's do; the
+   last button brings the list back.
 4. The magnifier above the note list opens a search row: type words and the list becomes the notes that hold them,
    best match first. Accents and capitals do not matter ("decisao" finds "Decisão"), and Esc brings the list back.
 
@@ -536,7 +538,7 @@ instead of daily.
 - **The morning plan may lack the weather.** A routine has no browser to ask for the location, so it uses the city in
   the preferences or the last place the Planner asked about since the server started.
 - **Linux only so far**, single user, and the agent only works while the computer is on and the Claude login is valid.
-- **The note reader only reads.** A double click on a note opens its text in the Notes panel; to change it, use Obsidian
+- **The note reader only reads.** A click on a note opens its text in the Notes panel; to change it, use Obsidian
   or ask the agent.
 - **Openings come from three hiring services** (Greenhouse, Ashby, Lever). A company on another one cannot be watched
   yet. The fit is judged from a title, a place and a team, not from the text of the posting: it is a shortlist to open

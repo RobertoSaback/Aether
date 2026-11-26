@@ -28,7 +28,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | Openings | Watches, the job boards of three hiring services read by the server, the Fit judged by the Agent, a Routine every three days, and an Opening that becomes a Process ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)) |
 | Responses and the card dropdown | What a company answered, kept with its date on the Process; a dropdown on each card moves it to a Step or an Outcome |
 | Skills that guide a Routine | A Skill may name the Routine it guides: its instructions go into the job and the Skills screen shows the Routine beside it |
-| Note reader | A double click on a Note opens its text in the Notes panel; the Notes the Agent read or cited glow in the list as their Layers do in the Prism |
+| Note reader | A click on a Note opens its text in the Notes panel, which grows wider, taller or over the whole screen; the Notes the Agent read or cited glow in the list as their Layers do in the Prism |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
 
 ## Confirmed by testing

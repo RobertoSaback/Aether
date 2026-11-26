@@ -28,7 +28,7 @@ export function nextMode(mode, press) {
   return (w ? 'w' : '') + (tall ? 't' : '');
 }
 const KEY = 'aether-chat';
-const ICON = {
+export const ICON = {
   w: '<svg viewBox="0 0 14 14"><path d="M1 7h12M4 4 1 7l3 3M10 4l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
   t: '<svg viewBox="0 0 14 14"><path d="M7 1v12M4 4l3-3 3 3M4 10l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
   f: '<svg viewBox="0 0 14 14"><path d="M1.5 5V1.5H5M9 1.5h3.5V5M12.5 9v3.5H9M5 12.5H1.5V9" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',

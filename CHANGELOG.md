@@ -15,7 +15,8 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 - **A skill can guide a routine** (`routine: openings` or `routine: dossier` in its header): its instructions go into the
   job, and the Skills screen shows when the routine runs, with a button to run it now.
 - **Two sections in the dossier**: what the people who work at the company wrote, and what candidates report.
-- **A note reader on the home screen**: a double click on a note opens its text in the Notes panel. The notes the agent
+- **A note reader on the home screen**: a click on a note opens its text in the Notes panel, which can grow wider,
+  taller or over the whole screen, as the chat does. The notes the agent
   read or cited in its last reply now glow in the list, including the ones that are not layers.
 - **Routines that are not daily**: each routine has the number of days between its runs.
 

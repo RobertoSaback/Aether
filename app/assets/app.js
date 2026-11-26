@@ -3,6 +3,7 @@ import { createPrism } from './prism.js';
 import { openProposals } from './proposals.js';
 import { el, esc, plain, pad2, clock, fitStage, api, md, onVaultChange } from './common.js';
 import { createChat } from './chat.js';
+import { ICON } from './chat.js';
 import { mount, go } from './router.js';
 import { t, tn, label, MONTHS, MON3, DOW, fmtNum, locale } from './i18n.js';
 
@@ -201,7 +202,7 @@ function drawList(fresh) {
   if (!notes.length) listEl.append(empty(t('notes.empty')));
   markCited();
 }
-/* reading a note inside the panel: a double click on its row opens the text over the list */
+/* reading a note inside the panel: a click on its row opens the text over the list, and the panel can grow as the chat does */
 const reader = $('#reader');
 let reading = '';
 async function read(id) {
@@ -210,7 +211,7 @@ async function read(id) {
   $('#reader-title').textContent = n ? n.title : id.replace(/\.md$/, '').split('/').pop();
   $('#reader-date').textContent = n ? n.date : '';
   const box = $('#reader-text'); box.innerHTML = ''; box.scrollTop = 0;
-  reader.hidden = false; listEl.hidden = true; $('.notes .tools').hidden = true;
+  reader.hidden = false; listEl.hidden = true; $('.notes .tools').hidden = true; sizeReader();
   try {
     const out = await api('note?id=' + encodeURIComponent(id));
     if (reading !== id) return;
@@ -218,8 +219,37 @@ async function read(id) {
     box.innerHTML = text ? md(text, title => byTitle(title)?.id || null) : `<div class="empty">${t('notes.blank')}</div>`;
   } catch { if (reading === id) box.innerHTML = `<div class="empty">${t('notes.gone')}</div>`; }
 }
-function closeReader() { reading = ''; reader.hidden = true; listEl.hidden = false; $('.notes .tools').hidden = false; }
-listEl.addEventListener('dblclick', e => { const row = e.target.closest('.note[data-id]'); if (row) read(row.dataset.id); });
+function closeReader() { reading = ''; reader.hidden = true; listEl.hidden = false; $('.notes .tools').hidden = false; sizeReader(); }
+listEl.addEventListener('click', e => { const row = e.target.closest('.note[data-id]'); if (row) read(row.dataset.id); });
+// The size of the reader. Wider is the width of the column, which the chat shares, so that button moves the chat's own
+// switch; taller (the chat folds to its title) and the whole screen belong to the reader and last while a note is open.
+const READER_KEY = 'aether-reader', sizeButtons = {};
+let readerMode = '';                                                 // '', 't' or 'f'
+try { readerMode = localStorage.getItem(READER_KEY) || ''; } catch {}
+if (!['', 't', 'f'].includes(readerMode)) readerMode = '';
+function sizeReader() {
+  const open = !reader.hidden, wide = chat.mode.includes('w');
+  stage.classList.toggle('nx-t', open && readerMode === 't');
+  stage.classList.toggle('nx-f', open && readerMode === 'f');
+  for (const [k, on] of [['w', wide], ['t', readerMode === 't'], ['f', readerMode === 'f']]) {
+    sizeButtons[k].classList.toggle('on', on); sizeButtons[k].setAttribute('aria-pressed', on);
+    sizeButtons[k].title = t(`notes.size.${k}${on ? '.off' : ''}`);
+  }
+}
+function setReaderMode(mode) {
+  readerMode = mode;
+  try { localStorage.setItem(READER_KEY, mode); } catch {}
+  if (mode && (chat.mode.includes('t') || chat.mode === 'f')) chat.setMode(chat.mode === 'f' ? '' : chat.mode.replace('t', ''));   // the two panels cannot both take the column
+  sizeReader();
+}
+for (const k of ['w', 't', 'f']) {
+  const b = el('button', 'xp', ICON[k]); b.type = 'button';
+  b.onclick = () => { if (k === 'w') { chat.setMode(chat.mode === 'f' ? 'w' : chat.mode.includes('w') ? chat.mode.replace('w', '') : 'w' + chat.mode); sizeReader(); } else setReaderMode(readerMode === k ? '' : k); };
+  $('#reader-sizes').append(b); sizeButtons[k] = b;
+}
+// the chat folded by a tall reader opens again with a click on what is left of it; Esc leaves the whole screen
+stage.addEventListener('click', e => { if (stage.classList.contains('nx-t') && e.target.closest('.panel.chat')) { e.stopPropagation(); setReaderMode(''); } }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && stage.classList.contains('nx-f') && stage.isConnected) setReaderMode(''); });
 $('#reader-back').addEventListener('click', closeReader);
 // a [[note]] inside the text opens that note in its turn
 $('#reader-text').addEventListener('click', e => { const id = e.target.closest('mark[data-go]')?.dataset.go; if (id) { const i = layerOf(id); if (i >= 0) select([i]); read(id); } });
@@ -399,7 +429,10 @@ const chat = createChat({
   beforeEnd: () => load(),                                           // the agent may have created or changed notes
   onEnd(bubble) { bubble.querySelectorAll('mark[data-go]').forEach(k => cited.push(k.dataset.go)); light(); },
   zones: { left: '.cal, .imp, .proj', mid: '.core, .gl, .hit, .callouts, .skills', side: '.notes' },
+  // the chat grew taller or over the screen: the reader gives the column back
+  onMode: mode => { if (readerMode && (mode.includes('t') || mode === 'f')) { readerMode = ''; try { localStorage.setItem(READER_KEY, ''); } catch {} } sizeReader(); },
 });
+sizeReader();
 moved = chat.shift;
 const loadChat = chat.load, ask = chat.ask;
 

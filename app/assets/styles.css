@@ -268,13 +268,14 @@ a.logo { color: var(--cream); }
 @keyframes cited { 0%, 100% { background: rgba(255, 90, 67, .07); } 50% { background: rgba(255, 90, 67, .2); } }
 /* a note opened for reading, over the list */
 .list[hidden], .reader[hidden], .notes .tools[hidden] { display: none; }
-.reader { left: 12px; top: 12px; width: 320px; height: 406px; }
+.reader { left: 12px; top: 12px; width: calc(100% - 22px); height: calc(100% - 21px); }
+.reader .sizes { right: 92px; top: 4px; display: flex; align-items: center; gap: 9px; }
 .reader > * { position: absolute; }
 .reader .back { right: 0; top: 0; height: 21px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; font-family: var(--label); font-size: 8.5px; letter-spacing: .2em; color: var(--cream); cursor: pointer; background: none; transition: background .2s, color .2s; }
 .reader .back:hover { background: var(--cream); color: #111; }
 .reader .date { right: 4px; top: 38px; font-family: var(--label); font-weight: 500; font-size: 8.5px; letter-spacing: .08em; color: var(--text); }
-.reader h3 { left: 4px; top: 34px; width: 262px; margin: 0; font-family: var(--body); font-weight: 400; font-size: 15px; line-height: 19px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.reader .text { left: 4px; top: 62px; width: 316px; height: 344px; overflow-y: auto; padding-right: 8px; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; font-size: 12px; line-height: 17.5px; color: #d6cdbb; overflow-wrap: anywhere; }
+.reader h3 { left: 4px; top: 34px; width: calc(100% - 58px); margin: 0; font-family: var(--body); font-weight: 400; font-size: 15px; line-height: 19px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader .text { left: 4px; top: 62px; width: calc(100% - 4px); height: calc(100% - 62px); overflow-y: auto; padding-right: 8px; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; font-size: 12px; line-height: 17.5px; color: #d6cdbb; overflow-wrap: anywhere; }
 .reader .text p { margin: 0 0 8px; }
 .reader .text .h { margin: 14px 0 6px; font-family: var(--label); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--cream); }
 .reader .text .h:first-child { margin-top: 0; }

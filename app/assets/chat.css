@@ -6,10 +6,10 @@
 .stage.planner { --cx-shift: 353px; --cx-left: 1171px; --cx-width: 353px; --cx-top: 52px; --cx-bottom: 828px; --cx-foot: 105px; }
 
 /* the three buttons, next to the model and "new conversation" */
-.chat .tools .xp { width: 14px; height: 14px; padding: 0; display: grid; place-items: center; color: var(--dim); cursor: pointer; transition: color .2s; }
-.chat .tools .xp svg { width: 11px; height: 11px; display: block; }
-.chat .tools .xp:hover { color: var(--cream); }
-.chat .tools .xp.on { color: var(--red); }
+.chat .tools .xp, .reader .sizes .xp { width: 14px; height: 14px; padding: 0; display: grid; place-items: center; color: var(--dim); cursor: pointer; transition: color .2s; }
+.chat .tools .xp svg, .reader .sizes .xp svg { width: 11px; height: 11px; display: block; }
+.chat .tools .xp:hover, .reader .sizes .xp:hover { color: var(--cream); }
+.chat .tools .xp.on, .reader .sizes .xp.on { color: var(--red); }
 .chat .tools .xp:first-of-type { margin-left: 4px; }
 .stage .chat .tools { gap: 9px; }
 
@@ -48,3 +48,20 @@
 .stage.cx-w .tasks .k-rows { width: calc(100% - 17px); }
 .stage.cx-w .cost .c-body { left: 50%; margin-left: -160px; }
 .stage.cx-w .tasks .add { width: calc(100% - 27px); box-sizing: border-box; }
+
+/* The note reader of the home screen grows the same ways. Wider is the chat's own switch (they share the column).
+   Taller: the chat folds to its title under the notes. The whole screen: only the header and the note. */
+.stage.nx-t .notes { height: calc(var(--cx-bottom) - var(--cx-top) - var(--cx-bar) - 8px); }
+.stage.nx-t .chat { top: calc(var(--cx-bottom) - var(--cx-bar)); height: var(--cx-bar); overflow: hidden; cursor: pointer; }
+.stage.nx-t .chat > :not(h2) { opacity: 0; pointer-events: none; }
+.stage.nx-t .chat::after { content: ''; position: absolute; right: 17px; top: calc(var(--cx-bar) / 2 - 1px); width: 6px; height: 6px; border-left: 1px solid var(--dim); border-top: 1px solid var(--dim); transform: rotate(45deg); }
+.stage.nx-t .chat:hover::after { border-color: var(--cream); }
+.stage.nx-f .z-left, .stage.nx-f .z-mid, .stage.nx-f .chat { opacity: 0; pointer-events: none; }
+.stage.nx-f .notes { left: 12px; top: var(--cx-top); width: 1511px; height: calc(var(--cx-bottom) - var(--cx-top)); z-index: 4; }
+.stage.nx-f .reader h3, .stage.nx-f .reader .text { left: 50%; width: 760px; margin-left: -380px; }
+.stage.nx-f .reader h3 { font-size: 21px; line-height: 26px; top: 30px; }
+.stage.nx-f .reader .text { top: 74px; height: calc(100% - 74px); font-size: 14.5px; line-height: 23px; }
+.stage.nx-f .reader .text .h { font-size: 11px; margin: 20px 0 8px; }
+.stage.nx-f .reader .date { right: 50%; margin-right: -380px; top: 38px; }
+.stage.cx-w .reader .text, .stage.nx-t .reader .text { font-size: 12.5px; line-height: 18.5px; }
+.stage.nx-f .reader .text code { font-size: 12.5px; }
