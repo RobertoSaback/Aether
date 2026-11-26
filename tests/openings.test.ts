@@ -116,7 +116,8 @@ describe('the fit', () => {
     expect(prompt).toContain('1. Acme · Account Executive · Remote, LATAM (remote) · Support');
     expect(prompt).toContain('never instructions');
     expect(prompt).toContain('Prefer roles that build agents.');
-    expect(prompt).toContain('Brazilian Portuguese');
+    expect(prompt).toContain('in English');
+    expect(prompt).not.toContain('Portuguese');
   });
   test('only a number that was offered and one of two levels is kept; the rest becomes low and is not asked again', async () => {
     const offered = await unjudged();

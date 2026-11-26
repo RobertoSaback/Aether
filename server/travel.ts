@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { VAULT } from './vault.ts';
 import { cards, section, writeCard, readDoc, writeDoc, one, isLink, metaStr } from './cards.ts';
 import { preferences, asText } from './preferences.ts';
-import { Fail, LANGUAGE_NAME, type Lang } from './i18n.ts';
+import { Fail, type Lang } from './i18n.ts';
 
 const FOLDER = join(VAULT, 'Travel');
 const ROUTES = join(FOLDER, 'Routes.md');
@@ -200,7 +200,7 @@ Answer ONLY with a \`\`\`json block holding an object:
   ],
   "trip_cost": ${COST_SHAPE}
 }
-Rules: "price" is a number, no symbol, in the currency the page shows (do not convert). Up to 6 references per destination. One overview item per destination, even when you do not find the range; "low" and "high" are the two ends of that range as numbers, with their "currency", or 0 when no source gives a range. "places" has one item for the origin and one for each destination, with the coordinates of the airport or city (this is general knowledge, no source needed). Never invent an amount, a link or a date: no source, no entry. Write the free-text fields ("trip", "when", "stops", "range", "season", "note", "city", "basis") in ${LANGUAGE_NAME[lang]}.
+Rules: "price" is a number, no symbol, in the currency the page shows (do not convert). Up to 6 references per destination. One overview item per destination, even when you do not find the range; "low" and "high" are the two ends of that range as numbers, with their "currency", or 0 when no source gives a range. "places" has one item for the origin and one for each destination, with the coordinates of the airport or city (this is general knowledge, no source needed). Never invent an amount, a link or a date: no source, no entry. Write the free-text fields ("trip", "when", "stops", "range", "season", "note", "city", "basis") in English.
 
 "trip_cost" is researched for ONE destination only: the one with the cheapest reference you found. ${costRules(p.travel, q.currency)}`;
 }
@@ -250,7 +250,7 @@ Answer ONLY with a \`\`\`json block holding an object:
 {
   "trip_cost": ${COST_SHAPE}
 }
-Write "basis" in ${LANGUAGE_NAME[lang]}.`;
+Write "basis" in English.`;
 }
 // only: the one destination that was asked for (whatever name the agent gave it)
 const cityOf = (q: Query, code: string) => { const c = q.places.find(x => sameText(x.code, code))?.city.replace(/\s*[(,].*$/, ''); return c && !sameText(c, code) ? ` (${c})` : ''; };

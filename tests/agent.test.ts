@@ -67,6 +67,17 @@ describe('how the CLI is started', () => {
 });
 
 describe('the conversation is a note', () => {
+  test('whatever the language of the message, the conversation is kept in English', async () => {
+    agent({ reply: 'Added to your reading list.\n@@said: Add the book "Grande Sertão" to my\n## reading list@@' });
+    await events(ask('Adicione o livro "Grande Sertão" à minha lista de leitura', 'opus', never));
+    const note = read(`Aether/Conversations/${day()}.md`);
+    expect(note).toMatch(/## You · \d\d:\d\d\n\nAdd the book "Grande Sertão" to my ## reading list\n\n## Aether · \d\d:\d\d\n\nAdded to your reading list\.\n$/);
+    expect(note).not.toContain('Adicione');
+    expect(note).not.toContain('@@');
+    const prompt = calls().at(-1)!.args.join(' ');
+    expect(prompt).toContain('Reply in English, whatever language the user writes in');
+    expect(prompt).toContain('Everything you write into a file is English too');
+  });
   test('a message and its reply are appended to the note of the day, and the session is resumed', async () => {
     agent({ reply: 'Your reading list has **two** items.' });
     const ev = await events(ask('What is on my reading list?', 'opus', never));

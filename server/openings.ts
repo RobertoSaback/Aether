@@ -7,7 +7,7 @@ import { cards, section, writeCard, readDoc, writeDoc, one, fileName, yaml, isLi
 import { load } from './files.ts';
 import { preferences, asText } from './preferences.ts';
 import { createProcess, changeProcess, type Process } from './career.ts';
-import { Fail, LANGUAGE_NAME, type Lang } from './i18n.ts';
+import { Fail, type Lang } from './i18n.ts';
 
 const FOLDER = join(VAULT, 'Openings');
 const WATCHES = join(FOLDER, 'Watches.md');
@@ -276,7 +276,7 @@ Rules:
 - "high": the user could apply today and be a credible candidate, and where the role is based does not rule them out. "medium": plausible with a stretch you can name (seniority, one missing skill, a region that may not include them). Everything else is "low": leave it out of the answer.
 - Judge from what the user has done and wants next, not from keywords: a title that shares one word with the résumé is not a fit.
 - A title and a location are all you have. When that is not enough to tell, say so in "why" and use "medium" at most.
-- "why" is one sentence of at most 160 characters, in ${LANGUAGE_NAME[lang]}, naming what matches and what is uncertain. No line breaks.
+- "why" is one sentence of at most 160 characters, in English, naming what matches and what is uncertain. No line breaks.
 - Use only the numbers above. Return at most 40 items; an empty list is a fine answer.`;
 }
 // What comes back is checked item by item: a number that was offered, one of two levels, one line of reason.

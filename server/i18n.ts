@@ -16,7 +16,6 @@ export async function setLanguage(lang: unknown): Promise<Lang> {
   await writeDoc(SETTINGS, `---\ntags: [aether]\n---\n\n# Settings\n\n- language: ${l}\n`);
   return l;
 }
-export const LANGUAGE_NAME: Record<Lang, string> = { en: 'English', pt: 'Brazilian Portuguese' };
 
 const TEXT: Record<string, [string, string]> = {
   'error.note_title': ['The note needs a title.', 'A nota precisa de um título.'],

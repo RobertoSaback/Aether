@@ -34,6 +34,9 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Changed
 
+- **Everything kept in the vault is in English.** The agent replies and writes in English whatever language you use,
+  and a message written in another language is saved in English
+  ([ADR 0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md)). The interface still has Portuguese.
 - **The server no longer overwrites an edit made elsewhere.** A write is refused (`409`) when the note changed since the
   server read it, and every write replaces the file in one step
   ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)).

@@ -247,7 +247,7 @@ Answer ONLY with a \`\`\`json block holding an object:
 }
 Rules for the brief: at most 9 lines, for a narrow panel. Start with what has a date (steps today and in the next days), then what has been stalled the longest. Short paragraphs and lists; no headings or tables. Mention notes as [[Title]]. End with one suggestion of what to do first today. If there is almost nothing to say, say so in two lines: do not pad.
 Rules for the proposals: 0 to 2, only when there is something clearly useful and small (for example, adding to a stalled project a "- [ ]" list with the next step, or linking two notes with [[...]]). The target must be one of the files listed above. A proposal only appends text to the end of the note; never ask to delete or rewrite. When in doubt, return [].
-${writeIn(lang)}`;
+${writeIn()}`;
   const r = await alone(prompt, { readOnly: true, kind: 'brief' });
   if (!r) return null;
   if (r.error) return { result: 'error', summary: r.error.slice(0, 400), cost: r.cost, note: '' };

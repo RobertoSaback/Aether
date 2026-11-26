@@ -23,9 +23,10 @@ only database. The agent is the Claude Code CLI, started as a child process for 
 - The server has no runtime dependency and the page has no build step. Keep it so.
 - **English is the language of this project; Portuguese is only a second language of the interface.** Code, comments,
   tests, documents, decision records, commit messages, the demo vault, and everything written into a vault (Skills,
-  folder and file names, card fields, notes the server or the agent creates) are in English, also when the request came
+  folder and file names, card fields, every note and its text) are in English, also when the request came
   in Portuguese. Write the English text first; Portuguese exists only as the second dictionary, for a person who
-  switches the interface to it ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)).
+  switches the interface to it. The agent replies and writes in English too, whatever language the user uses
+  ([ADR 0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md)).
 - Text the user reads comes from the dictionaries (`server/i18n.ts`, `app/assets/i18n.js`): English, then its Portuguese
   translation under the same key.
 - Documents say only what was run. `ROADMAP.md` has a "Not confirmed" list: add to it instead of overstating.

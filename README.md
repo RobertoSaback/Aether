@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (182 tests, about three seconds); 16 decision records |
+| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (183 tests, about three seconds); 17 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -436,7 +436,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-182 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+183 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -489,6 +489,7 @@ Each one records the alternatives that were turned down and why.
 | [0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md) | The history of the vault is Git, and the server writes it |
 | [0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md) | A keyword index over the notes, derived from the files and kept in memory |
 | [0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md) | Openings come from the public job boards of the companies the user watches, read by the server; the agent only judges the fit |
+| [0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md) | Everything kept in the vault is in English: the agent replies and writes in English whatever language the user uses; Portuguese is a second language of the interface only |
 
 ## What was measured
 

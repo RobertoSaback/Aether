@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { VAULT, split } from './vault.ts';
 import { one, fileName, writeDoc, yaml, section } from './cards.ts';
 import { load } from './files.ts';
-import { language, t, Fail, LANGUAGE_NAME, type Lang } from './i18n.ts';
+import { language, t, Fail, type Lang } from './i18n.ts';
 
 const FOLDER = join(VAULT, 'Interviews');
 export const OUTCOMES = ['hired', 'rejected', 'withdrawn'];
@@ -177,7 +177,7 @@ Process:
 How to do it:
 1. Read "Interviews/${p.id}/Process.md" (the user's notes are there) and look in the Vault for notes that help the preparation: interview questions, portfolio, projects, lessons learned.
 2. Search the web about the company${p.link ? ' and read the job posting' : ''}. A few well-chosen searches beat many.
-3. Save the file with exactly these sections. Keep the first heading as written; write the section headings and all the text in ${LANGUAGE_NAME[lang]}:
+3. Save the file with exactly these sections. Keep the first heading as written; write the section headings and all the text in English:
 
 # Dossier ${p.id}
 
@@ -209,5 +209,5 @@ A short list of "- [ ]" tasks for before the next step.
 
 Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]]. Do not change Process.md.${instructions ? `\n\nThe user's own instructions for this job:\n"""\n${instructions.slice(0, 4000)}\n"""` : ''}
 
-When you finish, answer in the chat in two or three lines, in ${LANGUAGE_NAME[lang]}: the most important thing you found and what you could not find.`;
+When you finish, answer in the chat in two or three lines, in English: the most important thing you found and what you could not find.`;
 }

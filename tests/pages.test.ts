@@ -120,7 +120,8 @@ describe('page code that is plain functions', () => {
     expect(rest.trim()).toBe('I will check that.');
     expect(Object.fromEntries(new URLSearchParams(found[0]))).toEqual({ origin: 'GRU', destinations: 'LIS,OPO', depart: '2027-03-10', cap: '4500' });
     expect(markers('No marker here, just an e-mail: a@@b.')).toEqual(['No marker here, just an e-mail: a@@b.', []]);
-    expect(markers('@@opportunities: react jobs@@')[1]).toEqual([]);          // the removed screen has no marker any more
+    expect(markers('@@opportunities: react jobs@@')[1]).toEqual([]);
+    expect(markers('Done.\n@@said: Add milk to the list@@')).toEqual(['Done.\n', []]);                // the message in English is for the saved note          // the removed screen has no marker any more
   });
   test('the chat size: wide and tall are independent switches, the whole screen replaces both', () => {
     expect(MODES).toEqual(['', 'w', 't', 'wt', 'f']);

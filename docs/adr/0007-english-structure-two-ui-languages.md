@@ -1,5 +1,7 @@
 # One codebase in English, a UI in two languages, an agent that answers in the user's language
 
+> The third point below was replaced by [ADR 0017](0017-everything-kept-in-the-vault-is-in-english.md): the Agent now replies and writes in English always.
+
 The project was built in Portuguese, for a Portuguese-speaking user, and then moved to English so it can be read by anyone. Three things were decided separately, because they have different readers:
 
 - **Code, API, documentation and the structure of the Vault are in English.** Identifiers, routes, JSON fields, folder names, front-matter keys and section headings. One language for everything a developer reads.
