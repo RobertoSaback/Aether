@@ -37,6 +37,8 @@ by hand needs only its heading: the id comes from the title until the server nex
 `Learn/<track>/Posting.md` keeps a posting that was pasted as text. `Learn/<track>/lessons/<card id>/lesson.html` is
 the Lesson of a Card, written by the agent; it is not a Note and is not committed. `Learn/.trash/` receives what the
 screen deletes. Nothing under `Learn/` is a layer, and its checkboxes are not Tasks.
+A video leaves its own files in the same folder: `video.mp4`, `poster.jpg`, `video.html`, and what they were made
+from (`script.json`, `scenes.tsx`, `page.json`, `audio.mp3`, `words.json`, `anchors.json`).
 
 ## What the user can mark on any note
 

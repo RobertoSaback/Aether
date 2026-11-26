@@ -411,7 +411,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 211 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 213 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -430,7 +430,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | `connections.test.ts` | A Connection is in use only when connected and listed by a Skill; the agent then gets its reading tools and no other connector |
 | `calendar.test.ts` | Which events are kept, that a title cannot inject anything into the vault, that the Plan cannot overlap an event, the sync Routine |
 | `pages.test.ts` | Both languages have the same keys, every text and file a page asks for exists, the chat's Markdown cannot inject markup |
-| `learn.test.ts` | Tracks as notes, every change to a Card or a Section, what is kept of a breakdown, the scoped mode of a Lesson and the path of its file |
+| `learn.test.ts` | Tracks as notes, every change to a Card or a Section, what is kept of a breakdown, the scoped mode of a Lesson and the path of its file; the turns of a video with a stand-in for the skill |
 | `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
