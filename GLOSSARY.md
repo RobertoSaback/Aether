@@ -124,7 +124,7 @@ _Avoid_: final status, result
 ### Learning
 
 **Track**:
-A set of things to study, made from a job posting or a topic: `Learn/<track>/Track.md`.
+A set of things to study, made from a job posting, a topic or a Process of the Interviews board: `Learn/<track>/Track.md`. Its switch says whether its Cards are on the board.
 _Avoid_: course, roadmap.
 
 **Section**:

@@ -213,16 +213,16 @@ input[type="datetime-local"] { }
 .board h2 { left: 18px; top: 15px; }
 .board .sub { left: 18px; top: 36px; font-family: var(--label); font-size: calc(7.5px + var(--ts2)); letter-spacing: .14em; color: var(--text); }
 .board .form { left: auto; right: 12px; top: 44px; }
-.lanes { left: 12px; top: 60px; width: 792px; height: 355px; display: flex; gap: 6px; }
-.lane { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line-soft); border-radius: 5px; transition: border-color .2s, background .2s; }
-.lane .lh { flex: none; display: flex; align-items: center; gap: 6px; height: 27px; padding: 0 9px; border-bottom: 1px solid var(--line-soft); font-family: var(--label); font-size: calc(7.5px + var(--ts2)); letter-spacing: .14em; }
-.lane .lh b { flex: 1; font-weight: 500; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lane .lh span { color: var(--red); }
-.lane:first-child .lh b { color: var(--bright); }
-.lane .lb { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 6px; padding: 6px; }
-.lane .lb::-webkit-scrollbar { display: none; }
-.dragging .lane { border-style: dashed; border-color: var(--line); }
-.lane.aim { border-color: var(--red); border-style: solid; background: rgb(var(--red-c) / .07); }
+.pcols { left: 12px; top: 60px; width: 792px; height: 355px; display: flex; gap: 6px; }
+.pcol { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line-soft); border-radius: 5px; transition: border-color .2s, background .2s; }
+.pcol .lh { flex: none; display: flex; align-items: center; gap: 6px; height: 27px; padding: 0 9px; border-bottom: 1px solid var(--line-soft); font-family: var(--label); font-size: calc(7.5px + var(--ts2)); letter-spacing: .14em; }
+.pcol .lh b { flex: 1; font-weight: 500; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcol .lh span { color: var(--red); }
+.pcol:first-child .lh b { color: var(--bright); }
+.pcol .lb { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+.pcol .lb::-webkit-scrollbar { display: none; }
+.dragging .pcol { border-style: dashed; border-color: var(--line); }
+.pcol.aim { border-color: var(--red); border-style: solid; background: rgb(var(--red-c) / .07); }
 .bcard { position: relative; flex: none; overflow: hidden; padding: 7px 8px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg-2); cursor: grab; transition: border-color .2s, background .2s; }
 .bcard:hover { border-color: var(--cream); }
 .bcard.on { border-color: var(--red); box-shadow: 0 0 10px -2px rgb(var(--red-c) / .55); }
@@ -237,7 +237,7 @@ input[type="datetime-local"] { }
 .bcard .r { margin-top: 5px; font-size: calc(9.5px + var(--ts)); line-height: calc(13px + var(--ts)); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bcard .r b { font-family: var(--label); font-weight: 500; font-size: calc(6.5px + var(--ts)); letter-spacing: .1em; color: var(--cream); margin-right: 4px; }
 .bcard.ended { opacity: .55; }
-.lanes .hint { position: absolute; left: 170px; right: 40px; top: 150px; text-align: center; font-size: calc(12px + var(--ts)); line-height: calc(18px + var(--ts2)); color: var(--text); pointer-events: none; }
+.pcols .hint { position: absolute; left: 170px; right: 40px; top: 150px; text-align: center; font-size: calc(12px + var(--ts)); line-height: calc(18px + var(--ts2)); color: var(--text); pointer-events: none; }
 
 /* ---- centre, bottom: the research on the selected card, one column per section of its Dossier ---- */
 .iv .dossier { left: 364px; top: 486px; width: 816px; height: 356px; }

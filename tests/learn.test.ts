@@ -9,7 +9,8 @@ import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } 
 // the skills folder of Claude Code, replaced by a throwaway one before the module reads where it is
 const SKILLS = mkdtempSync(join(tmpdir(), 'aether-skills-'));
 process.env.AETHER_SKILLS_DIR = SKILLS;
-const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState } = await import('../server/learn.ts');
+const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs } = await import('../server/learn.ts');
+const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
 const { job } = await import('../server/agent.ts');
 const { state } = await import('../server/vault.ts');
 
@@ -164,5 +165,55 @@ describe('the agent in Learn', () => {
     expect(await lessonFile('..', card.id)).toBe(null);
     expect(await lessonFile(t.id, '../../x')).toBe(null);
     expect(cardOf(t, 'c-nope')).toBe(null);
+  });
+});
+
+describe('a job on the Interviews board becomes a track', () => {
+  test('every open process is a job in Learn; switching one on makes its track, once', async () => {
+    const linked = await createProcess({ company: 'Acme', role: 'Forward Deployed Engineer', link: POSTING });
+    const bare = await createProcess({ company: 'Globex', role: 'Platform Engineer' });
+    const ended = await createProcess({ company: 'Orbit', role: 'Designer' });
+    await changeProcess(ended.id, { outcome: 'rejected' });
+    expect((await jobs()).map(j => [j.company, j.link, j.track]).sort()).toEqual([['Acme', POSTING, null], ['Globex', '', null]]);
+
+    const t = await createTrack({ process: linked.id });
+    expect([t.id, t.title, t.kind, t.source, t.process, t.shown]).toEqual(['Acme Forward Deployed Engineer', 'Forward Deployed Engineer · Acme', 'link', POSTING, linked.id, true]);
+    expect(read(`Learn/${t.id}/Track.md`)).toContain(`process: ${linked.id}`);
+    expect((await createTrack({ process: linked.id })).id).toBe(t.id);                              // the same job twice: the same track
+    expect((await tracks()).length).toBe(1);
+    expect((await jobs()).find(j => j.id === linked.id)!.track).toBe(t.id);
+    const b = await createTrack({ process: bare.id });
+    expect([b.kind, b.source]).toEqual(['topic', 'Platform Engineer at Globex']);
+    expect(await failure(() => createTrack({ process: 'Nobody - Nothing' }))).toBe('error.process_missing');
+
+    // the process leaves the board: the track is the user's study and stays, as a track like any other
+    await deleteProcess(linked.id);
+    expect((await jobs()).map(j => j.company)).toEqual(['Globex']);
+    expect((await track(t.id))!.process).toBe(linked.id);
+  });
+
+  test('the switch of a track is kept in its note, and switching the job on again brings the same cards back', async () => {
+    const p = await createProcess({ company: 'Acme', role: 'Engineer', link: POSTING });
+    const t = await createTrack({ process: p.id });
+    await receiveBreakdown(t.id, DATA);
+    const off = await changeTrack(t.id, { op: 'track', shown: false });
+    expect([off.shown, off.total]).toEqual([false, 3]);
+    expect(read(`Learn/${t.id}/Track.md`)).toContain('shown: no');
+    const on = await createTrack({ process: p.id });
+    expect([on.id, on.shown, on.total]).toEqual([t.id, true, 3]);
+    expect(read(`Learn/${t.id}/Track.md`)).not.toContain('shown:');
+    expect((await made()).shown).toBe(true);                                                        // a track from the bar starts on
+  });
+
+  test('the breakdown of a job reads the notes of its process, and searches when there is no posting link', async () => {
+    const p = await createProcess({ company: 'Globex', role: 'Platform Engineer' });
+    const t = await createTrack({ process: p.id });
+    const prompt = await breakdownPrompt(t, 'en');
+    expect(prompt).toContain('the job "Platform Engineer" at Globex. There is no link to its posting: search the web');
+    expect(prompt).toContain(`Read "Interviews/${p.id}/Process.md" as well`);
+    put(`Interviews/${p.id}/Dossier.md`, '# Dossier\n\nGlobex runs on Kubernetes.\n');
+    expect(await breakdownPrompt((await track(t.id))!, 'en')).toContain(`and "Interviews/${p.id}/Dossier.md"`);
+    const l = await createProcess({ company: 'Acme', role: 'Engineer', link: POSTING });
+    expect(await breakdownPrompt(await createTrack({ process: l.id }), 'en')).toContain(`the job posting at ${POSTING} (open it with WebFetch)`);
   });
 });
