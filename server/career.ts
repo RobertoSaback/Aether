@@ -217,7 +217,10 @@ export async function agenda() {
 // The parts of a Dossier, by the key a Tag uses to leave one out.
 export const SECTIONS = ['company', 'news', 'people', 'candidates', 'salary', 'questions', 'ask', 'project', 'preparation'];
 export type Wish = { skip: string[]; focus: string };
-export function dossierPrompt(p: Process, lang: Lang, instructions = '', wish: Wish = { skip: [], focus: '' }): string {
+// opening: the Dossier is for an Opening the user has not applied to. There is no Process yet, so it is saved where
+// the caller says and nothing about Steps is asked (openings.ts).
+export type Subject = Pick<Process, 'id' | 'company' | 'role' | 'country' | 'currency' | 'mode' | 'link' | 'steps' | 'current' | 'dossier'>;
+export function dossierPrompt(p: Subject, lang: Lang, instructions = '', wish: Wish = { skip: [], focus: '' }, opening?: { file: string }): string {
   const cur = p.current >= 0 ? p.steps[p.current] : null;
   const parts: [string, string][] = [
     ['company', `## The company
@@ -246,31 +249,31 @@ When a note of the Vault shows a project of the user that could grow into this, 
     ['preparation', `## Preparation
 A short list of "- [ ]" tasks for before the next step.`],
   ];
-  const file = `Interviews/${p.id}/Dossier.md`;
-  return `Build the preparation dossier for this hiring process and save it to "${file}"${p.dossier ? ' (the file already exists: read it, keep what still holds and update the rest)' : ''}.
+  const file = opening ? opening.file : `Interviews/${p.id}/Dossier.md`;
+  return `Build the preparation dossier for ${opening ? 'this job opening, which the user has not applied to yet,' : 'this hiring process'} and save it to "${file}"${p.dossier ? ' (the file already exists: read it, keep what still holds and update the rest)' : ''}.
 
-Process:
+${opening ? 'Opening' : 'Process'}:
 - Company: ${p.company}
 - Role: ${p.role || '(not given)'}
 - Country: ${p.country || '(not given)'}
 - Currency: ${p.currency || '(not given)'}
 - Work mode: ${p.mode || '(not given)'}
 - Job posting: ${p.link || '(no link)'}
-- Current step: ${cur ? cur.name + (cur.when ? `, on ${cur.when}` : '') : 'all done'}
-- Steps: ${p.steps.map(s => s.name).join(', ')}
+${opening ? '- Stage: not applied yet' : `- Current step: ${cur ? cur.name + (cur.when ? `, on ${cur.when}` : '') : 'all done'}
+- Steps: ${p.steps.map(s => s.name).join(', ')}`}
 
 How to do it:
-1. Read "Interviews/${p.id}/Process.md" (the user's notes are there) and look in the Vault for notes that help the preparation: interview questions, portfolio, projects, lessons learned.
+1. ${opening ? 'There is no Process note for it yet. Read "Openings/Resume.md" when it exists,' : `Read "Interviews/${p.id}/Process.md" (the user's notes are there)`} and look in the Vault for notes that help the preparation: interview questions, portfolio, projects, lessons learned.
 2. Search the web about the company${p.link ? ' and read the job posting' : ''}. A few well-chosen searches beat many.
 3. Save the file with exactly these sections. Keep the first heading as written; write the section headings and all the text in English:
 
-# Dossier ${p.id}
+# Dossier ${opening ? `${p.company} - ${p.role}` : p.id}
 
 Updated on YYYY-MM-DD. One sentence saying what the company does.
 
 ${parts.filter(([k]) => !wish.skip.includes(k)).map(([, text]) => text).join('\n\n')}
 
-Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]]. Do not change Process.md.${wish.focus ? `\n\nThe user also wants this looked for: "${wish.focus}".` : ''}${instructions ? `\n\nThe user's own instructions for this job:\n"""\n${instructions.slice(0, 4000)}\n"""` : ''}
+Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]].${opening ? '' : ' Do not change Process.md.'}${wish.focus ? `\n\nThe user also wants this looked for: "${wish.focus}".` : ''}${instructions ? `\n\nThe user's own instructions for this job:\n"""\n${instructions.slice(0, 4000)}\n"""` : ''}
 
 When you finish, answer in the chat in two or three lines, in English: the most important thing you found and what you could not find.`;
 }

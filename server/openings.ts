@@ -2,11 +2,12 @@
 // The server reads the boards itself, with plain requests to three known services and no login; the agent only judges
 // how well each new Opening fits the user, in read-only mode, and the server checks and writes what it returns.
 import { join } from 'node:path';
+import { readdir, stat, rm } from 'node:fs/promises';
 import { VAULT, split } from './vault.ts';
 import { cards, section, writeCard, readDoc, writeDoc, one, fileName, yaml, isLink, fields, writeFields } from './cards.ts';
 import { load } from './files.ts';
 import { preferences, asText } from './preferences.ts';
-import { SECTIONS, type Wish, createProcess, changeProcess, type Process } from './career.ts';
+import { SECTIONS, type Wish, createProcess, changeProcess, dossierPrompt, type Process } from './career.ts';
 import { Fail, type Lang } from './i18n.ts';
 
 const FOLDER = join(VAULT, 'Openings');
@@ -277,7 +278,9 @@ export async function panel() {
   const all = await openings(), { list, viewed, rules } = await watchDoc();
   const after = (iso: string, days: number) => (iso ? new Date(new Date(iso).getTime() + days * 864e5).toISOString() : new Date().toISOString());
   const watched = await Promise.all(list.map(async w => ({ ...w, reviewed: reviewed(w, rules), nextRead: w.state === 'active' && w.source ? after(w.read, w.tag ? daysBetween(ruleFor(w, rules)) : 3) : '', nextResearch: reviewed(w, rules) ? after(w.researched, daysBetween(ruleFor(w, rules))) : '', research: await load(researchOf(w.company)).then(raw => (raw === null ? null : split(raw).body.trim())) })));
-  return { watches: watched, tags: rules.map(r => ({ ...r, days: daysBetween(r) })), sections: SECTIONS.filter(k => k !== 'preparation' && k !== 'project'), openings: all.filter(o => o.fit !== 'low' || o.state !== 'new'), hidden: all.filter(o => o.fit === 'low' && o.state === 'new').length, waiting: all.filter(o => !o.fit).length, viewed, sources: Object.keys(SOURCES), resume: (await load(RESUME)) !== null };
+  const dossiers = await built();                              // an Opening carries the Dossier the user had built for it, when there is one
+  const withDossier = (o: Opening) => ({ ...o, ...(dossiers.get(dossierName(o.company, o.id)) || { dossier: null, dossierAt: '' }) });
+  return { watches: watched, tags: rules.map(r => ({ ...r, days: daysBetween(r) })), sections: SECTIONS.filter(k => k !== 'preparation' && k !== 'project'), openings: all.filter(o => o.fit !== 'low' || o.state !== 'new').map(withDossier), hidden: all.filter(o => o.fit === 'low' && o.state === 'new').length, waiting: all.filter(o => !o.fit).length, viewed, sources: Object.keys(SOURCES), resume: (await load(RESUME)) !== null };
 }
 
 async function find(company: string, id: string) {
@@ -299,9 +302,40 @@ export async function apply(company: string, id: string): Promise<Process> {
   if (o.state === 'applied' && o.process) throw new Fail('error.opening_applied');
   const p = await createProcess({ company: c, role: o.title, link: o.link, mode: o.remote ? 'remote' : '', salary: o.salary });
   if (o.location || o.why) await changeProcess(p.id, { notes: [o.location && `Location on the posting: ${o.location}.`, o.why && `Fit (${o.fit}): ${o.why}`].filter(Boolean).join('\n') });
+  // a Dossier built before applying goes with the Opening: from here on it is the Dossier of the Process
+  const had = await load(dossierOf(c, o.id));
+  if (had !== null) {
+    await writeDoc(join(VAULT, 'Interviews', p.id, 'Dossier.md'), had.replace(/^# Dossier .*$/m, `# Dossier ${p.id}`));
+    await rm(dossierOf(c, o.id), { force: true });
+  }
   o.state = 'applied'; o.process = p.id;
   await write(c, list);
   return p;
+}
+
+/* ---------------- the Dossier of an Opening: built only when the user asks, before any application ---------------- */
+// Nothing researches an Opening on its own: there may be hundreds, and a Dossier costs plan usage. The user asks for one
+// Opening at a time; the note waits in Openings/Dossiers and becomes the Dossier of the Process when they apply.
+const DOSSIERS = join(FOLDER, 'Dossiers');
+const dossierName = (company: string, id: string) => `${company} - ${fileName(id)}.md`;
+const dossierOf = (company: string, id: string) => join(DOSSIERS, dossierName(company, id));
+async function built(): Promise<Map<string, { dossier: string; dossierAt: string }>> {
+  const out = new Map<string, { dossier: string; dossierAt: string }>();
+  let names: string[] = [];
+  try { names = (await readdir(DOSSIERS)).filter(n => n.endsWith('.md') && !n.startsWith('.')); } catch {}
+  for (const n of names) {
+    const raw = await load(join(DOSSIERS, n));
+    if (raw !== null) out.set(n, { dossier: split(raw).body.trim(), dossierAt: (await stat(join(DOSSIERS, n))).mtime.toISOString() });
+  }
+  return out;
+}
+// The request for the Dossier of one Opening. An Opening applied to has a Process, and its Dossier is that one's.
+export async function openingDossierPrompt(company: string, id: string, lang: Lang, instructions = ''): Promise<string> {
+  const { company: c, o } = await find(company, id);
+  if (o.state === 'applied' && o.process) throw new Fail('error.opening_applied');
+  const had = await load(dossierOf(c, o.id));
+  const subject = { id: '', company: c, role: o.title, country: '', currency: '', mode: o.remote ? 'remote' : '', link: o.link, steps: [], current: -1, dossier: had === null ? null : split(had).body.trim() };
+  return dossierPrompt(subject, lang, instructions, await wishes(c), { file: `Openings/Dossiers/${dossierName(c, o.id)}` });
 }
 
 // The Process an Opening became was deleted: the Opening is one the user has not applied to again.

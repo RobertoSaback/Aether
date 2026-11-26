@@ -6,6 +6,9 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **A Dossier for an Opening, before applying.** A click on an Opening of the list selects it, and the Dossier panel
+  shows a button that builds its Dossier. Nothing is researched until that button is pressed: no routine builds one.
+  The note waits in `Openings/Dossiers/` and becomes the Dossier of the Process when the Opening is applied to.
 - **A project idea in the Dossier.** A new section suggests one project to build for the role: a smaller version of
   what the company itself builds, sized for one person with AI tools in two to six weeks, covering the requirements
   of the posting, with milestones, the hard part and how to show it.

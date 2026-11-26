@@ -411,7 +411,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 211 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 213 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it

@@ -67,6 +67,7 @@ The agent may end a reply with a marker that the page turns into a button:
 | `PATCH /api/openings/:company/:id` | `{ state }`, `dismissed` or `new` |
 | `POST /api/processes/link` | `{ link, track? }`: the link of a posting. On a known job board → `{ process }`, `201`. Any other page → the agent's stream, whose `done` event carries `process` (the id). `track`: a Track of Learn that becomes the Track of this Process. `400` when the link is already on the board |
 | `POST /api/openings/:company/:id/apply` | The Opening becomes a Process: `{ process, …the same as the GET }`, `201` |
+| `POST /api/openings/:company/:id/dossier` | The Agent builds the Dossier of an Opening not applied to and saves `Openings/Dossiers/<Company> - <id>.md`; a stream of events like the Process's Dossier. Refused for an Opening applied to. Every Opening of the GET carries `dossier` (the text, or `null`) and `dossierAt` |
 | `PUT /api/openings/resume` | `{ name, text }` for a `.md` or `.txt` file, `{ name, data }` (base64) for a `.pdf` → `{ reset, …the same as the GET }`. Saves `Openings/Resume.md`; `reset` is how many Openings lost their Fit to be judged again. `400` for another kind of file, a PDF with no text or a text too short |
 | `PUT /api/openings/tags/:tag` | `:tag` is `primary` or `secondary`; `{ times, per, research, skip, focus }`, any of them: `times` 1 to 7, `per` `week` or `month`, `skip` a list of section keys → the same as the GET |
 | `POST /api/openings/watches/:company/read` | Reads that company's board now → `{ read, fresh, failed, …the same as the GET }` |

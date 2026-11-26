@@ -114,7 +114,7 @@ How well an Opening matches the user's résumé and preferences: high, medium or
 _Avoid_: score, match, rating
 
 **Dossier**:
-The preparation material for a Process: what the company does, what its people wrote, what candidates report, a sourced salary range, likely questions and notes.
+The preparation material for a Process: what the company does, what its people wrote, what candidates report, a sourced salary range, likely questions and notes. An Opening not applied to can have one too, built only when the user asks; it becomes the Process's when they apply.
 _Avoid_: research, brief, file
 
 **Outcome**:

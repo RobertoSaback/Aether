@@ -6,7 +6,7 @@ import { VAULT, state, createNote, split, titleOf } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply, MODELS } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
-import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed, postingAt } from './openings.ts';
+import { panel as openingsPanel, openingDossierPrompt, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed, postingAt } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
@@ -131,9 +131,15 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (method === 'PATCH') { await changeWatch(id(m[1]), await body()); return json(await openingsPanel()); }
     if (method === 'DELETE') { await removeWatch(id(m[1])); return json(await openingsPanel()); }
   }
-  if ((m = path.match(/^\/api\/openings\/([^/]+)\/([^/]+)(\/apply)?$/))) {
+  if ((m = path.match(/^\/api\/openings\/([^/]+)\/([^/]+)(\/apply|\/dossier)?$/))) {
     if (!m[3] && method === 'PATCH') { await changeOpening(id(m[1]), id(m[2]), await body()); return json(await openingsPanel()); }
-    if (m[3] && method === 'POST') return json({ process: await apply(id(m[1]), id(m[2])), ...(await openingsPanel()) }, 201);
+    if (m[3] === '/apply' && method === 'POST') return json({ process: await apply(id(m[1]), id(m[2])), ...(await openingsPanel()) }, 201);
+    if (m[3] === '/dossier' && method === 'POST') {
+      // the Dossier of an Opening, before any application: built only by this request, never by a routine
+      const company = id(m[1]), opening = id(m[2]);
+      await openingDossierPrompt(company, opening, 'en');          // an unknown Opening, or one applied to, is refused before the job starts
+      return ndjson(job(async l => openingDossierPrompt(company, opening, l, (await forRoutine('dossier'))?.instructions), req.signal, { kind: 'dossier', about: company }));
+    }
   }
 
   // learn: Tracks of Cards, and the Lesson of a Card
