@@ -46,7 +46,7 @@ function drawBoard() {
   for (let j = 0; j < n; j++) {
     const here = list.filter(p => columnOf(p) === j);
     const name = opts.defaults[j] || t('bd.col', { n: j + 1 });
-    const col = el('div', 'lane', `<div class="lh"><b>${esc(name.toUpperCase())}</b><span>${here.length || ''}</span></div><div class="lb"></div>`);
+    const col = el('div', 'pcol', `<div class="lh"><b>${esc(name.toUpperCase())}</b><span>${here.length || ''}</span></div><div class="lb"></div>`);
     col.dataset.lane = j;
     const body = $('.lb', col);
     here.forEach(p => {
@@ -71,17 +71,17 @@ function drawBoard() {
   }
   if (!list.length) colsEl.append(el('div', 'hint', t('bd.empty')));
 }
-function endDrag() { stage.classList.remove('dragging'); stage.querySelectorAll('.lane.aim, .bcard.drag, .ocard.drag').forEach(n => n.classList.remove('aim', 'drag')); }
+function endDrag() { stage.classList.remove('dragging'); stage.querySelectorAll('.pcol.aim, .bcard.drag, .ocard.drag').forEach(n => n.classList.remove('aim', 'drag')); }
 const carries = (e, type) => [...(e.dataTransfer?.types || [])].includes(type);
 colsEl.addEventListener('dragover', e => {
-  const col = e.target.closest('.lane'); if (!col || !(carries(e, DRAG_P) || carries(e, DRAG_O))) return;
+  const col = e.target.closest('.pcol'); if (!col || !(carries(e, DRAG_P) || carries(e, DRAG_O))) return;
   e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-  colsEl.querySelectorAll('.lane.aim').forEach(n => n !== col && n.classList.remove('aim'));
+  colsEl.querySelectorAll('.pcol.aim').forEach(n => n !== col && n.classList.remove('aim'));
   col.classList.add('aim');
 });
-colsEl.addEventListener('dragleave', e => { const col = e.target.closest('.lane'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('aim'); });
+colsEl.addEventListener('dragleave', e => { const col = e.target.closest('.pcol'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('aim'); });
 colsEl.addEventListener('drop', async e => {
-  const col = e.target.closest('.lane'); if (!col) return;
+  const col = e.target.closest('.pcol'); if (!col) return;
   e.preventDefault();
   const j = +col.dataset.lane, opening = e.dataTransfer.getData(DRAG_O), id = e.dataTransfer.getData(DRAG_P);
   endDrag();

@@ -149,3 +149,29 @@
 .lnone .frame svg { width: 46px; height: 46px; color: var(--dim); }
 .lnone .frame .seal { position: absolute; left: 12px; top: 12px; }
 .lnone .solid.off { opacity: .4; cursor: default; pointer-events: none; }
+
+/* ---- the switch of a Track, the jobs of the Interviews board, and the board of every Track that is on ---- */
+.tcard .t { max-width: 262px; }
+.sw { position: absolute; right: 11px; top: 11px; width: 28px; height: 15px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: transparent; cursor: pointer; transition: background .2s, border-color .2s; }
+.sw i { position: absolute; left: 2px; top: 2px; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); transition: left .2s, background .2s; }
+.sw.on { background: var(--cream); border-color: var(--cream); }
+.sw.on i { left: 15px; background: var(--on-cream); }
+.sw:hover { border-color: var(--cream); }
+.tcard.off .t, .tcard.off .d { color: var(--dim); }
+.tcard.off .bar i { background: var(--dim); }
+.jcard { border-style: dashed; padding-bottom: 10px; }
+.allrow { padding-bottom: 10px; }
+.allrow .t { font-family: var(--label); font-size: calc(10px + var(--ts)); letter-spacing: .16em; }
+.board h2.fixed { cursor: default; }
+#b-filter { width: 150px; height: 22px; padding: 0 8px; box-sizing: border-box; border: 1px solid var(--line-soft); border-radius: 4px; font-family: var(--label); font-size: calc(8px + var(--ts)); letter-spacing: .14em; color: var(--cream); }
+#b-filter:focus { border-color: var(--cream); }
+#b-filter::placeholder { color: var(--dim); }
+.btools [hidden] { display: none; }
+.tgroup { display: flex; align-items: center; gap: 12px; height: 30px; margin-top: 26px; padding: 0 10px; border: 1px solid var(--line-soft); border-radius: 5px; background: rgb(var(--cream-c) / .04); cursor: pointer; }
+.tgroup:first-child { margin-top: 0; }
+.tgroup b { font-family: var(--label); font-weight: 500; font-size: calc(11px + var(--ts)); letter-spacing: .16em; text-transform: uppercase; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 640px; }
+.tgroup span { font-family: var(--label); font-size: calc(8px + var(--ts)); letter-spacing: .12em; color: var(--dim); white-space: nowrap; }
+.tgroup > i { flex: 1; }
+.tgroup .more { position: static; }
+.tgroup + .lane .lhead { margin-top: 6px; }
+.lanes .none.slim { margin: 14px 0 0; max-width: none; text-align: left; }

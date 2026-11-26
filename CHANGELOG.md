@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Jobs from the Interviews board in Learn, and a switch on every track.** Each open Process is listed in Learn;
+  switching it on makes its Track and has the agent break the job down into Cards. A Track switched off keeps its
+  Cards in the vault and takes them off the board, which now shows every Track that is on, with a field to filter
+  the Cards ([ADR 0022](docs/adr/0022-a-process-becomes-a-track-by-a-switch.md)).
 - **A light theme and a text size.** `Aa` in the header, next to the language, switches between the dark look and a
   light one (ink on paper, with the prism, the map and the weather drawn to match) and makes every text larger in
   four steps. The choice is kept in the browser of each device
@@ -82,6 +86,7 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 - **On Windows the Agent could not write.** The write rules named the Vault as `C:\Users\…`, a form the CLI does not
   compare paths in, so every Edit and Write was refused while reading worked. The rules now name it as `/c/Users/…`.
+- The Learn board was drawn as columns of one letter: the Interviews board used the same class names. They were renamed.
 - A crash in the middle of a write could leave a note cut short.
 - One test failed when run after 21:00 in Brazil: the test runner and the server it started disagreed on the day.
 - The README and the roadmap said no connection was wired in, after Google Calendar was.
