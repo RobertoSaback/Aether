@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **A light theme and a text size.** `Aa` in the header, next to the language, switches between the dark look and a
+  light one (ink on paper, with the prism, the map and the weather drawn to match) and makes every text larger in
+  four steps. The choice is kept in the browser of each device
+  ([ADR 0021](docs/adr/0021-the-look-is-a-choice-of-the-device.md)).
 - **Learn.** A sixth screen. A job posting (its link or its text) or a topic becomes a Track of Cards, one concept
   each; every part of it can be edited, moved, ticked and deleted, on the screen or in the note. A Card opens a window
   where the agent writes its Lesson with the `lesson` skill installed for Claude Code, in a new *scoped* permission

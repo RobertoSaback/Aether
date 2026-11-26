@@ -1,6 +1,7 @@
 // Aether — the Planner screen: the Tasks written in your notes, the Blocks of the day, the Goals of the week, the Timer,
 // the weather and, behind a sheet, the Routines. Everything it changes is a line in a note: see docs/VAULT.md.
 import { el, esc, pad2, clock, stamp, fitStage, api, readStream, onVaultChange } from './common.js';
+import { ink, onLook } from './look.js';
 import { createChat } from './chat.js';
 import { mount } from './router.js';
 import { createWeather, skyOf } from './weather.js';
@@ -349,7 +350,9 @@ $('#goal-add').onclick = () => {
 };
 
 /* ---------------- progress ---------------- */
-const colsEl = $('#cols'), CREAM = [250, 236, 212], REDC = [226, 44, 30];
+const colsEl = $('#cols'), REDC = [226, 44, 30];
+let CREAM = ink();                                              // the ink of the theme: cream on black, near black on paper
+onLook(() => { CREAM = ink(); });
 const mixc = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f));
 function column() {
   const c = el('div', 'col'), rx = 12.5, ry = 4.2, top = 7, bot = 64;

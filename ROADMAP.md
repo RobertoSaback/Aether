@@ -56,6 +56,8 @@ All of this was run for real against a test Vault during development.
 
 ## Not confirmed
 
+- The light theme and the larger text sizes on every state of every screen: the six screens were looked at in a headless browser, in both themes, at the default and the largest size, in English and partly in Portuguese; overlays (forms, the reader, the price overview, a Lesson) and screens full of real data were not.
+- The contrast of the light theme measured with a tool: the colours were chosen and checked by eye on screenshots.
 - Research on a company written by the real Agent: the request and the keeping of its answer were tested with the stand-in.
 - The "research" Routine running by itself over several days, at the pace a Tag sets.
 - The airport suggestions with a real keyboard and mouse: they were typed and picked by a script in a headless browser.
