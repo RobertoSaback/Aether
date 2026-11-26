@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (190 tests, about three seconds); 19 decision records |
+| **Size** | About 3,600 lines of server code and 4,900 lines of page code; 2,450 lines of tests (201 tests, about three seconds); 20 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -222,6 +222,20 @@ computer was off runs once at startup.
 A skill is a file of instructions in the vault: how you want a kind of work done. Write one, say when it applies, and
 the agent reads the file whenever a request matches. Each use is recorded with the notes touched.
 
+### Learn
+
+Paste the link of a job posting (or its text) in the bar at the top, or type a topic. The agent breaks it down into a
+**Track**: sections of **Cards**, one concept each, with the problem it solves and something to practise. Everything
+can be changed: rename the track and the sections, edit any field of a card, add cards and sections by hand, drag a
+card to another place or section, tick it when learned, delete what you do not want (it goes to `Learn/.trash`). The
+track is a note, `Learn/<track>/Track.md`, so the same edits can be made in Obsidian.
+
+A card opens a window. **Write the lesson** runs the `lesson` skill installed for Claude Code
+(`~/.claude/skills/lesson`): the agent researches the concept and writes one HTML page, which the window then shows
+([ADR 0020](docs/adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)). The window also keeps a place for the `video-lesson`
+skill, switched off. This screen was run with the stand-in agent only; see the "Not confirmed" list in the
+[roadmap](ROADMAP.md).
+
 ### History of the vault
 
 Turn the vault into a Git repository (`git init` in it, or `scripts/install.sh --history`) and Aether keeps its history.
@@ -310,7 +324,7 @@ flowchart LR
     obsidian["Obsidian"]
 
     subgraph machine["The user's computer"]
-        pages["Browser: one page, five screens<br>HTML, CSS, ES modules"]
+        pages["Browser: one page, six screens<br>HTML, CSS, ES modules"]
         server["Bun server on 127.0.0.1:8731"]
         claude["Claude Code CLI<br>one child process per job"]
         vault[("Vault: a folder of Markdown files")]
@@ -449,7 +463,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-190 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+201 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -505,6 +519,7 @@ Each one records the alternatives that were turned down and why.
 | [0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md) | Everything kept in the vault is in English: the agent replies and writes in English whatever language the user uses; Portuguese is a second language of the interface only |
 | [0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md) | Processes sit on a board from a first step called "Applied"; the résumé is a file dropped on the screen |
 | [0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md) | A Tag (primary, secondary) says how often a watched company is looked at and whether it is researched; the research note is written by the server |
+| [0020](docs/adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md) | A lesson is a file the agent writes by following a skill of Claude Code, in a folder of its own and shown sandboxed |
 
 ## What was measured
 
@@ -545,7 +560,7 @@ instead of daily.
 - **The schedule shows the calendar as of the last sync.** Events are copied once a morning (or with **Run now**), by an
   agent job that uses plan usage each time; an event created at noon appears the next morning.
 - **Screens stay in memory.** A screen that was opened keeps running off the page, which is what lets a reply or a
-  timer survive a change of screen. With five screens that is cheap; with many more they would need to be let go.
+  timer survive a change of screen. With six screens that is cheap; with many more they would need to be let go.
 - **Overlapping blocks are drawn on top of each other**, and a block's length can only be changed by the agent or in
   the note.
 - **The morning plan may lack the weather.** A routine has no browser to ask for the location, so it uses the city in
@@ -562,7 +577,7 @@ instead of daily.
 | Path | Contents |
 | --- | --- |
 | `server/` | The local server: routing, the vault, the agent, and one module per feature |
-| `app/` | The page, the five screens and their modules |
+| `app/` | The page, the six screens and their modules |
 | `tests/` | The automated tests and the stand-in for the Claude Code CLI |
 | `demo/vault/` | A sample vault produced by real agent runs |
 | `docs/` | Architecture, API, vault layout, decision records, and the [record of the build](docs/process) |

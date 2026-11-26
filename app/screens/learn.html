@@ -1,0 +1,76 @@
+<!-- The Learn screen: the panels the router puts on the stage (see assets/router.js). -->
+  <!-- top: what to learn. A job posting (link or pasted text) or a topic becomes a Track of Cards -->
+  <section class="panel ask">
+    <h2 data-i18n="ln.title">LEARN</h2>
+    <form class="seek" id="seek" autocomplete="off">
+      <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M10.5 10.5 14.5 14.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
+      <input id="seek-input" name="source" maxlength="12000" data-i18n-placeholder="ln.seek.ph" data-i18n-aria="ln.seek.aria" placeholder="Paste the link of a job posting, or type a topic…" aria-label="What to learn">
+      <button id="seek-go" data-i18n="ln.seek.go">BREAK DOWN</button>
+    </form>
+    <div class="picks dest" id="dest">
+      <button type="button" data-to="new" class="on" data-i18n="ln.dest.new" data-i18n-title="ln.dest.new.tip">NEW TRACK</button>
+      <button type="button" data-to="cur" data-i18n="ln.dest.cur" data-i18n-title="ln.dest.cur.tip">ADD TO THIS TRACK</button>
+    </div>
+  </section>
+
+  <!-- left: the Tracks -->
+  <section class="panel tracks">
+    <h2 data-i18n="ln.tracks">TRACKS</h2>
+    <a class="more" id="empty" data-i18n="ln.track.empty" data-i18n-title="ln.track.empty.tip">+ EMPTY TRACK</a>
+    <div class="plist" id="plist"></div>
+  </section>
+
+  <!-- centre: the board of the open Track -->
+  <section class="panel board" id="board">
+    <h2 id="b-title" data-i18n-title="ln.rename.tip"></h2>
+    <div class="sub" id="b-sub"></div>
+    <div class="btools">
+      <span class="seal" id="b-count"></span>
+      <a class="more" id="b-again" data-i18n="ln.again" data-i18n-title="ln.again.tip">BREAK DOWN AGAIN</a>
+      <a class="more" id="b-section" data-i18n="ln.section.new">+ SECTION</a>
+      <a class="more warn" id="b-del" data-i18n="ln.track.del">DELETE TRACK</a>
+    </div>
+    <i class="meter"><i id="b-meter"></i></i>
+    <div class="how" id="how">
+      <div><i>1</i><b data-i18n="ln.how.1">LESSON</b><span data-i18n="ln.how.1.d">Open the card: the agent writes the lesson, from the problem to the name</span></div>
+      <div><i>2</i><b data-i18n="ln.how.2">PRACTICE</b><span data-i18n="ln.how.2.d">Build or try the thing on the card, in a project of yours</span></div>
+      <div><i>3</i><b data-i18n="ln.how.3">CHECK</b><span data-i18n="ln.how.3.d">Answer the questions at the end of the lesson</span></div>
+      <div><i>4</i><b data-i18n="ln.how.4">EXPLAIN</b><span data-i18n="ln.how.4.d">Tick the card when you can explain it without looking</span></div>
+    </div>
+    <div class="status" id="b-status" hidden></div>
+    <div class="lanes" id="lanes"></div>
+  </section>
+  <div class="blank" id="blank"><b data-i18n="ln.blank.title">NOTHING TO LEARN YET</b><span data-i18n="ln.blank.text">Paste the link of a job posting, or type a topic, in the bar above.<br>The agent breaks it down into cards, one concept each, and writes a lesson for the card you open.</span></div>
+
+  <!-- a Card, field by field -->
+  <div class="sheet-back" id="sheet" hidden>
+    <form class="sheet csheet" id="cform" autocomplete="off">
+      <h2 data-i18n="ln.sheet.title">CARD</h2>
+      <p data-i18n="ln.sheet.lead">Everything here is yours to change. The card lives in the track's note in your vault.</p>
+      <label class="f"><span data-i18n="ln.f.title">CONCEPT</span><input name="title" maxlength="90" required></label>
+      <label class="f tall"><span data-i18n="ln.f.about">THE PROBLEM IT SOLVES</span><textarea name="about" maxlength="400" rows="4"></textarea></label>
+      <label class="f tall"><span data-i18n="ln.f.practice">WHAT TO PRACTISE</span><textarea name="practice" maxlength="300" rows="3"></textarea></label>
+      <label class="f"><span data-i18n="ln.f.link">LINK (A VIDEO, AN ARTICLE)</span><input name="link" type="url" maxlength="300" placeholder="https://"></label>
+      <label class="f"><span data-i18n="ln.f.section">SECTION</span><select name="section"></select></label>
+      <div class="duo"><button type="button" class="ghost warn" id="c-del" data-i18n="ln.card.del">DELETE CARD</button><button type="button" class="ghost" id="c-cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="common.save">SAVE</button></div>
+    </form>
+  </div>
+
+  <!-- the window of a Card: its Lesson, and the place kept for the video -->
+  <div class="lwin-back" id="lwin" hidden>
+    <section class="lwin">
+      <h2 id="w-title"></h2>
+      <div class="sub" id="w-sub"></div>
+      <div class="wtools">
+        <div class="picks" id="w-tabs"><button type="button" data-tab="lesson" class="on" data-i18n="ln.tab.lesson">LESSON</button><button type="button" data-tab="video" data-i18n="ln.tab.video">VIDEO</button></div>
+        <a class="more model" id="w-model" data-i18n-title="ln.model.tip"></a>
+        <button class="new" id="w-go"></button>
+        <a class="more" id="w-tab" target="_blank" rel="noopener" data-i18n="ln.win.tab">OPEN IN A TAB ↗</a>
+        <a class="more" id="w-close" data-i18n="common.close">CLOSE</a>
+      </div>
+      <div class="linfo" id="w-info"></div>
+      <div class="work" id="w-work" hidden></div>
+      <div class="lnav"><button type="button" class="ghost" id="w-prev" data-i18n="ln.win.prev">← PREVIOUS</button><button type="button" class="ghost" id="w-next" data-i18n="ln.win.next">NEXT →</button></div>
+      <div class="lview" id="w-view"></div>
+    </section>
+  </div>

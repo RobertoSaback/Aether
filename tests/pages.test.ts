@@ -44,10 +44,10 @@ describe('two languages', () => {
 describe('the pages hang together', () => {
   test('every menu item leads to a page, and no page is left out of the menu', () => {
     const items = [...src('assets/menu.js').matchAll(/\['([a-z./]+)', 'nav\.[a-z]+'/g)].map(m => m[1]);
-    expect(items).toEqual(['./', 'interviews', 'travel', 'planner', 'skills']);
+    expect(items).toEqual(['./', 'interviews', 'travel', 'planner', 'skills', 'learn']);
     for (const href of items) expect(existsSync(join(APP, 'screens', (href === './' ? 'home' : href) + '.html'))).toBe(true);
-    expect(screens.sort()).toEqual(['screens/home.html', 'screens/interviews.html', 'screens/planner.html', 'screens/skills.html', 'screens/travel.html']);
-    expect(readdirSync(APP).filter(n => n.endsWith('.html'))).toEqual(['index.html']);                // one page, not five
+    expect(screens.sort()).toEqual(['screens/home.html', 'screens/interviews.html', 'screens/learn.html', 'screens/planner.html', 'screens/skills.html', 'screens/travel.html']);
+    expect(readdirSync(APP).filter(n => n.endsWith('.html'))).toEqual(['index.html']);                // one page, not six
   });
   test('every file a page loads exists, and outside code comes pinned to a version', () => {
     for (const p of pages) {
@@ -71,7 +71,7 @@ describe('the pages hang together', () => {
   });
   test('a screen is mounted by the router: it has a stage of its own and says what to do when shown', () => {
     const router = src('assets/router.js');
-    for (const [name, file] of [['home', 'app.js'], ['interviews', 'interviews.js'], ['travel', 'travel.js'], ['planner', 'planner.js'], ['skills', 'skills.js']]) {
+    for (const [name, file] of [['home', 'app.js'], ['interviews', 'interviews.js'], ['travel', 'travel.js'], ['planner', 'planner.js'], ['skills', 'skills.js'], ['learn', 'learn.js']]) {
       const code = src('assets/' + file);
       expect(router).toContain(`import('./${file}')`);
       expect(code).toContain(`mount('${name}')`);
@@ -82,6 +82,15 @@ describe('the pages hang together', () => {
       expect(src(`screens/${name}.html`)).not.toMatch(/<html|<body|<script|class="top"/);
     }
     for (const sheet of router.match(/css: \[[^\]]*\]/g)!.join().match(/'(\w+)'/g)!) expect(existsSync(join(APP, 'assets', sheet.slice(1, -1) + '.css'))).toBe(true);
+  });
+  test('a lesson is shown as a document of its own: the page never writes what the agent wrote into itself', () => {
+    const code = src('assets/learn.js'), server = readFileSync(join(APP, '..', 'server', 'server.ts'), 'utf8');
+    expect(code).toMatch(/el\('iframe'\)/);
+    expect(code).not.toMatch(/srcdoc|allow-same-origin/);
+    expect(server).toMatch(/'content-security-policy': 'sandbox [^']*allow-scripts[^']*'/);
+    expect(server).not.toMatch(/allow-same-origin/);
+    expect(src('screens/learn.html')).toMatch(/data-tab="video"/);                                  // the place kept for the video
+    expect(code).not.toMatch(/video-lesson['"`]?\s*,\s*['"`]POST|\/video['"`]/);                     // and nothing runs it yet
   });
   test('nothing in the app mentions the screen that was removed', () => {
     for (const f of [...pages, ...scripts.map(s => 'assets/' + s), 'assets/i18n.js']) expect(`${f}: ${/opportunit|oportunidade/i.test(src(f))}`).toBe(`${f}: false`);

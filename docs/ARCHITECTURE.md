@@ -20,7 +20,7 @@ flowchart LR
 
     subgraph machine["The user's computer"]
         subgraph browser["Browser"]
-            pages["One page, five screens: HTML, CSS, ES modules, Three.js"]
+            pages["One page, six screens: HTML, CSS, ES modules, Three.js"]
         end
         server["Bun server on 127.0.0.1:8731"]
         claude["Claude Code CLI, one child process per job"]
@@ -119,7 +119,8 @@ Claude Code itself. There is no shell tool in any mode
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Travel queries, morning brief, the Plan of the day, the Fit of new Openings | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Travel queries, morning brief, the Plan of the day, the Fit of new Openings, the Research on a company, the breakdown of a Track | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Scoped** | The Lesson of a Card | Same as chat | `Learn/<track>/lessons/<card>/**` only ([ADR 0020](adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)) |
 
 ```mermaid
 flowchart TD
@@ -285,6 +286,7 @@ erDiagram
 | `server/career.ts` | Processes, Steps, Responses, the dossier prompt |
 | `server/openings.ts` | Watches, the three job-board services and the reading of a board, Openings, the Fit prompt and the check of what the agent returns |
 | `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
+| `server/learn.ts` | Tracks, Sections and Cards, the breakdown prompt and the check of what the agent returns, the Lesson prompt built from the installed skill |
 | `server/connections.ts` | Which connectors the account has, which are in use, and the tools the agent gets for them |
 | `server/calendar.ts` | The calendar sync: the prompt, the check of what the agent returns, the note the Planner reads |
 | `server/preferences.ts` | The Preferences note |
@@ -298,6 +300,7 @@ erDiagram
 | `app/assets/prism.js` | The prism: Three.js, orthographic isometric camera, wave shader, glow on a second canvas |
 | `app/assets/app.js` | The home screen |
 | `app/assets/planner.js` | The Planner screen: Schedule (day and week), Tasks, Goals, Progress, the Timer (kept in the browser) and the Routines sheet |
+| `app/assets/learn.js` | The Learn screen: the bar that starts a Track, the board of Cards (edited, dragged, ticked) and the window of a Card with its Lesson |
 | `app/assets/weather.js` | The weather strip: a Canvas 2D mesh whose height follows temperature, rain or wind and whose motion follows the sky |
 | `app/assets/map.js` | The Travel map: Canvas 2D land mesh (d3-geo projection of Natural Earth), SVG route, plane and labels of the selected Reference |
 | `app/assets/*.js` | One module per screen, plus the shared menu, i18n, Markdown renderer and stream reader |
@@ -408,7 +411,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 190 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 201 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -427,6 +430,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | `connections.test.ts` | A Connection is in use only when connected and listed by a Skill; the agent then gets its reading tools and no other connector |
 | `calendar.test.ts` | Which events are kept, that a title cannot inject anything into the vault, that the Plan cannot overlap an event, the sync Routine |
 | `pages.test.ts` | Both languages have the same keys, every text and file a page asks for exists, the chat's Markdown cannot inject markup |
+| `learn.test.ts` | Tracks as notes, every change to a Card or a Section, what is kept of a breakdown, the scoped mode of a Lesson and the path of its file |
 | `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |

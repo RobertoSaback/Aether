@@ -6,6 +6,13 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Learn.** A sixth screen. A job posting (its link or its text) or a topic becomes a Track of Cards, one concept
+  each; every part of it can be edited, moved, ticked and deleted, on the screen or in the note. A Card opens a window
+  where the agent writes its Lesson with the `lesson` skill installed for Claude Code, in a new *scoped* permission
+  mode, and the Lesson is shown sandboxed. A place is kept for the `video-lesson` skill, switched off
+  ([ADR 0020](docs/adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)).
+- **The tests start the stand-in agent on Windows**, where a script cannot be started as a program: it is compiled once
+  per run.
 - **Every option of a watched company in one place**: its tag, whether the agent reviews it by itself (as the tag
   says, always, never), research or board reading on the spot, pause, removal. The list marks the companies the
   agent reviews, and **Active** shows every company by name with a switch and a way to take it off. A company can be added with its tag, or with no job board at all, and the openings can be filtered

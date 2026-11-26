@@ -206,3 +206,28 @@ describe('the agent through the server', () => {
     expect(heard).toContain('event: changed');
   });
 });
+
+describe('learn', () => {
+  test('a track is made, broken down and changed over HTTP; its lesson is served sandboxed, and a script inside one gets nothing', async () => {
+    const t = await (await send('POST', '/api/learn/tracks', { source: 'Rust ownership' })).json();
+    expect(t.id).toBe('Rust ownership');
+    const at = '/api/learn/tracks/' + encodeURIComponent(t.id);
+    agent({ reply: '```json\n{"title":"Rust","sections":[{"name":"Basics","cards":[{"title":"Borrowing"}]}]}\n```' }, F);
+    expect((await lines(await send('POST', at + '/breakdown', {}))).at(-1)).toMatchObject({ type: 'done', added: 1 });
+    const all = await (await get('/api/learn')).json(), card = all.tracks[0].sections[0].cards[0];
+    expect([all.tracks[0].title, card.title, card.lesson]).toEqual(['Rust', 'Borrowing', null]);
+    expect((await get(`${at}/cards/${card.id}/lesson`)).status).toBe(404);
+    put(`Learn/${t.id}/lessons/${card.id}/lesson.html`, '<h1>Borrowing</h1>', V);
+    const page = await get(`${at}/cards/${card.id}/lesson`);
+    expect([page.status, await page.text()]).toEqual([200, '<h1>Borrowing</h1>']);
+    expect(page.headers.get('content-type')).toContain('text/html');
+    expect(page.headers.get('content-security-policy')).toMatch(/^sandbox allow-scripts/);
+    expect(page.headers.get('content-security-policy')).not.toContain('allow-same-origin');
+    // what a script inside a lesson would send: an origin that is no origin
+    expect((await get('/api/learn', { headers: { origin: 'null' } })).status).toBe(403);
+    expect((await (await send('PATCH', at, { op: 'card.change', card: card.id, done: true })).json()).done).toBe(1);
+    expect((await send('PATCH', at, { op: 'card.change', card: 'c-nope', done: true })).status).toBe(400);
+    expect((await (await send('DELETE', at)).json()).tracks).toEqual([]);
+    expect((await get('/learn')).status).toBe(200);
+  });
+});

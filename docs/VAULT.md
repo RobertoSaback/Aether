@@ -27,6 +27,17 @@ user and the agent write.
 └── …                            everything else belongs to the user
 ```
 
+## Learn
+
+`Learn/<track>/Track.md` is one study Track. The header holds `type: track`, `source` (the link or the topic) and
+`created`. The first heading is its title and the line under it its summary. Each `## Section` holds Cards:
+`### Concept` followed by `- id`, `- about`, `- practice`, `- link` (optional) and `- done: yes | no`. A Card written
+by hand needs only its heading: the id comes from the title until the server next writes the note.
+
+`Learn/<track>/Posting.md` keeps a posting that was pasted as text. `Learn/<track>/lessons/<card id>/lesson.html` is
+the Lesson of a Card, written by the agent; it is not a Note and is not committed. `Learn/.trash/` receives what the
+screen deletes. Nothing under `Learn/` is a layer, and its checkboxes are not Tasks.
+
 ## What the user can mark on any note
 
 Front matter, between two `---` lines at the top:

@@ -91,8 +91,12 @@ function noteId(path: unknown): string | null {
 }
 
 // Runs Claude Code once; sends "text" and "step" events while it works and returns the result.
-type Job = { text: string; kind: string; model: string; session?: string; signal: AbortSignal; send: Send; limitMs?: number; readOnly?: boolean; quiet?: boolean; unattended?: boolean; lang: Lang };
-const modeOf = (o: { readOnly?: boolean; unattended?: boolean }) => (o.readOnly ? 'read-only' : o.unattended ? 'unattended' : 'chat');
+// only: the places of the Vault a job may write to, and nowhere else ("scoped": a Lesson writes in its own folder, docs/adr/0020)
+type Job = { text: string; kind: string; model: string; session?: string; signal: AbortSignal; send: Send; limitMs?: number; readOnly?: boolean; quiet?: boolean; unattended?: boolean; only?: string[]; lang: Lang };
+type Mode = { readOnly?: boolean; unattended?: boolean; only?: string[] };
+const modeOf = (o: Mode) => (o.readOnly ? 'read-only' : o.only ? 'scoped' : o.unattended ? 'unattended' : 'chat');
+// Where each mode may write, as paths relative to the Vault.
+const writable = (o: Mode) => (o.readOnly ? [] : o.only ? o.only : o.unattended ? ['Aether/**', 'Interviews/**/Dossier.md'] : ['**']);
 // Every run leaves one line in the usage note, whatever its end (docs/VAULT.md).
 async function run(o: Job) {
   const start = Date.now();
@@ -114,9 +118,8 @@ async function once(o: Job) {
     // In read-only mode the agent does not even get the writing tools: the server writes the result.
     '--tools', (o.readOnly ? 'Read,Glob,Grep,WebSearch,WebFetch' : 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch') + extra,
     // Unattended (in a routine) the agent only writes in its own folders and in dossiers (docs/adr/0003); in chat, anywhere in the vault.
-    '--allowedTools', ...(o.readOnly ? [] : o.unattended
-      ? [`Edit(/${VAULT}/Aether/**)`, `Write(/${VAULT}/Aether/**)`, `Edit(/${VAULT}/Interviews/**/Dossier.md)`, `Write(/${VAULT}/Interviews/**/Dossier.md)`]
-      : [`Edit(/${VAULT}/**)`, `Write(/${VAULT}/**)`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
+    // A scoped job writes only where it was told to (docs/adr/0020).
+    '--allowedTools', ...writable(o).flatMap(g => [`Edit(/${VAULT}/${g})`, `Write(/${VAULT}/${g})`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
     // a connection in use adds its reading tools, in every mode; nothing that writes outside the vault (docs/adr/0012)
     ...(conn.ids.length ? ['ToolSearch', ...conn.allow] : []),
     // No automated reading of Upwork in any mode: the user's account there is not worth the risk (docs/adr/0010).
@@ -232,12 +235,13 @@ export function ask(text: string, model: string, signal: AbortSignal, context = 
 /* ---------------- a one-off job (a dossier, a search, a travel query): it does not enter the conversation ---------------- */
 // readOnly: the agent only researches and returns data. after: receives the reply and may return extra fields for the "done" event.
 // kind and about name the job in the usage note and in the history: "dossier", "Wise".
-export function job(text: string | ((lang: Lang) => string | Promise<string>), signal: AbortSignal, o: { readOnly?: boolean; kind?: string; about?: string; after?: (reply: string) => Promise<Record<string, unknown> | void> } = {}) {
+// only: the job may write, but only in these places of the Vault. model and limitMs: for the jobs that are long pieces of writing.
+export function job(text: string | ((lang: Lang) => string | Promise<string>), signal: AbortSignal, o: { readOnly?: boolean; only?: string[]; model?: string; limitMs?: number; kind?: string; about?: string; after?: (reply: string) => Promise<Record<string, unknown> | void> } = {}) {
   return stream(async (send, lang) => {
     const prompt = typeof text === 'function' ? await text(lang) : text;
-    const kind = o.kind || 'job', mode = modeOf(o);
-    const done = (error = '') => ({ subject: `${kind[0].toUpperCase()}${kind.slice(1)}${o.about ? `: ${o.about}` : ''}`, kind, mode, model: MODELS[0], error });
-    const r = await run({ text: prompt, kind, model: MODELS[0], signal, send, limitMs: 10 * 60 * 1000, readOnly: o.readOnly, quiet: o.readOnly, lang });
+    const kind = o.kind || 'job', mode = modeOf(o), model = o.model && MODELS.includes(o.model) ? o.model : MODELS[0];
+    const done = (error = '') => ({ subject: `${kind[0].toUpperCase()}${kind.slice(1)}${o.about ? `: ${o.about}` : ''}`, kind, mode, model, error });
+    const r = await run({ text: prompt, kind, model, signal, send, limitMs: o.limitMs || 10 * 60 * 1000, readOnly: o.readOnly, only: o.only, quiet: o.readOnly, lang });
     if (r.error) { send({ type: 'error', text: r.error }); return done(r.error); }
     const extra = o.after ? await o.after(r.reply) : undefined;
     send({ type: 'done', cost: r.cost, time: clock(), ...(extra || {}) });

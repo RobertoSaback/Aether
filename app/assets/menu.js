@@ -1,9 +1,9 @@
-// The top menu, the same on every screen: the five items, a Notice dot where something is new, and the language switch.
+// The top menu, the same on every screen: the six items, a Notice dot where something is new, and the language switch.
 import { t, lang, setLang } from './i18n.js';
 import { onVaultChange } from './common.js';
 
 // [href, i18n key, key in /api/notices that lights the dot]
-const ITEMS = [['./', 'nav.home', null], ['interviews', 'nav.interviews', 'openings'], ['travel', 'nav.travel', 'travel'], ['planner', 'nav.planner', 'routines'], ['skills', 'nav.skills', null]];
+const ITEMS = [['./', 'nav.home', null], ['interviews', 'nav.interviews', 'openings'], ['travel', 'nav.travel', 'travel'], ['planner', 'nav.planner', 'routines'], ['skills', 'nav.skills', null], ['learn', 'nav.learn', null]];
 export const header = document.querySelector('.top');
 const nav = header.querySelector('.nav');
 let here = './', last = {};
