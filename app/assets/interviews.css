@@ -6,6 +6,17 @@ input[type="datetime-local"] { color-scheme: dark; }
 /* ---- left: the Processes ---- */
 .procs { left: 12px; top: 51px; width: 343px; height: 791px; }
 .procs h2 { left: 16px; top: 15px; }
+/* two lists in one panel, and two boxes under the Steps: the heading is the switch */
+.tabs { display: flex; gap: 14px; }
+.procs h2.tabs { font-size: 12px; }
+.tabs a { position: relative; color: var(--dim); cursor: pointer; transition: color .2s; }
+.tabs a:hover { color: var(--text); }
+.tabs a.on { color: var(--cream); cursor: default; }
+.tabs a.on::after { content: ''; position: absolute; left: 0; right: .14em; bottom: -4px; height: 1px; background: var(--red); }
+.tabs a i { position: absolute; right: -8px; top: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--red); box-shadow: 0 0 6px 1px rgba(255, 90, 67, .6); }
+.tabs a i[hidden] { display: none; }
+.plist[hidden], .new[hidden] { display: none; }
+.form label { font-family: var(--label); font-size: 7px; line-height: 11px; letter-spacing: .12em; color: var(--dim); }
 .form { left: 14px; top: 46px; width: 313px; display: flex; flex-direction: column; gap: 7px; padding: 11px; border: 1px solid var(--line); border-radius: 6px; background: #050505; z-index: 2; }
 .form[hidden] { display: none; }
 .form input, .form select { height: 28px; padding: 0 9px; border: 1px solid var(--line-soft); border-radius: 4px; font-size: 12.5px; color: var(--cream); transition: border-color .2s; width: 100%; box-sizing: border-box; }
@@ -32,7 +43,42 @@ input[type="datetime-local"] { color-scheme: dark; }
 .pcard .dots i.now { background: var(--red); box-shadow: 0 0 6px 1px rgba(255, 90, 67, .6); }
 .pcard .date { position: absolute; right: 11px; top: 11px; text-align: right; font-family: var(--label); font-weight: 500; font-size: 8.5px; letter-spacing: .08em; color: var(--cream); }
 .pcard .date em { display: block; margin-top: 3px; font-style: normal; font-size: 7px; letter-spacing: .12em; text-transform: uppercase; color: var(--red); }
+.pcard .r { margin-top: 7px; font-size: 10.5px; line-height: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .r b { font-family: var(--label); font-weight: 500; font-size: 7.5px; letter-spacing: .1em; color: var(--cream); margin-right: 5px; }
+/* the dropdown that moves the card: to another Step, or to an Outcome */
+.pcard .move { display: block; width: 100%; margin-top: 9px; height: 20px; padding: 0 5px; box-sizing: border-box; border: 1px solid var(--line-soft); border-radius: 3px; font-family: var(--label); font-size: 7px; letter-spacing: .1em; text-transform: uppercase; color: var(--text); cursor: pointer; transition: color .2s, border-color .2s; }
+.pcard .move:hover, .pcard .move:focus { color: var(--cream); border-color: var(--line); }
+.pcard .move option, .pcard .move optgroup { background: #111; text-transform: none; letter-spacing: 0; font-family: var(--body); font-size: 12px; }
 .pcard.ended { opacity: .55; }
+
+/* ---- left, second list: the Openings of the watched companies ---- */
+.olist .bar { flex: none; display: flex; align-items: center; gap: 8px; font-family: var(--label); font-size: 7.5px; letter-spacing: .12em; color: var(--text); }
+.olist .bar span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.olist .bar button { height: 18px; padding: 0 7px; border: 1px solid var(--line-soft); border-radius: 3px; letter-spacing: .12em; color: var(--text); white-space: nowrap; transition: color .2s, border-color .2s; }
+.olist .bar button:hover:not(:disabled) { color: var(--cream); border-color: var(--line); }
+.olist .bar button.on { color: #111; background: var(--cream); border-color: var(--cream); }
+.olist .bar button:disabled { color: var(--red); border-color: var(--red); cursor: default; animation: blink 1.4s infinite; }
+.olist .note { flex: none; font-size: 11px; line-height: 15px; color: var(--text); }
+.olist .note b { font-weight: 400; color: var(--cream); }
+.wrow { flex: none; display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px; border: 1px solid var(--line-soft); border-radius: 4px; font-size: 12px; color: var(--cream); }
+.wrow.paused { opacity: .55; }
+.wrow b { flex: 1; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wrow small { font-family: var(--label); font-size: 7px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+.wrow small.err { color: var(--red); }
+.wrow a, .wrow button { font-family: var(--label); font-size: 8px; letter-spacing: .1em; color: var(--dim); text-decoration: none; transition: color .2s; }
+.wrow a:hover, .wrow button:hover { color: var(--cream); }
+.ocard { cursor: default; padding-bottom: 9px; }
+.ocard .c { font-family: var(--label); font-weight: 500; font-size: 7.5px; line-height: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--text); padding-right: 70px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ocard .t { max-width: none; margin-top: 3px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ocard .d { margin-top: 2px; color: var(--text); }
+.ocard .why { margin-top: 6px; font-size: 11px; line-height: 15px; color: #d6cdbb; }
+.ocard .fit { position: absolute; right: 10px; top: 9px; height: 15px; padding: 0 6px; display: flex; align-items: center; border: 1px solid var(--line); border-radius: 3px; font-family: var(--label); font-weight: 500; font-size: 7px; letter-spacing: .12em; color: var(--cream); }
+.ocard .fit.high { border-color: var(--red); color: var(--red); }
+.ocard .fit.low, .ocard .fit.wait { border-color: var(--line-soft); color: var(--dim); }
+.ocard.fresh { border-color: rgba(255, 90, 67, .55); }
+.ocard.off { opacity: .55; }
+.ocard .acts2 .go { border-color: var(--cream); color: var(--cream); }
+.ocard .acts2 .go:hover { background: var(--cream); color: #111; }
 .pcard.ended .s { color: var(--cream); }
 
 /* ---- centre: the open Process ---- */
@@ -87,10 +133,24 @@ input[type="datetime-local"] { color-scheme: dark; }
 .ends button { height: 19px; padding: 0 9px; border: 1px solid var(--line-soft); border-radius: 3px; letter-spacing: .14em; color: var(--text); transition: color .2s, border-color .2s, background .2s; }
 .ends button:hover { color: var(--cream); border-color: var(--line); }
 .ends button.on { color: #111; background: var(--cream); border-color: var(--cream); }
-.proc h3 { left: 18px; top: 625px; margin: 0; font-family: var(--label); font-weight: 400; font-size: 10px; letter-spacing: .14em; color: var(--cream); }
+.proc h3 { left: 18px; top: 625px; margin: 0; line-height: 13px; font-family: var(--label); font-weight: 400; font-size: 10px; letter-spacing: .14em; color: var(--cream); }
 .saved { right: 16px; top: 627px; font-family: var(--label); font-size: 7px; letter-spacing: .14em; color: var(--dim); }
 .proc textarea { left: 18px; top: 646px; width: 584px; height: 128px; box-sizing: border-box; padding: 9px 11px; border: 1px solid var(--line-soft); border-radius: 5px; resize: none; font-size: 12px; line-height: 17px; color: var(--cream); scrollbar-width: thin; scrollbar-color: var(--line) transparent; transition: border-color .2s; }
 .proc textarea:focus { border-color: var(--line); }
+.proc textarea[hidden], .resp[hidden] { display: none; }
+/* the Responses: what the company answered, one dated line each, newest on top */
+.resp { left: 18px; top: 646px; width: 584px; height: 128px; display: flex; flex-direction: column; gap: 6px; }
+.resp input { flex: none; height: 28px; padding: 0 11px; border: 1px solid var(--line-soft); border-radius: 5px; font-size: 12px; color: var(--cream); box-sizing: border-box; transition: border-color .2s; }
+.resp input:focus { border-color: var(--line); }
+.resp input::placeholder { color: var(--dim); }
+.rlist { flex: 1; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; display: flex; flex-direction: column; gap: 3px; }
+.rline { flex: none; display: flex; gap: 10px; align-items: baseline; padding: 3px 4px 3px 11px; border-left: 1px solid var(--line-soft); font-size: 12px; line-height: 17px; color: var(--cream); }
+.rline:first-child { border-left-color: var(--red); }
+.rline b { flex: none; width: 46px; font-family: var(--label); font-weight: 500; font-size: 7.5px; letter-spacing: .1em; color: var(--text); }
+.rline span { flex: 1; overflow-wrap: anywhere; }
+.rline button { flex: none; width: 16px; font-size: 11px; color: var(--dim); opacity: 0; transition: opacity .2s, color .2s; }
+.rline:hover button { opacity: 1; } .rline button:hover { color: var(--cream); }
+.rlist .empty { font-size: 11.5px; line-height: 16px; color: var(--text); padding: 2px 0; }
 .proc textarea::placeholder { color: var(--dim); }
 
 /* ---- right: the Dossier ---- */

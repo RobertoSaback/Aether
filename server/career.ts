@@ -3,7 +3,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VAULT, split } from './vault.ts';
-import { one, fileName, writeDoc, yaml } from './cards.ts';
+import { one, fileName, writeDoc, yaml, section } from './cards.ts';
 import { load } from './files.ts';
 import { language, t, Fail, LANGUAGE_NAME, type Lang } from './i18n.ts';
 
@@ -12,15 +12,17 @@ export const OUTCOMES = ['hired', 'rejected', 'withdrawn'];
 export const MODES = ['remote', 'hybrid', 'onsite'];
 export const defaultSteps = (lang: Lang) => t(lang, 'steps.default').split(', ');
 
+export type Response = { when: string; text: string };               // what the company answered, and the day
 export type Step = { name: string; done: boolean; when: string };       // when: "YYYY-MM-DD", "YYYY-MM-DD HH:MM" or ""
 export type Process = {
   id: string; company: string; role: string; country: string; currency: string; mode: string; link: string;
-  outcome: string; steps: Step[]; current: number; notes: string; created: string;
+  outcome: string; steps: Step[]; current: number; responses: Response[]; notes: string; created: string;
   dossier: string | null; dossierAt: string | null;
 };
 
 // The id comes from the URL: it is only valid as the name of a direct subfolder of Interviews/.
 const validId = (id: string) => !!id && id === fileName(id) && !id.includes('..');
+const today = () => { const d = new Date(), p = (v: number) => String(v).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const isWhen = (s: string) => /^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(s);
 
 function stepsOf(body: string): Step[] {
@@ -33,6 +35,13 @@ function stepsOf(body: string): Step[] {
     const [name, when = ''] = m[2].split(/\s+·\s+/);
     out.push({ name: name.trim(), done: m[1] !== ' ', when: isWhen(when.trim()) ? when.trim() : '' });
   }
+  return out;
+}
+
+// "- 2026-11-25 · They asked for a take-home", newest first
+function responsesOf(body: string): Response[] {
+  const out: Response[] = [];
+  for (const l of section(body, 'Responses').split('\n')) { const m = l.match(/^\s*[-*]\s+(\d{4}-\d\d-\d\d)\s+·\s+(.+?)\s*$/); if (m) out.push({ when: m[1], text: m[2] }); }
   return out;
 }
 
@@ -52,7 +61,7 @@ async function read(id: string): Promise<Process | null> {
   return {
     id, company: one(meta.company) || id, role: one(meta.role), country: one(meta.country), currency: one(meta.currency).toUpperCase(),
     mode: MODES.includes(mode) ? mode : '', link: one(meta.link), outcome: OUTCOMES.includes(outcome) ? outcome : '',
-    steps, current: steps.findIndex(s => !s.done), notes: notes ? notes[1].trim() : '', created: one(meta.created), dossier, dossierAt,
+    steps, current: steps.findIndex(s => !s.done), responses: responsesOf(body), notes: notes ? notes[1].trim() : '', created: one(meta.created), dossier, dossierAt,
   };
 }
 
@@ -78,6 +87,10 @@ Hiring process${p.role ? ` for ${p.role}` : ''} at ${p.company}. The preparation
 ## Steps
 
 ${lines.join('\n')}
+
+## Responses
+
+${p.responses.map(r => `- ${r.when} · ${r.text}`).join('\n')}
 
 ## Notes
 
@@ -112,7 +125,7 @@ export async function createProcess(d: any): Promise<Process> {
   for (let k = 2; await read(id); k++) id = `${base} ${k}`;
   await write({
     id, company, role, country: one(d?.country).slice(0, 40), currency: one(d?.currency).toUpperCase().slice(0, 6), mode: mode(d?.mode), link: link(d?.link),
-    outcome: '', steps: defaultSteps(await language()).map(name => ({ name, done: false, when: '' })), current: 0,
+    outcome: '', steps: defaultSteps(await language()).map(name => ({ name, done: false, when: '' })), current: 0, responses: [],
     notes: '', created: new Date().toISOString(), dossier: null, dossierAt: null,
   });
   return (await read(id))!;
@@ -122,6 +135,9 @@ export async function changeProcess(id: string, d: any): Promise<Process> {
   const p = await process_(id);
   if (!p) throw new Fail('error.process_missing');
   if ('steps' in d) p.steps = cleanSteps(d.steps);
+  // a Response is added with today's date; the whole list is sent to take one out
+  if ('response' in d) { const text = one(d.response).replace(/·/g, '-').slice(0, 400); if (!text) throw new Fail('error.response'); p.responses = [{ when: today(), text }, ...p.responses].slice(0, 100); }
+  if ('responses' in d) { if (!Array.isArray(d.responses)) throw new Fail('error.response'); p.responses = d.responses.map((r: any) => ({ when: one(r?.when), text: one(r?.text).replace(/·/g, '-').slice(0, 400) })).filter((r: Response) => /^\d{4}-\d\d-\d\d$/.test(r.when) && r.text).slice(0, 100); }
   if ('notes' in d) p.notes = String(d.notes ?? '').replace(/\r/g, '').replace(/^## /gm, '### ').slice(0, 20000);
   if ('outcome' in d) { const v = one(d.outcome).toLowerCase(); if (v && !OUTCOMES.includes(v)) throw new Fail('error.outcome'); p.outcome = v; }
   for (const k of ['role', 'country'] as const) if (k in d) p[k] = one(d[k]).slice(0, 80);
@@ -143,7 +159,7 @@ export async function agenda() {
 }
 
 // The request the agent gets to build or update the dossier of a process.
-export function dossierPrompt(p: Process, lang: Lang): string {
+export function dossierPrompt(p: Process, lang: Lang, instructions = ''): string {
   const cur = p.current >= 0 ? p.steps[p.current] : null;
   const file = `Interviews/${p.id}/Dossier.md`;
   return `Build the preparation dossier for this hiring process and save it to "${file}"${p.dossier ? ' (the file already exists: read it, keep what still holds and update the rest)' : ''}.
@@ -173,6 +189,12 @@ What it does, size, product, where it stands now. 3 to 6 lines or items.
 ## Articles and news
 3 to 6 items: - [title](link) (source, date): why it matters for the interview.
 
+## How the people there think
+3 to 6 items written by people who work at the company, under their own name: posts on the company's engineering or product blog, personal blogs, conference talks, a public handbook. Each as - [title](link) (author and role, date): what it shows about how they work and decide. Prefer the team the role is in. Company announcements with no author do not count. If you find none, say so.
+
+## What candidates report
+What people who went through this company's hiring say in public: the stages, how long it took, the kind of exercise, questions they were asked. Each item with the link to where you read it and its date. Sites of interview reports and salaries often refuse to be opened: use what the search result itself shows and say that you could not open the page. Never present one person's report as the company's process.
+
 ## Salary range
 The range for this role${p.country ? ` in ${p.country}` : ''}${p.currency ? `, in ${p.currency}` : ''}, always stating the country, the currency, whether it is per month or per year and whether it is gross. Every number with the link to its source. If sources disagree, show both. If you find no reliable data for this company, say so and give the market range for the role, making clear that it is the market's. Never invent a number.
 
@@ -185,5 +207,7 @@ The range for this role${p.country ? ` in ${p.country}` : ''}${p.currency ? `, i
 ## Preparation
 A short list of "- [ ]" tasks for before the next step.
 
-Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]]. Do not change Process.md. When you finish, answer in the chat in two or three lines, in ${LANGUAGE_NAME[lang]}: the most important thing you found and what you could not find.`;
+Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]]. Do not change Process.md.${instructions ? `\n\nThe user's own instructions for this job:\n"""\n${instructions.slice(0, 4000)}\n"""` : ''}
+
+When you finish, answer in the chat in two or three lines, in ${LANGUAGE_NAME[lang]}: the most important thing you found and what you could not find.`;
 }

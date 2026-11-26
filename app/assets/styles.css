@@ -260,3 +260,31 @@ a.logo { color: var(--cream); }
 .over .close { position: absolute; right: 18px; top: 16px; font-family: var(--label); font-size: 8px; letter-spacing: .14em; color: var(--text); cursor: pointer; background: none; border: 0; }
 .over .close:hover { color: var(--cream); }
 .more[hidden] { display: none; }
+
+/* a note the agent read or cited in its last reply: it glows in the list, as its layer does in the prism */
+.note.cited { background: rgba(255, 90, 67, .07); box-shadow: inset 2px 0 0 var(--red); animation: cited 2.2s ease-in-out 3; }
+.note.cited .t { color: #fff; }
+.note.cited::before { background: var(--red); border-color: var(--red); box-shadow: 0 0 7px 2px rgba(255, 90, 67, .6); }
+@keyframes cited { 0%, 100% { background: rgba(255, 90, 67, .07); } 50% { background: rgba(255, 90, 67, .2); } }
+/* a note opened for reading, over the list */
+.list[hidden], .reader[hidden], .notes .tools[hidden] { display: none; }
+.reader { left: 12px; top: 12px; width: 320px; height: 406px; }
+.reader > * { position: absolute; }
+.reader .back { right: 0; top: 0; height: 21px; padding: 0 10px; border: 1px solid var(--line); border-radius: 5px; font-family: var(--label); font-size: 8.5px; letter-spacing: .2em; color: var(--cream); cursor: pointer; background: none; transition: background .2s, color .2s; }
+.reader .back:hover { background: var(--cream); color: #111; }
+.reader .date { right: 4px; top: 38px; font-family: var(--label); font-weight: 500; font-size: 8.5px; letter-spacing: .08em; color: var(--text); }
+.reader h3 { left: 4px; top: 34px; width: 262px; margin: 0; font-family: var(--body); font-weight: 400; font-size: 15px; line-height: 19px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reader .text { left: 4px; top: 62px; width: 316px; height: 344px; overflow-y: auto; padding-right: 8px; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--line) transparent; font-size: 12px; line-height: 17.5px; color: #d6cdbb; overflow-wrap: anywhere; }
+.reader .text p { margin: 0 0 8px; }
+.reader .text .h { margin: 14px 0 6px; font-family: var(--label); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--cream); }
+.reader .text .h:first-child { margin-top: 0; }
+.reader .text ul, .reader .text ol { margin: 0 0 8px; padding-left: 17px; }
+.reader .text li { margin-bottom: 4px; }
+.reader .text li.task { list-style: none; position: relative; }
+.reader .text li.task::before { content: ''; position: absolute; left: -16px; top: 4px; width: 8px; height: 8px; border: 1px solid var(--text); border-radius: 2px; }
+.reader .text li.task.done::before { background: var(--cream); border-color: var(--cream); }
+.reader .text b { font-weight: 500; color: #fff; }
+.reader .text a { color: var(--cream); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 2px; }
+.reader .text mark { background: none; color: var(--cream); border-bottom: 1px solid var(--red); cursor: pointer; }
+.reader .text i { font-style: normal; color: #fff; }
+.reader .text code { font-family: ui-monospace, monospace; font-size: 10.5px; }

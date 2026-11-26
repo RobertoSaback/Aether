@@ -9,7 +9,7 @@ with no dependencies beyond the Bun runtime; the pages are plain HTML, CSS and E
 Contents: [System context](#1-system-context) · [One chat message](#2-one-chat-message-end-to-end) ·
 [Agent permission modes](#3-agent-permission-modes) · [Scheduler](#4-the-scheduler) · [Data model](#5-data-model) ·
 [Code map](#6-code-map) · [Planning](#7-planning-in-notes) · [One page](#8-one-page-one-chat-panel) · [Tests](#9-tests) ·
-[Writes, history and usage](#10-writes-history-and-usage) · [Search](#11-search)
+[Writes, history and usage](#10-writes-history-and-usage) · [Search](#11-search) · [Openings](#12-openings)
 
 ## 1. System context
 
@@ -119,7 +119,7 @@ Claude Code itself. There is no shell tool in any mode
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Travel queries, morning brief, the Plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Travel queries, morning brief, the Plan of the day, the Fit of new Openings | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 
 ```mermaid
 flowchart TD
@@ -170,12 +170,15 @@ stateDiagram-v2
 
 | Routine | Default time | Mode | What it does |
 | --- | --- | --- | --- |
+| `openings` | 07:30, every 3 days | Read-only | Reads the job boards of the Watches itself, then asks the Agent which of the new Openings fit the user; the Agent is not started when no board has anything new ([ADR 0016](adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)) |
 | `calendar` | 07:40 | Read-only | Copies the events of the next 14 days from Google Calendar into `Aether/Planner/Calendar.md`; does nothing while the Connection is not in use |
 | `dossier` | 07:45 | Unattended | Refreshes the Dossier of Processes with a Step dated today or in the next 2 days |
 | `brief` | 08:00 | Read-only | Writes the morning brief, opens the day's Conversation with it, may leave up to 2 Proposals; then drafts today's Plan if there is none |
 
 - **Order matters.** Routines are checked in a fixed order, one per tick, so the brief runs last and can report what the
-  other two found.
+  others found.
+- **Not every Routine is daily.** Each has an `every`, the days between its runs; "due" is then "the time has passed and
+  it last ran that many days ago", which also catches up a run missed while the computer was off.
 - **A failure is tried again, twice.** A scheduled run that ends in an error is logged and left due; the scheduler
   passes over it until 5 minutes later, then 15, and the Routines after it run meanwhile. The third failure counts as
   the day's run. The count is kept in memory: a restart simply runs what is due. A run started by hand is not retried.
@@ -199,6 +202,10 @@ erDiagram
     NOTE ||--o| PROJECT : "is, when type is project"
     PROCESS ||--|{ STEP : "has, in order"
     PROCESS ||--o| DOSSIER : "is prepared by"
+    PROCESS ||--o{ RESPONSE : "records, with a date"
+    WATCH ||--o{ OPENING : "lists, as its board does"
+    OPENING ||--o| PROCESS : "becomes, when applied to"
+    SKILL ||--o| ROUTINE : "may guide"
     QUERY ||--o{ REFERENCE : collects
     QUERY ||--o{ COST_PART : "estimates, per destination"
     ROUTE }o--|| PREFERENCES : "defaults from"
@@ -274,15 +281,16 @@ erDiagram
 | `server/search.ts` | The keyword index in memory, the search, and the hint a chat message carries |
 | `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
-| `server/career.ts` | Processes, Steps, the dossier prompt |
+| `server/career.ts` | Processes, Steps, Responses, the dossier prompt |
+| `server/openings.ts` | Watches, the three job-board services and the reading of a board, Openings, the Fit prompt and the check of what the agent returns |
 | `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
 | `server/connections.ts` | Which connectors the account has, which are in use, and the tools the agent gets for them |
 | `server/calendar.ts` | The calendar sync: the prompt, the check of what the agent returns, the note the Planner reads |
 | `server/preferences.ts` | The Preferences note |
 | `server/planner.ts` | Tasks scanned from checkbox lines, one-line rewrites, the day and week notes of the Planner (Blocks, focus time, Goals), the Plan prompt and the check of what the agent returns |
 | `server/weather.ts` | The hourly forecast from Open-Meteo, by coordinates or city name, cached in memory |
-| `server/routines.ts` | The scheduler, the three routines, the log, Proposals, Notices |
-| `server/skills.ts` | Skill files, the use log, the list of Connections |
+| `server/routines.ts` | The scheduler, the four routines, the log, Proposals, Notices |
+| `server/skills.ts` | Skill files, the use log, the list of Connections, the Routine a Skill guides |
 | `server/i18n.ts` | Server-side strings in English and Portuguese |
 | `app/assets/prism.js` | The prism: Three.js, orthographic isometric camera, wave shader, glow on a second canvas |
 | `app/assets/app.js` | The home screen |
@@ -397,7 +405,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 163 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 182 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -420,12 +428,14 @@ first, and both run on every push and pull request. Two things make that possibl
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
 | `search.test.ts` | Accents, capitals, word starts, ranking, the index following the files, queries that cannot break it, the hint in the chat |
+| `openings.test.ts` | With a mocked board: which addresses the server may call, what is kept of a posting, a second reading, every way a Fit is dropped, the Routine and its three days, Responses, a Skill guiding a Routine |
 | `repo.test.ts` | Links in the documentation, the decision records listed, the test count the documents give; the installer run twice into an empty home |
 
 Bugs found while writing them, each now with a test marked `Regression`: a vault given as a relative path or with a
 trailing slash broke task edits and the agent's write permission (this is how the quick start gives it); `#12` in a
 task was read as a tag and vanished from its text; a quote in a company name came back with backslashes; a malformed
-URL answered 500; broken JSON in a request leaked the parser's message.
+URL answered 500; broken JSON in a request leaked the parser's message. One was a bug of a test: bun runs tests in UTC
+and the server it started did not, so after 21:00 in Brazil the two disagreed on what day it was.
 
 ## 10. Writes, history and usage
 
@@ -492,3 +502,43 @@ flowchart LR
   still the agent's decision, through the tools its permission mode allows.
 - **Measured, not judged.** `scripts/search-eval.ts` runs a file of questions with known answers and prints how often
   the Note is among the first results, so a change to the index can be compared before and after.
+
+## 12. Openings
+
+```mermaid
+sequenceDiagram
+    participant R as Routine, every 3 days (or "Check now")
+    participant S as Server (openings.ts)
+    participant B as Job board of each Watch
+    participant C as Claude Code CLI, read-only
+    participant V as Vault
+
+    R->>S: run
+    loop each active Watch not read in the last hour
+        S->>B: GET the list of postings (fixed host, checked name, no login)
+        B-->>S: JSON
+        S->>S: one short line per field, https links only, no duplicates
+        S->>V: rewrite Openings/Company.md, keeping each known posting's Fit and state
+    end
+    alt some Opening has no Fit yet
+        S->>C: résumé, work preferences, the Skill's instructions, numbered titles
+        C-->>S: JSON: number, high or medium, one sentence
+        S->>S: keep numbers that were offered and the two levels, the rest is low
+        S->>V: write the Fit on each Opening
+    else nothing new
+        S-->>R: done, the Agent was not started
+    end
+```
+
+- **The server reads, the Agent judges** ([ADR 0016](adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)).
+  Reading a board is a plain request that uses none of the plan. The Agent sees only titles, places and teams, numbered,
+  and answers with numbers; it cannot name a posting that was not offered.
+- **A posting is judged once.** Its Fit stays on the card across readings; a posting whose title changed is judged again.
+  What the Agent leaves out of its answer becomes `low`, so it is not asked about a second time.
+- **The note is the board.** Each reading replaces the company's list. A dismissed Opening stays dismissed while the
+  posting is up; one the user applied to stays even after the posting is taken down, and points at its Process.
+- **One board failing does not stop the others.** The failure is written on the Watch and shown on the screen.
+- **New means new to the user.** The menu dot counts the Openings worth a look that arrived after the list was last
+  opened; opening the list clears it, and the cards stay marked until the list is left.
+- **A Skill guides the Routine.** A Skill whose header says `routine: openings` has its instructions put into the job,
+  and its use recorded with the company notes touched. The Dossier takes one the same way.

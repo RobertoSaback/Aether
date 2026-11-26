@@ -1,8 +1,15 @@
 <!-- The Interviews screen: the panels the router puts on the stage (see assets/router.js). -->
   <!-- left: the Processes -->
   <section class="panel procs">
-    <h2 data-i18n="int.title">PROCESSES</h2>
-    <button class="new" id="new" data-i18n="int.new">+&nbsp; NEW PROCESS</button>
+    <h2 class="tabs" id="tabs"><a data-tab="procs" class="on" data-i18n="int.title">PROCESSES</a><a data-tab="open"><span data-i18n="op.title">OPENINGS</span><i id="op-dot" hidden></i></a></h2>
+    <button class="new" id="new" data-i18n="int.new">+&nbsp; NEW</button>
+    <button class="new" id="w-new" data-i18n="op.watch" hidden>+&nbsp; COMPANY</button>
+    <form class="form" id="w-form" autocomplete="off" hidden>
+      <input name="company" data-i18n-placeholder="int.f.company" placeholder="Company" maxlength="60" required>
+      <input name="board" data-i18n-placeholder="op.f.board" placeholder="Address of its job board (optional)" maxlength="200">
+      <label data-i18n="op.f.hint">GREENHOUSE, ASHBY OR LEVER. WITH ONLY THE NAME, AETHER LOOKS FOR IT.</label>
+      <div class="duo"><button type="button" class="ghost" id="w-cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="op.f.go">WATCH</button></div>
+    </form>
     <form class="form" id="form" autocomplete="off" hidden>
       <input name="company" data-i18n-placeholder="int.f.company" placeholder="Company" maxlength="60" required>
       <input name="role" data-i18n-placeholder="int.f.role" placeholder="Role" maxlength="80">
@@ -15,6 +22,7 @@
       <div class="duo"><button type="button" class="ghost" id="cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="common.create">CREATE</button></div>
     </form>
     <div class="plist" id="plist"></div>
+    <div class="plist olist" id="olist" hidden></div>
   </section>
 
   <!-- centre: the open Process -->
@@ -26,8 +34,9 @@
     <div class="axis-title" data-i18n="int.axis">PROCESS<br>STEPS</div>
     <div class="acts" id="p-acts"></div>
     <div class="ends" id="p-ends"></div>
-    <h3 data-i18n="int.notes">NOTES</h3><span class="saved" id="p-saved"></span>
-    <textarea id="p-notes" data-i18n-placeholder="int.notes.ph" placeholder="Names, impressions, what they asked, what was agreed…" spellcheck="false"></textarea>
+    <h3 class="tabs" id="p-tabs"><a data-tab="resp" class="on" data-i18n="int.resp">RESPONSES</a><a data-tab="notes" data-i18n="int.notes">NOTES</a></h3><span class="saved" id="p-saved"></span>
+    <div class="resp" id="p-resp"><input id="p-resp-in" maxlength="400" data-i18n-placeholder="int.resp.ph" placeholder="What did they answer? Enter saves it with today’s date"><div class="rlist" id="p-resp-list"></div></div>
+    <textarea id="p-notes" hidden data-i18n-placeholder="int.notes.ph" placeholder="Names, impressions, what they asked, what was agreed…" spellcheck="false"></textarea>
   </section>
   <div class="blank" id="blank"><b data-i18n="int.blank.title">NO PROCESSES YET</b><span data-i18n="int.blank.text">Every application becomes a Process, with its Steps in order and a prep Dossier put together by the agent.<br>Start with “+ New process”.</span></div>
 

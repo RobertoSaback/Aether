@@ -81,8 +81,24 @@ _Avoid_: interview (that is a Step), application, job
 One stage of a Process, in order (for example screening, technical, code review, final, offer).
 _Avoid_: phase, round, stage
 
+**Response**:
+What the company answered at some point of a Process, kept as one line with its date.
+_Avoid_: feedback, reply, update
+
+**Watch**:
+A company whose public job board Aether reads on a schedule.
+_Avoid_: monitor, tracker, alert
+
+**Opening**:
+One posting on the job board of a Watch, with its Fit; it becomes a Process when the user applies.
+_Avoid_: opportunity (that was a removed screen), job, vacancy
+
+**Fit**:
+How well an Opening matches the user's résumé and preferences: high, medium or low, with the reason in one sentence.
+_Avoid_: score, match, rating
+
 **Dossier**:
-The preparation material for a Process: articles about the company, a sourced salary range, likely questions and notes.
+The preparation material for a Process: what the company does, what its people wrote, what candidates report, a sourced salary range, likely questions and notes.
 _Avoid_: research, brief, file
 
 **Outcome**:

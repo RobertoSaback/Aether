@@ -10,11 +10,11 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 
 | | |
 | --- | --- |
-| **What it does** | Chat over your notes, interview preparation, flight research, day planning, scheduled routines |
+| **What it does** | Chat over your notes, openings at the companies you watch, interview preparation, flight research, day planning, scheduled routines |
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 2,650 lines of server code and 3,200 lines of page code; 1,800 lines of tests (163 tests, about three seconds); 15 decision records |
+| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (182 tests, about three seconds); 16 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -111,11 +111,13 @@ Portuguese.
 1. Type a question in the chat. The agent searches the vault, reads what matters and answers with clickable note names.
 2. Ask it to create or change a note ("add this to my reading list") and it edits the file.
 3. Click a layer of the prism, or a note in the list, to select it. Click a skill to light the notes it last touched.
+   Double-click a note in the list to read it there, in the Notes panel; the button at its top brings the list back.
 4. The magnifier above the note list opens a search row: type words and the list becomes the notes that hold them,
    best match first. Accents and capitals do not matter ("decisao" finds "Decisão"), and Esc brings the list back.
 
 Each day's conversation is saved as a note, and the agent resumes it. Click the model name above the chat to switch
-between Sonnet, Opus and Fable. While it works, the prism pulses and the layers of the notes it reads light up:
+between Sonnet, Opus and Fable. While it works, the prism pulses and the layers of the notes it reads light up; the same
+notes, and the ones its reply names, glow in the note list:
 
 ![The prism pulsing while the agent answers, with the layers of the notes it read lit](docs/img/home-speaking.png)
 
@@ -140,7 +142,21 @@ the panel above the chat folds to its title. The choice is remembered and is the
 2. Give the current step a date, and it appears on the home calendar and on the Planner.
 3. **Build dossier** sends the agent to research the company and write what it does, recent articles, a salary range
    with sources, likely questions for the current step and questions to ask.
-4. Complete steps as they happen, and close the process with an outcome.
+4. Complete steps as they happen, and close the process with an outcome. The dropdown on each card moves it to another
+   step, or to an outcome, without opening it.
+5. **Responses**: when the company answers, write it in the box under the steps. It is kept as one line with its date,
+   and the latest shows on the card.
+
+![The Openings tab: postings at a watched company, each with its fit and the reason, and buttons to apply or dismiss](docs/img/openings.png)
+
+**Openings**, the second tab of the list, are the postings at the companies you watch. **+ Company** takes a name, or
+the address of the company's job board on Greenhouse, Ashby or Lever. Every three days a routine reads those boards and
+asks the agent which new postings fit the résumé you saved as `Openings/Resume.md`; each one worth a look appears as a
+card with the reason in one sentence. **I applied** turns the card into a process, **Dismiss** puts it away, and
+**Check now** runs the routine on the spot. Reading the boards uses nothing of your plan; the agent runs only when a
+board has something new ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)). The
+dossier now also looks for what the people who work at the company wrote under their own name, and for what candidates
+report about its hiring, each with its source.
 
 ### Travel
 
@@ -176,9 +192,10 @@ the panel above the chat folds to its title. The choice is remembered and is the
 The **week** view shows the seven days side by side; blocks can be dragged from one day to another. Past days are a
 record and cannot be changed.
 
-![The routines sheet over the schedule: three routines with their times, a pending proposal and the log of runs](docs/img/planner-routines.png)
+![The routines sheet over the schedule: four routines with their times, a pending proposal and the log of runs](docs/img/planner-routines.png)
 
-**Routines** open on a sheet over the schedule. Three run every morning, in order: a copy of the next 14 days of
+**Routines** open on a sheet over the schedule. One runs every three days, the reading of the job boards of the
+companies you watch. Three run every morning, in order: a copy of the next 14 days of
 Google Calendar onto the schedule (it does nothing while the calendar is not in use), a dossier refresh for
 processes with a step in the next two days, and a morning brief that opens the day's conversation and drafts the plan.
 The sheet sets each one's time, turns it on or off, runs it now, and shows what ran, the result and what it used. When a
@@ -355,7 +372,7 @@ Claude Code itself.
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Travel queries, morning brief, the plan of the day | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Travel queries, morning brief, the plan of the day, the fit of new openings | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 
 Read-only jobs end with a JSON block. The server checks every item (a link must be a link, a price a number, a plan item
 a free slot inside the day), drops what does not pass, and only then writes the note. An unattended job that wants to
@@ -399,7 +416,8 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/search.ts` | The keyword index, the search and the hint a chat message carries |
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
 | `server/career.ts`, `travel.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
-| `server/routines.ts` | The scheduler, the three routines, the log, proposals, menu notices |
+| `server/openings.ts` | The watched companies, the reading of their job boards, the openings and the check of the fit the agent returns |
+| `server/routines.ts` | The scheduler, the four routines, the log, proposals, menu notices |
 | `server/skills.ts`, `preferences.ts`, `i18n.ts` | Skill files and their use log, the preferences note, server-side strings |
 | `app/index.html`, `app/screens/` | The one page (header and chat panel) and the panels of each screen |
 | `app/assets/router.js` | Shows the screen an address asks for and keeps the opened ones alive |
@@ -418,7 +436,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-163 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+182 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -439,6 +457,8 @@ in the same stream format. That makes the important claims of this README checka
 | Search ignores accents and capitals, follows the files, and cannot be broken by what is typed | `tests/search.test.ts` |
 | Every run of the agent leaves a line in the usage note | `tests/usage.test.ts` |
 | A scheduled routine that fails is tried again twice, and the others do not wait for it | `tests/agent.test.ts` |
+| The server calls only three job-board hosts, with a checked name; a posting cannot bring markup into the vault; the agent cannot name an opening it was not shown | `tests/openings.test.ts` |
+| Only a Markdown file inside the vault, and never a hidden one, can be read through the note reader | `tests/server.test.ts` |
 | The documentation's links lead to files that exist; the installer can be run twice | `tests/repo.test.ts` |
 | Only coordinates rounded to two decimals are sent to the weather service | `tests/travel.test.ts` |
 | English and Portuguese have the same keys; agent text cannot inject markup into the page | `tests/pages.test.ts` |
@@ -468,6 +488,7 @@ Each one records the alternatives that were turned down and why.
 | [0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md) | The server never overwrites a note it did not just read, and never leaves half a note |
 | [0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md) | The history of the vault is Git, and the server writes it |
 | [0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md) | A keyword index over the notes, derived from the files and kept in memory |
+| [0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md) | Openings come from the public job boards of the companies the user watches, read by the server; the agent only judges the fit |
 
 ## What was measured
 
@@ -514,7 +535,11 @@ instead of daily.
 - **The morning plan may lack the weather.** A routine has no browser to ask for the location, so it uses the city in
   the preferences or the last place the Planner asked about since the server started.
 - **Linux only so far**, single user, and the agent only works while the computer is on and the Claude login is valid.
-- **No note reader.** Clicking a note selects its layer; to read it, use Obsidian or ask the agent.
+- **The note reader only reads.** A double click on a note opens its text in the Notes panel; to change it, use Obsidian
+  or ask the agent.
+- **Openings come from three hiring services** (Greenhouse, Ashby, Lever). A company on another one cannot be watched
+  yet. The fit is judged from a title, a place and a team, not from the text of the posting: it is a shortlist to open
+  and read.
 
 ## Repository
 

@@ -19,9 +19,10 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | --- | --- |
 | `GET /api/state` | `{ vault, layers, base, important, projects, total, links, bytes, updated, agenda, skills }` |
 | `POST /api/notes` | `{ title, text }` → `{ created, state }` |
+| `GET /api/note?id=` | `{ id, title, text }`: one note, without its front matter, for reading on the home screen. `404` for anything that is not a Markdown file inside the vault, or that sits in a hidden folder |
 | `GET /api/search?q=&limit=` | `{ results: [{ id, title, snippet }] }`, best match first. Any word of `q` is enough; accents and capitals do not matter and a word matches by its start. `limit` is 1 to 50, default 8 |
 | `GET /api/events` | Server-sent events; `changed` fires when a file in the vault changes |
-| `GET /api/notices` | `{ travel, proposals, routines }` (counts for the menu dots) |
+| `GET /api/notices` | `{ travel, openings, proposals, routines }` (counts for the menu dots; `openings` counts the ones worth a look that arrived since the list was last opened) |
 | `GET /api/settings`, `PUT /api/settings` | `{ lang }`, `en` or `pt` |
 
 - **Note**: `{ id, title, summary, modified, tags, type, priority, pinned, tasks: [done, total], links, bytes }`. `id` is the path relative to the vault. `priority` is `high`, `medium` or `""`.
@@ -49,11 +50,25 @@ The agent may end a reply with a marker that the page turns into a button:
 | --- | --- |
 | `GET /api/processes` | `{ processes, defaults, outcomes, modes }` |
 | `POST /api/processes` | `{ company, role, country, currency, mode, link }` → Process |
-| `GET /api/processes/:id`, `PATCH /api/processes/:id` | Patch accepts `steps`, `notes`, `outcome`, `role`, `country`, `currency`, `mode`, `link` |
+| `GET /api/processes/:id`, `PATCH /api/processes/:id` | Patch accepts `steps`, `notes`, `outcome`, `role`, `country`, `currency`, `mode`, `link`, `response` (a text: added with today's date) and `responses` (the whole list, to take one out) |
 | `POST /api/processes/:id/dossier` | NDJSON; the agent researches and writes `Dossier.md` |
 
-**Process**: `{ id, company, role, country, currency, mode, link, outcome, steps: [{ name, done, when }], current, notes, created, dossier, dossierAt }`.
+**Process**: `{ id, company, role, country, currency, mode, link, outcome, steps: [{ name, done, when }], current, responses: [{ when, text }], notes, created, dossier, dossierAt }`.
 `mode`: `remote`, `hybrid`, `onsite` or `""`. `outcome`: `hired`, `rejected`, `withdrawn` or `""`. `when`: `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. `current` is the index of the first step not done, or `-1`.
+
+## Openings
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/openings` | `{ watches, openings, hidden, waiting, viewed, sources, resume }`. `openings` leaves out the new ones with a low Fit, counted in `hidden`; `waiting` counts the ones not judged yet; `resume` says whether `Openings/Resume.md` exists |
+| `POST /api/openings/watches` | `{ company, board? }` → the same as the GET, `201`. `board` is the address of the company's job board (`https://jobs.ashbyhq.com/<name>`, `https://job-boards.greenhouse.io/<name>`, `https://jobs.lever.co/<name>`) or `service:name`; without it the server looks for a board by the company's name. The board is read at once |
+| `PATCH /api/openings/watches/:company`, `DELETE …` | `{ state }`, `active` or `paused`; deleting stops the reading and leaves the company's note in the vault |
+| `PATCH /api/openings/:company/:id` | `{ state }`, `dismissed` or `new` |
+| `POST /api/openings/:company/:id/apply` | The Opening becomes a Process: `{ process, …the same as the GET }`, `201` |
+| `POST /api/openings/viewed` | Records that the list was opened, which clears the menu dot |
+
+**Watch**: `{ company, source, board, state, read, found, error, page }`. **Opening**: `{ company, id, title, location, team, remote, link, posted, seen, fit, why, state, process }`; `fit` is `high`, `medium`, `low` or `""` (not judged yet).
+Reading the boards and judging what is new is the `openings` Routine: `POST /api/routines/openings/run`.
 
 ## Preferences
 
@@ -114,7 +129,7 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 | Route | Purpose |
 | --- | --- |
 | `GET /api/routines` | `{ running, routines, log, proposals }` |
-| `PATCH /api/routines/:id` | `{ enabled, time }` |
+| `PATCH /api/routines/:id` | `{ enabled, time, every }`; `every` is the number of days between runs, 1 to 14 |
 | `POST /api/routines/:id/run` | Starts it in the background, `202` |
 | `POST /api/proposals/:id` | `{ action: "accept" \| "reject" }` |
 
@@ -127,7 +142,7 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/skills` | `{ skills, connections, uses }`; a connection is `{ id, state }` with `state` `on` (connected in the account and listed by a skill), `ready` (connected, not listed) or `off` |
+| `GET /api/skills` | `{ skills, connections, uses, routines }`; a skill carries `routine`, the Routine it guides or `""`; a connection is `{ id, state }` with `state` `on` (connected in the account and listed by a skill), `ready` (connected, not listed) or `off` |
 | `POST /api/connections/check` | Asks the CLI again which connectors the account has → `{ connections }` |
 | `POST /api/skills` | `{ name, description }` → `{ id }` |
 | `PUT /api/skills/:id` | `{ description, verbs, connections, instructions }` |

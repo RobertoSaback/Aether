@@ -491,7 +491,8 @@ let R = null;
 const routineName = id => (has(`rt.${id}.name`) ? t(`rt.${id}.name`) : id);
 function nextText(r) {
   if (!r.enabled || r.next === 'off') return t('rt.off');
-  const when = r.next === 'now' ? t('rt.next.now') : t(`rt.next.${r.next === 'tomorrow' ? 'tomorrow' : 'today'}`, { time: r.time });
+  const [, m, d] = (r.nextDay || '').split('-');                         // a routine that waits days between runs says the day
+  const when = r.next === 'now' ? t('rt.next.now') : r.next === 'later' ? t('rt.next.day', { date: `${d} ${MON3[+m - 1]}`, time: r.time }) : t(`rt.next.${r.next === 'tomorrow' ? 'tomorrow' : 'today'}`, { time: r.time });
   return t('rt.next', { next: when }) + (r.lastRun ? t('rt.last', { date: stamp(r.lastRun) }) : '');
 }
 function renderRoutines() {

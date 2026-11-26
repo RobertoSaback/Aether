@@ -1,10 +1,11 @@
-// Aether — the Interviews screen: Processes on the left, the open Process in the centre (its Steps are the prism layers) and the Dossier on the right.
+// Aether — the Interviews screen: on the left the Processes and, behind a tab, the Openings of the watched companies; the open
+// Process in the centre (its Steps are the prism layers, its Responses and notes below) and the Dossier on the right.
 import { createPrism } from './prism.js';
-import { el, esc, pad2, fitStage, api, md, readStream, onVaultChange } from './common.js';
-import { t, label, MON3, cost } from './i18n.js';
+import { el, esc, pad2, stamp, fitStage, api, md, readStream, onVaultChange } from './common.js';
+import { t, tn, label, MON3, cost } from './i18n.js';
 
 import { mount } from './router.js';
-import { conn } from './menu.js';
+import { conn, refreshMenu } from './menu.js';
 
 const stage = mount('interviews');
 const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
@@ -26,6 +27,8 @@ fitStage(stage, k => prism.resize(k));
 /* ---------------- dates ---------------- */
 // "2026-11-27 14:00" → "27 NOV · 14:00"
 const showDate = q => { if (!q) return ''; const [d, h] = q.split(' '); const [, m, day] = d.split('-'); return `${day} ${MON3[+m - 1]}${h ? ' · ' + h : ''}`; };
+// a day of another year says which: a posting may have been up for a long time
+const showDay = d => (d ? showDate(d) + (d.slice(0, 4) === String(new Date().getFullYear()) ? '' : ' ' + d.slice(0, 4)) : '');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const daysTo = q => Math.round((new Date(q.slice(0, 10) + 'T00:00') - new Date(today() + 'T00:00')) / 864e5);
 const near = q => { const n = daysTo(q); return n < 0 ? t('near.past') : n === 0 ? t('near.today') : n === 1 ? t('near.tomorrow') : t('near.days', { n }); };
@@ -38,6 +41,27 @@ function stateOf(p) {
   if (p.current < 0) return t('int.state.done');
   return t('int.state.step', { n: p.current + 1, total: p.steps.length, name: p.steps[p.current].name.toUpperCase() });
 }
+// The dropdown on a card: pick the Step the Process is at now, or the Outcome that ends it. No need to open the card.
+function moveSelect(p) {
+  const s = el('select', 'move'); s.title = t('int.move.tip');
+  const at = p.outcome ? 'o:' + p.outcome : p.current < 0 ? 's:' + p.steps.length : 's:' + p.current;
+  const opt = (v, text) => `<option value="${esc(v)}"${v === at ? ' selected' : ''}>${esc(text)}</option>`;
+  s.innerHTML = `<optgroup label="${esc(t('int.move.steps'))}">${p.steps.map((x, i) => opt('s:' + i, `${i + 1}. ${x.name}`)).join('')}${opt('s:' + p.steps.length, t('int.move.done'))}</optgroup>
+    <optgroup label="${esc(t('int.outcome'))}">${opts.outcomes.map(o => opt('o:' + o, label('outcome', o))).join('')}</optgroup>`;
+  s.addEventListener('click', e => e.stopPropagation());
+  s.addEventListener('change', async () => {
+    const [kind, v] = s.value.split(':');
+    // a Step chosen on a closed Process opens it again
+    const change = kind === 'o' ? { outcome: v } : { outcome: '', steps: p.steps.map((x, k) => ({ ...x, done: k < +v })) };
+    try {
+      const next = await api(url(p.id), 'PATCH', change);
+      const i = list.findIndex(x => x.id === p.id); if (i >= 0) list[i] = next;
+      if (cur?.id === p.id) { cur = next; drawProcess(); }
+      drawList();
+    } catch (err) { alert(err.message); drawList(); }
+  });
+  return s;
+}
 function drawList() {
   plist.innerHTML = '';
   list.forEach(p => {
@@ -45,8 +69,10 @@ function drawList() {
     const dots = p.steps.map((s, i) => `<i class="${s.done ? 'done' : i === p.current && !p.outcome ? 'now' : ''}"></i>`).join('');
     const c = el('div', `pcard${p.outcome ? ' ended' : ''}${cur && p.id === cur.id ? ' on' : ''}`,
       `<div class="t">${esc(p.company)}</div><div class="d">${esc(p.role || t('int.norole'))}</div>
-       <div class="s">${esc(stateOf(p))}</div><div class="dots">${dots}</div>${next ? `<span class="date">${showDate(next)}<em>${near(next)}</em></span>` : ''}`);
+       <div class="s">${esc(stateOf(p))}</div><div class="dots">${dots}</div>${next ? `<span class="date">${showDate(next)}<em>${near(next)}</em></span>` : ''}
+       ${p.responses.length ? `<div class="r"><b>${showDate(p.responses[0].when)}</b>${esc(p.responses[0].text)}</div>` : ''}`);
     c.addEventListener('click', () => open(p.id));
+    c.append(moveSelect(p));
     plist.append(c);
   });
   if (!list.length) plist.append(el('div', 'empty', t('int.empty')));
@@ -150,6 +176,7 @@ function drawProcess() {
   });
 
   if (document.activeElement !== notesEl) notesEl.value = p.notes;
+  drawResponses();
   drawDossier();
 }
 // the Step rows follow the prism layers, which ripple
@@ -168,6 +195,114 @@ const flushNotes = async () => {
 };
 notesEl.addEventListener('input', () => { savedEl.textContent = ''; clearTimeout(noteTimer); noteTimer = setTimeout(flushNotes, 900); });
 notesEl.addEventListener('blur', flushNotes);
+
+/* ---------------- Responses: what the company answered, one dated line each ---------------- */
+const respIn = $('#p-resp-in'), respList = $('#p-resp-list');
+function drawResponses() {
+  respList.innerHTML = '';
+  cur.responses.forEach((r, i) => {
+    const line = el('div', 'rline', `<b>${showDate(r.when)}</b><span>${esc(r.text)}</span><button title="${esc(t('int.resp.del'))}">×</button>`);
+    $('button', line).addEventListener('click', () => save({ responses: cur.responses.filter((_, k) => k !== i) }).then(ok => ok && drawResponses()));
+    respList.append(line);
+  });
+  if (!cur.responses.length) respList.append(el('div', 'empty', t('int.resp.empty')));
+}
+respIn.addEventListener('keydown', async e => {
+  if (e.key !== 'Enter' || !respIn.value.trim() || !cur) return;
+  const text = respIn.value; respIn.value = '';
+  if (await save({ response: text })) drawResponses(); else respIn.value = text;
+});
+// the box under the Steps shows the Responses or the notes
+$('#p-tabs').addEventListener('click', e => {
+  const tab = e.target.closest('a')?.dataset.tab; if (!tab) return;
+  $('#p-tabs').querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  $('#p-resp').hidden = tab !== 'resp'; notesEl.hidden = tab !== 'notes';
+  (tab === 'resp' ? respIn : notesEl).focus();
+});
+
+/* ---------------- Openings: what the boards of the watched companies list, and how each fits ---------------- */
+const olist = $('#olist'), wForm = $('#w-form');
+let O = null, tab = 'procs', showAll = false, showWatches = false, checking = false;
+const fresh = o => O.viewedBefore != null && o.seen > O.viewedBefore && o.state === 'new' && (o.fit === 'high' || o.fit === 'medium');
+function drawOpenings() {
+  if (!O) return;
+  olist.innerHTML = '';
+  const news = O.openings.filter(fresh).length;
+  $('#op-dot').hidden = !news || tab === 'open';
+  const active = O.watches.filter(w => w.state === 'active');
+  const last = O.watches.map(w => w.read).sort().pop();
+  const bar = el('div', 'bar', `<span>${esc(tn('op.watches', O.watches.length))}${last ? esc(t('op.read', { date: stamp(last) })) : ''}</span>
+    <button data-a="watches" class="${showWatches ? 'on' : ''}">${t('op.companies')}</button><button data-a="check"${checking || !active.length ? ' disabled' : ''}>${t(checking ? 'op.checking' : 'op.check')}</button>`);
+  olist.append(bar);
+  if (!O.watches.length) { olist.append(el('div', 'note', t('op.none'))); return; }
+  if (showWatches) O.watches.forEach(w => {
+    const r = el('div', `wrow${w.state === 'paused' ? ' paused' : ''}`, `<b>${esc(w.company)}</b><small class="${w.error ? 'err' : ''}">${w.error ? t('op.w.error') : esc(tn('op.w.found', w.found))} · ${esc(w.source)}</small>
+      ${w.page ? `<a href="${esc(w.page)}" target="_blank" rel="noopener noreferrer" title="${esc(t('op.w.open'))}">↗</a>` : ''}<button data-a="pause" title="${esc(t(w.state === 'paused' ? 'op.w.resume' : 'op.w.pause'))}">${w.state === 'paused' ? '▶' : '❙❙'}</button><button data-a="remove" title="${esc(t('op.w.remove'))}">×</button>`);
+    r.addEventListener('click', async e => {
+      const a = e.target.dataset.a; if (!a) return;
+      if (a === 'remove' && !confirm(t('op.w.confirm', { company: w.company }))) return;
+      try { setOpenings(await api('openings/watches/' + encodeURIComponent(w.company), a === 'remove' ? 'DELETE' : 'PATCH', a === 'remove' ? undefined : { state: w.state === 'paused' ? 'active' : 'paused' })); } catch (err) { alert(err.message); }
+    });
+    olist.append(r);
+  });
+  if (!O.resume) olist.append(el('div', 'note', t('op.noresume')));
+  const shown = O.openings.filter(o => showAll || (o.state === 'new' && o.fit !== 'low'));
+  shown.forEach(o => {
+    const where = [o.location, o.remote && !/remote/i.test(o.location) ? t('mode.remote') : '', o.team].filter(Boolean).join(' · ');
+    const c = el('div', `pcard ocard${fresh(o) ? ' fresh' : ''}${o.state !== 'new' ? ' off' : ''}`,
+      `<div class="c">${esc(o.company)}${o.posted ? ' · ' + showDay(o.posted) : ''}</div><span class="fit ${o.fit || 'wait'}">${t('op.fit.' + (o.state === 'new' ? o.fit || 'wait' : o.state))}</span>
+       <div class="t">${esc(o.title)}</div>${where ? `<div class="d">${esc(where)}</div>` : ''}${o.why ? `<div class="why">${esc(o.why)}</div>` : ''}
+       <div class="acts2"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${t('op.open')}</a>${o.state === 'applied' ? `<button data-a="process">${t('op.process')}</button>`
+         : `<button data-a="apply" class="go" title="${esc(t('op.apply.tip'))}">${t('op.apply')}</button><button data-a="${o.state === 'dismissed' ? 'restore' : 'dismiss'}">${t(o.state === 'dismissed' ? 'op.restore' : 'op.dismiss')}</button>`}</div>`);
+    c.addEventListener('click', async e => {
+      const a = e.target.dataset.a; if (!a) return;
+      const path = `openings/${encodeURIComponent(o.company)}/${encodeURIComponent(o.id)}`;
+      try {
+        if (a === 'process') { setTab('procs'); return open(o.process); }
+        if (a === 'apply') { const out = await api(path + '/apply', 'POST', {}); setOpenings(out); setTab('procs'); return refresh(out.process.id); }
+        setOpenings(await api(path, 'PATCH', { state: a === 'dismiss' ? 'dismissed' : 'new' }));
+      } catch (err) { alert(err.message); }
+    });
+    olist.append(c);
+  });
+  if (!shown.length) olist.append(el('div', 'note', t(O.waiting ? 'op.waiting' : 'op.empty')));
+  const rest = O.openings.length - O.openings.filter(o => o.state === 'new' && o.fit !== 'low').length;
+  if (rest || showAll) { const b = el('div', 'bar', `<span>${showAll ? '' : esc(tn('op.rest', rest))}${O.hidden ? esc(tn('op.low', O.hidden)) : ''}</span><button data-a="all" class="${showAll ? 'on' : ''}">${t('op.all')}</button>`); olist.append(b); }
+}
+olist.addEventListener('click', async e => {
+  const a = e.target.closest('.bar button')?.dataset.a; if (!a) return;
+  if (a === 'all') { showAll = !showAll; drawOpenings(); }
+  if (a === 'watches') { showWatches = !showWatches; drawOpenings(); }
+  if (a === 'check') {
+    // the routine runs in the background: the list follows it through the vault, and this only says it started
+    checking = true; drawOpenings();
+    try { await api('routines/openings/run', 'POST'); } catch (err) { alert(err.message); }
+    const wait = setInterval(async () => { try { if (!(await api('routines')).running) { clearInterval(wait); checking = false; await loadOpenings(); } } catch { clearInterval(wait); checking = false; drawOpenings(); } }, 2500);
+  }
+});
+// what was new stays marked until the list is left: "viewedBefore" is the mark from before this visit
+function setOpenings(out) { O = { ...out, viewedBefore: O ? O.viewedBefore : out.viewed }; drawOpenings(); }
+async function loadOpenings() { try { setOpenings(await api('openings')); } catch { conn(false); } }
+function setTab(name) {
+  if (tab === 'open' && name !== 'open' && O) O.viewedBefore = O.viewed;
+  tab = name;
+  $('#tabs').querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  plist.hidden = tab !== 'procs'; olist.hidden = tab !== 'open';
+  $('#new').hidden = tab !== 'procs'; $('#w-new').hidden = tab !== 'open';
+  form.hidden = true; wForm.hidden = true;
+  if (tab === 'open') api('openings/viewed', 'POST', {}).then(out => { O = { ...out, viewedBefore: O ? O.viewedBefore : '' }; drawOpenings(); refreshMenu(); }).catch(() => {});
+  else drawOpenings();
+}
+$('#tabs').addEventListener('click', e => { const name = e.target.closest('a')?.dataset.tab; if (name && name !== tab) setTab(name); });
+$('#w-new').addEventListener('click', () => { wForm.hidden = !wForm.hidden; if (!wForm.hidden) wForm.company.focus(); });
+$('#w-cancel').addEventListener('click', () => { wForm.hidden = true; });
+wForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const go = $('.solid', wForm); go.disabled = true;
+  try { setOpenings(await api('openings/watches', 'POST', Object.fromEntries(new FormData(wForm)))); wForm.reset(); wForm.hidden = true; showWatches = true; drawOpenings(); }
+  catch (err) { alert(err.message); }
+  go.disabled = false;
+});
 
 /* ---------------- Dossier ---------------- */
 const doc = $('#d-doc'), work = $('#d-work'), goBtn = $('#d-go');
@@ -223,7 +358,7 @@ async function refresh(id) {
     opts = out; list = out.processes;
     conn(true);
     const want = id || cur?.id || decodeURIComponent(location.hash.slice(1));
-    const editing = document.activeElement?.closest?.('#steps, #p-meta, #p-acts');   // do not redraw over something being typed
+    const editing = document.activeElement?.closest?.('#steps, #p-meta, #p-acts, #p-resp');   // do not redraw over something being typed
     cur = list.find(p => p.id === want) || list[0] || null;
     stage.classList.toggle('open', !!cur);
     drawList();
@@ -232,11 +367,13 @@ async function refresh(id) {
   } catch { conn(false); }
 }
 await refresh();
+await loadOpenings();
 // the vault changed from outside (Obsidian, the chat, the agent): reload
-onVaultChange(() => { if (!noteTimer) refresh(); }, 400, stage);
+onVaultChange(() => { if (!noteTimer) refresh(); if (!wForm.contains(document.activeElement)) loadOpenings(); }, 400, stage);
 // called by the router each time this screen is put on the stage; "interviews#id" opens that one
 export function show({ hash }) {
+  if (hash === 'openings') { history.replaceState(null, '', location.pathname); return setTab('open'); }
   if (hash && hash !== cur?.id) open(hash);
   else if (cur) history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(cur.id));
 }
-export const aether = { prism, refresh, get cur() { return cur; } };
+export const aether = { prism, refresh, setTab, get cur() { return cur; }, get openings() { return O; } };

@@ -6,6 +6,19 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Openings at the companies you watch.** A second tab on the Interviews screen. Name a company and Aether reads its
+  public job board (Greenhouse, Ashby or Lever) every three days; the agent says which new postings fit your résumé and
+  why, and one click turns a posting into a process
+  ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)).
+- **Responses on a process**: what the company answered, one dated line each, with the latest on the card.
+- **A dropdown on each process card** that moves it to another step or closes it with an outcome.
+- **A skill can guide a routine** (`routine: openings` or `routine: dossier` in its header): its instructions go into the
+  job, and the Skills screen shows when the routine runs, with a button to run it now.
+- **Two sections in the dossier**: what the people who work at the company wrote, and what candidates report.
+- **A note reader on the home screen**: a double click on a note opens its text in the Notes panel. The notes the agent
+  read or cited in its last reply now glow in the list, including the ones that are not layers.
+- **Routines that are not daily**: each routine has the number of days between its runs.
+
 - **Search over the notes.** A search row on the home screen's note list, and `GET /api/search`. It ignores accents and
   capitals, matches the start of a word and ranks the results. A chat message now reaches the agent with the notes that
   best match its words ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
@@ -30,6 +43,7 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 ### Fixed
 
 - A crash in the middle of a write could leave a note cut short.
+- One test failed when run after 21:00 in Brazil: the test runner and the server it started disagreed on the day.
 - The README and the roadmap said no connection was wired in, after Google Calendar was.
 - A broken link in ADR 0012.
 
