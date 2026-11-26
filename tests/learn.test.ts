@@ -14,7 +14,7 @@ const VENV = mkdtempSync(join(tmpdir(), 'aether-venv-'));
 process.env.VIDEO_LESSON_VENV = VENV;
 const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
-const { job, turns } = await import('../server/agent.ts');
+const { job, turns, ruleRoot } = await import('../server/agent.ts');
 const { makeVideo, cardFile, videoAt, videoReady } = await import('../server/video.ts');
 const { state } = await import('../server/vault.ts');
 
@@ -186,7 +186,7 @@ describe('the agent in Learn', () => {
     expect(prompt).not.toContain('name: lesson');                                                // the header of the skill is not part of its text
     expect(prompt).toContain('Write the lesson in English');
     await events(job(l => lessonPrompt(t, card, l), never, { only: lessonScope(t.id, card.id), model: 'opus', kind: 'lesson', about: card.title }));
-    const [c] = calls(), scope = `/${VAULT}/Learn/${t.id}/lessons/${card.id}/**`;
+    const [c] = calls(), scope = `/${ruleRoot(VAULT)}/Learn/${t.id}/lessons/${card.id}/**`;
     expect(flag(c.args, '--allowedTools')).toEqual([`Edit(${scope})`, `Write(${scope})`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
     expect(flag(c.args, '--model')).toEqual(['opus']);
     expect(flag(c.args, '--tools')[0]).not.toContain('Bash');
@@ -310,7 +310,7 @@ describe.skipIf(process.platform === 'win32')('the video of a card', () => {
     expect(prompt).toContain('review ok: 1 strip');
     expect(prompt).toContain(`"${d}/scenes.tsx"`);
     expect(flag(args, '--tools')).toEqual(['Read,Glob,Grep,Edit,Write,WebSearch,WebFetch']);
-    expect(flag(args, '--allowedTools').filter(a => /^(Edit|Write)\(/.test(a))).toEqual([`Edit(/${VAULT}/${d}/**)`, `Write(/${VAULT}/${d}/**)`]);
+    expect(flag(args, '--allowedTools').filter(a => /^(Edit|Write)\(/.test(a))).toEqual([`Edit(/${ruleRoot(VAULT)}/${d}/**)`, `Write(/${ruleRoot(VAULT)}/${d}/**)`]);
     // the film and its page are the Card's; what only the making needed is gone
     const card = cardOf((await track(t.id))!, c.id)!;
     expect(card.video).toBe(await videoAt(t.id, c.id));
