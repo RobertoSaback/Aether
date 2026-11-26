@@ -10,9 +10,43 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
   each; every part of it can be edited, moved, ticked and deleted, on the screen or in the note. A Card opens a window
   where the agent writes its Lesson with the `lesson` skill installed for Claude Code, in a new *scoped* permission
   mode, and the Lesson is shown sandboxed. A place is kept for the `video-lesson` skill, switched off
-  ([ADR 0016](docs/adr/0016-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)).
+  ([ADR 0020](docs/adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)).
 - **The tests start the stand-in agent on Windows**, where a script cannot be started as a program: it is compiled once
   per run.
+- **Every option of a watched company in one place**: its tag, whether the agent reviews it by itself (as the tag
+  says, always, never), research or board reading on the spot, pause, removal. The list marks the companies the
+  agent reviews, and **Active** shows every company by name with a switch and a way to take it off. A company can be added with its tag, or with no job board at all, and the openings can be filtered
+  by tag.
+- **Tags on watched companies.** Primary or secondary, each with its colour, how many times a week or a month its
+  companies are looked at, and whether the agent researches each company then. **Research now** does it on the spot;
+  what was found about a company shows under the board
+  ([ADR 0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md)).
+- **Airports by name on the Travel form.** Typing a city, a country, an airport or a code in Origin or Destinations
+  suggests airports with their codes; the Query then shows the code with its city, region and country, for any of
+  5,333 airports (table from OurAirports, public domain).
+- **The salary on the card.** A posting that publishes its pay brings it along; otherwise the card shows the typical
+  range the dossier found, and the field can be written by hand.
+- **A process can be deleted** from its card or its panel. It goes to the vault's trash folder, and the opening it came
+  from can be applied to again.
+- **The Interviews screen is a board.** Processes sit in columns, one per step, from a first step called "Applied";
+  drag a card as it moves on, or an opening onto the board to apply. The dossier of the selected process is under the
+  board, a column per section ([ADR 0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)).
+- **Drop your résumé on the screen** (PDF, Markdown or text): it is kept as a note and every opening is judged again.
+- The fit now weighs experience and potential, and openings are listed best fit first.
+- **Openings at the companies you watch.** A second tab on the Interviews screen. Name a company and Aether reads its
+  public job board (Greenhouse, Ashby or Lever) every three days; the agent says which new postings fit your résumé and
+  why, and one click turns a posting into a process
+  ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)).
+- **Responses on a process**: what the company answered, one dated line each, with the latest on the card.
+- **A dropdown on each process card** that moves it to another step or closes it with an outcome.
+- **A skill can guide a routine** (`routine: openings` or `routine: dossier` in its header): its instructions go into the
+  job, and the Skills screen shows when the routine runs, with a button to run it now.
+- **Two sections in the dossier**: what the people who work at the company wrote, and what candidates report.
+- **A note reader on the home screen**: a click on a note opens its text in the Notes panel, which can grow wider,
+  taller or over the whole screen, as the chat does. The notes the agent
+  read or cited in its last reply now glow in the list, including the ones that are not layers.
+- **Routines that are not daily**: each routine has the number of days between its runs.
+
 - **Search over the notes.** A search row on the home screen's note list, and `GET /api/search`. It ignores accents and
   capitals, matches the start of a word and ranks the results. A chat message now reaches the agent with the notes that
   best match its words ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
@@ -28,6 +62,12 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Changed
 
+- A new process has six steps, starting with "Applied". The steps of the open process are a list; the prism of steps
+  left this screen.
+- One run of the openings routine judges everything that waits, a batch of 250 at a time.
+- **Everything kept in the vault is in English.** The agent replies and writes in English whatever language you use,
+  and a message written in another language is saved in English
+  ([ADR 0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md)). The interface still has Portuguese.
 - **The server no longer overwrites an edit made elsewhere.** A write is refused (`409`) when the note changed since the
   server read it, and every write replaces the file in one step
   ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)).
@@ -37,6 +77,7 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 ### Fixed
 
 - A crash in the middle of a write could leave a note cut short.
+- One test failed when run after 21:00 in Brazil: the test runner and the server it started disagreed on the day.
 - The README and the roadmap said no connection was wired in, after Google Calendar was.
 - A broken link in ADR 0012.
 

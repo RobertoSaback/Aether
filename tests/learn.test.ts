@@ -121,7 +121,7 @@ describe('the agent in Learn', () => {
     const t = await made();
     const first = await breakdownPrompt((await createTrack({ source: 'Rust' }))!, 'pt');
     expect(first).toContain('the topic "Rust"');
-    expect(first).toContain('Brazilian Portuguese');
+    expect(first).toContain('the cards in English');
     expect(first).not.toContain('already has these cards');
     const again = await breakdownPrompt(t, 'en');
     expect(again).toContain(`the job posting at ${POSTING} (open it with WebFetch)`);
@@ -148,7 +148,7 @@ describe('the agent in Learn', () => {
     expect(prompt).toContain('A **lesson** is one self-contained HTML file.');
     expect(prompt).toContain('White page, navy ink.');
     expect(prompt).not.toContain('name: lesson');                                                // the header of the skill is not part of its text
-    expect(prompt).toContain('Brazilian Portuguese');
+    expect(prompt).toContain('Write the lesson in English');
     await events(job(l => lessonPrompt(t, card, l), never, { only: lessonScope(t.id, card.id), model: 'opus', kind: 'lesson', about: card.title }));
     const [c] = calls(), scope = `/${VAULT}/Learn/${t.id}/lessons/${card.id}/**`;
     expect(flag(c.args, '--allowedTools')).toEqual([`Edit(${scope})`, `Write(${scope})`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);

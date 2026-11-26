@@ -1,8 +1,9 @@
 // Aether — the home screen. Data comes from the vault through the local server (/api); the prism is prism.js.
 import { createPrism } from './prism.js';
 import { openProposals } from './proposals.js';
-import { el, esc, plain, pad2, clock, fitStage, api, onVaultChange } from './common.js';
+import { el, esc, plain, pad2, clock, fitStage, api, md, onVaultChange } from './common.js';
 import { createChat } from './chat.js';
+import { ICON } from './chat.js';
 import { mount, go } from './router.js';
 import { t, tn, label, MONTHS, MON3, DOW, fmtNum, locale } from './i18n.js';
 
@@ -27,6 +28,7 @@ const prism = createPrism({
 });
 
 const state = { selected: [], skill: null, hover: -1 };
+const cited = [];                                                // ids of the notes the agent read, wrote or cited in its last reply
 
 /* ---------------- skills column ---------------- */
 const skillsEl = $('#skills');
@@ -114,6 +116,7 @@ function setHover(i) {
 const layerOf = id => notes.findIndex(n => n.id === id);
 // ties an element to a note: if it is a Layer, hovering lights it and clicking selects it; if it sits in the Base, it is only marked as such
 function bind(node, id) {
+  node.dataset.id = id;
   const i = layerOf(id);
   if (i < 0) { node.classList.add('base'); node.title = t('notes.base'); return node; }
   node.dataset.layer = i;
@@ -197,6 +200,65 @@ function drawList(fresh) {
   [...notes].reverse().forEach(n => { const r = noteRow(n); if (n.id === fresh) r.classList.add('fresh'); listEl.append(r); });
   base.forEach(n => listEl.append(noteRow(n)));
   if (!notes.length) listEl.append(empty(t('notes.empty')));
+  markCited();
+}
+/* reading a note inside the panel: a click on its row opens the text over the list, and the panel can grow as the chat does */
+const reader = $('#reader');
+let reading = '';
+async function read(id) {
+  const n = [...notes, ...base].find(k => k.id === id);
+  reading = id;
+  $('#reader-title').textContent = n ? n.title : id.replace(/\.md$/, '').split('/').pop();
+  $('#reader-date').textContent = n ? n.date : '';
+  const box = $('#reader-text'); box.innerHTML = ''; box.scrollTop = 0;
+  reader.hidden = false; listEl.hidden = true; $('.notes .tools').hidden = true; sizeReader();
+  try {
+    const out = await api('note?id=' + encodeURIComponent(id));
+    if (reading !== id) return;
+    const text = out.text.replace(/^\s*# .*\n+/, '').trim();           // the title is already above
+    box.innerHTML = text ? md(text, title => byTitle(title)?.id || null) : `<div class="empty">${t('notes.blank')}</div>`;
+  } catch { if (reading === id) box.innerHTML = `<div class="empty">${t('notes.gone')}</div>`; }
+}
+function closeReader() { reading = ''; reader.hidden = true; listEl.hidden = false; $('.notes .tools').hidden = false; sizeReader(); }
+listEl.addEventListener('click', e => { const row = e.target.closest('.note[data-id]'); if (row) read(row.dataset.id); });
+// The size of the reader. Wider is the width of the column, which the chat shares, so that button moves the chat's own
+// switch; taller (the chat folds to its title) and the whole screen belong to the reader and last while a note is open.
+const READER_KEY = 'aether-reader', sizeButtons = {};
+let readerMode = '';                                                 // '', 't' or 'f'
+try { readerMode = localStorage.getItem(READER_KEY) || ''; } catch {}
+if (!['', 't', 'f'].includes(readerMode)) readerMode = '';
+function sizeReader() {
+  const open = !reader.hidden, wide = chat.mode.includes('w');
+  stage.classList.toggle('nx-t', open && readerMode === 't');
+  stage.classList.toggle('nx-f', open && readerMode === 'f');
+  for (const [k, on] of [['w', wide], ['t', readerMode === 't'], ['f', readerMode === 'f']]) {
+    sizeButtons[k].classList.toggle('on', on); sizeButtons[k].setAttribute('aria-pressed', on);
+    sizeButtons[k].title = t(`notes.size.${k}${on ? '.off' : ''}`);
+  }
+}
+function setReaderMode(mode) {
+  readerMode = mode;
+  try { localStorage.setItem(READER_KEY, mode); } catch {}
+  if (mode && (chat.mode.includes('t') || chat.mode === 'f')) chat.setMode(chat.mode === 'f' ? '' : chat.mode.replace('t', ''));   // the two panels cannot both take the column
+  sizeReader();
+}
+for (const k of ['w', 't', 'f']) {
+  const b = el('button', 'xp', ICON[k]); b.type = 'button';
+  b.onclick = () => { if (k === 'w') { chat.setMode(chat.mode === 'f' ? 'w' : chat.mode.includes('w') ? chat.mode.replace('w', '') : 'w' + chat.mode); sizeReader(); } else setReaderMode(readerMode === k ? '' : k); };
+  $('#reader-sizes').append(b); sizeButtons[k] = b;
+}
+// the chat folded by a tall reader opens again with a click on what is left of it; Esc leaves the whole screen
+stage.addEventListener('click', e => { if (stage.classList.contains('nx-t') && e.target.closest('.panel.chat')) { e.stopPropagation(); setReaderMode(''); } }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && stage.classList.contains('nx-f') && stage.isConnected) setReaderMode(''); });
+$('#reader-back').addEventListener('click', closeReader);
+// a [[note]] inside the text opens that note in its turn
+$('#reader-text').addEventListener('click', e => { const id = e.target.closest('mark[data-go]')?.dataset.go; if (id) { const i = layerOf(id); if (i >= 0) select([i]); read(id); } });
+// the notes the agent read or cited in its last reply glow in the list, whether they are Layers or sit in the Base
+function markCited() {
+  const ids = new Set(cited.slice(-6));
+  let first = null;
+  listEl.querySelectorAll('.note[data-id]').forEach(r => { const on = ids.has(r.dataset.id); r.classList.toggle('cited', on); if (on && !first) first = r; });
+  return first;
 }
 function drawStats() {
   const kb = data.bytes / 1024;
@@ -340,9 +402,11 @@ $('#new-note').addEventListener('click', () => {
 
 /* ---------------- chat: the real agent (the local Claude Code, through the server) ---------------- */
 const byTitle = title => { const k = plain(title.trim()); return [...notes, ...base].find(n => plain(n.title) === k || plain(n.id.replace(/\.md$/, '').split('/').pop()) === k); };
-const cited = [];                                                    // ids of the notes the agent read, wrote or cited in this reply
 let used = null;                                                     // the Skill the agent opened in this job, if it is in the column
-const light = () => { const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length || used) select(l.length ? l : state.selected, { skill: used }); };
+const light = () => {
+  const l = cited.map(layerOf).filter(i => i >= 0).slice(-4); if (l.length || used) select(l.length ? l : state.selected, { skill: used });
+  const row = markCited(); if (row && !listEl.hidden) listEl.scrollTop = Math.max(0, row.offsetTop - 60);
+};
 const chat = createChat({
   stage, greet: 'chat.greet',
   link: title => byTitle(title)?.id || null,
@@ -356,7 +420,7 @@ const chat = createChat({
   onBusy(on) {
     prism.speak(on);                                                 // the whole prism pulses while the agent works
     stage.classList.toggle('speaking', on);
-    if (on) { cited.length = 0; used = null; }
+    if (on) { cited.length = 0; used = null; markCited(); }
   },
   onStep(ev) {
     if (ev.skill) { if (SKILLS.some(k => k.id === ev.skill)) used = ev.skill; light(); }
@@ -365,7 +429,10 @@ const chat = createChat({
   beforeEnd: () => load(),                                           // the agent may have created or changed notes
   onEnd(bubble) { bubble.querySelectorAll('mark[data-go]').forEach(k => cited.push(k.dataset.go)); light(); },
   zones: { left: '.cal, .imp, .proj', mid: '.core, .gl, .hit, .callouts, .skills', side: '.notes' },
+  // the chat grew taller or over the screen: the reader gives the column back
+  onMode: mode => { if (readerMode && (mode.includes('t') || mode === 'f')) { readerMode = ''; try { localStorage.setItem(READER_KEY, ''); } catch {} } sizeReader(); },
 });
+sizeReader();
 moved = chat.shift;
 const loadChat = chat.load, ask = chat.ask;
 
@@ -383,6 +450,6 @@ loadProps();
 const events = onVaultChange(() => { load(); loadProps(); if (!chat.busy) loadChat(); }, 300, stage);
 events.onerror = () => setSync('sync.down', true);
 events.onopen = () => load();
-export const aether = { prism, select, createNote, load, ask, chat, get notes() { return notes; }, get data() { return data; } };
+export const aether = { prism, select, createNote, load, ask, chat, read, closeReader, get notes() { return notes; }, get data() { return data; } };
 // called by the router each time this screen is put on the stage
 export function show() { chat.attach(); }

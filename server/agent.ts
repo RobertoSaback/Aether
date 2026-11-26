@@ -4,7 +4,7 @@ import { load, store, watching } from './files.ts';
 import { join, relative, sep, isAbsolute, resolve } from 'node:path';
 import { VAULT, split } from './vault.ts';
 import { skillsAsText, recordUse } from './skills.ts';
-import { language, t, Fail, say, LANGUAGE_NAME, type Lang } from './i18n.ts';
+import { language, t, Fail, say, type Lang } from './i18n.ts';
 import { commit, OUTSIDE } from './history.ts';
 import { recordJob } from './usage.ts';
 import { related } from './search.ts';
@@ -20,7 +20,9 @@ const BLOCKED = ['upwork.com'];           // sites the agent may never open
 const RULES = `You are the Aether Agent, the user's personal assistant. You are inside the Vault: their folder of Markdown notes, the same one Obsidian opens.
 
 How to work:
-- Reply in the language of the user's latest message, even when the notes and the skills are written in another language. Do not announce which tools, files or skills you are about to use: start with the answer. Be direct and short: the reply shows in a narrow chat panel. Use short paragraphs and lists; never use tables or headings.
+- English is the language of the Vault. Reply in English, whatever language the user writes in. Everything you write into a file is English too: when the user dictates a note, a task or a correction in another language, write its meaning in English. Keep proper names, titles of works and quotations as they are.
+- When the user's message is not in English, end the reply with a line holding only this marker, with the whole message put into English and nothing left out: @@said: the message in English@@ The conversation is saved with that text in place of the original.
+- Do not announce which tools, files or skills you are about to use: start with the answer. Be direct and short: the reply shows in a narrow chat panel. Use short paragraphs and lists; never use tables or headings.
 - Before answering about what the user knows, thinks or planned, search the notes (Grep and Glob) and read the ones that matter. Do not invent the content of a note.
 - When you mention a note, write its title in double brackets, like this: [[Note title]]. The screen turns that into a link.
 - You can only reach files inside the Vault. There is no terminal.
@@ -89,7 +91,7 @@ function noteId(path: unknown): string | null {
 }
 
 // Runs Claude Code once; sends "text" and "step" events while it works and returns the result.
-// only: the places of the Vault a job may write to, and nowhere else ("scoped": a Lesson writes in its own folder, docs/adr/0016)
+// only: the places of the Vault a job may write to, and nowhere else ("scoped": a Lesson writes in its own folder, docs/adr/0020)
 type Job = { text: string; kind: string; model: string; session?: string; signal: AbortSignal; send: Send; limitMs?: number; readOnly?: boolean; quiet?: boolean; unattended?: boolean; only?: string[]; lang: Lang };
 type Mode = { readOnly?: boolean; unattended?: boolean; only?: string[] };
 const modeOf = (o: Mode) => (o.readOnly ? 'read-only' : o.only ? 'scoped' : o.unattended ? 'unattended' : 'chat');
@@ -116,7 +118,7 @@ async function once(o: Job) {
     // In read-only mode the agent does not even get the writing tools: the server writes the result.
     '--tools', (o.readOnly ? 'Read,Glob,Grep,WebSearch,WebFetch' : 'Read,Glob,Grep,Edit,Write,WebSearch,WebFetch') + extra,
     // Unattended (in a routine) the agent only writes in its own folders and in dossiers (docs/adr/0003); in chat, anywhere in the vault.
-    // A scoped job writes only where it was told to (docs/adr/0016).
+    // A scoped job writes only where it was told to (docs/adr/0020).
     '--allowedTools', ...writable(o).flatMap(g => [`Edit(/${VAULT}/${g})`, `Write(/${VAULT}/${g})`]), 'Glob', 'Grep', 'WebSearch', 'WebFetch',
     // a connection in use adds its reading tools, in every mode; nothing that writes outside the vault (docs/adr/0012)
     ...(conn.ids.length ? ['ToolSearch', ...conn.allow] : []),
@@ -207,6 +209,13 @@ function stream(work: (send: Send, lang: Lang) => Promise<Done | void>): Readabl
 }
 
 /* ---------------- one chat message ---------------- */
+// The conversation is kept in English (ADR 0017): a message written in another language is saved as the agent put it
+// into English, in a marker at the end of its reply. The marker itself is never saved.
+const SAID = /@@\s*said\s*:\s*([^@]*)@@/g;
+export function inEnglish(reply: string): { reply: string; said: string } {
+  const said = [...reply.matchAll(SAID)].map(m => m[1].replace(/\s+/g, ' ').trim()).filter(Boolean).pop() || '';
+  return { reply: reply.replace(SAID, '').trim(), said: said.replace(/^#+\s*/, '').slice(0, 4000) };
+}
 // context: what the user has on screen (a travel Query, for instance). The agent reads it; the conversation keeps only what the user wrote.
 export function ask(text: string, model: string, signal: AbortSignal, context = '') {
   return stream(async (send, lang) => {
@@ -215,7 +224,8 @@ export function ask(text: string, model: string, signal: AbortSignal, context = 
     if (!MODELS.includes(model)) model = MODELS[0];
     const r = await run({ text: [context, await related(text), text].filter(Boolean).join('\n\n'), kind: 'chat', model, session: c.session, signal, send, lang });
     // The conversation stays in the vault even on error, so the record matches what the screen showed.
-    const block = `\n## You · ${started}\n\n${text.trim()}\n\n## Aether · ${clock()}\n\n${(r.reply.trim() || t(lang, 'chat.no_reply'))}${r.error ? `\n\n${t(lang, 'chat.error', { text: r.error })}` : ''}\n`;
+    const { reply, said } = inEnglish(r.reply);
+    const block = `\n## You · ${started}\n\n${said || text.trim()}\n\n## Aether · ${clock()}\n\n${(reply || t(lang, 'chat.no_reply'))}${r.error ? `\n\n${t(lang, 'chat.error', { text: r.error })}` : ''}\n`;
     await writeConversation(r.error && !r.reply ? c.session : r.session, model, block);
     send(r.error ? { type: 'error', text: r.error } : { type: 'done', cost: r.cost, time: clock() });
     return { subject: `Chat: ${text.trim()}`, kind: 'chat', mode: 'chat', model, error: r.error };
@@ -264,5 +274,6 @@ export async function openConversation(text: string) {
   const c = await readConversation();
   await writeConversation(c.session, c.model || MODELS[0], `\n## Aether · ${clock()}\n\n${text.trim()}\n`);
 }
-// What each job prompt appends so generated documents come out in the user's language.
-export const writeIn = (lang: Lang) => `Write everything the user will read in ${LANGUAGE_NAME[lang]}.`;
+// What each job prompt appends: whatever is kept in the Vault is in English, also when the interface is not (ADR 0017).
+export const STORED = 'English';
+export const writeIn = () => `Write everything the user will read in ${STORED}, also when the notes you read are in another language.`;

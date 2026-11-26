@@ -26,12 +26,15 @@ const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTim
 import { draftPlan } from './planner.ts';
 import { forAgent } from './connections.ts';
 import { sync as syncCalendar } from './calendar.ts';
+import { readBoards, unjudged, fitPrompt, receiveFits, news, watches, researchPlan, researchPrompt, saveResearch, wishes } from './openings.ts';
+import { forRoutine, recordUse } from './skills.ts';
 
 /* ---------------- the routines and each one's settings ---------------- */
-// Order matters: the calendar and the dossiers run before the brief, so it can count on them.
-const ROUTINES = [{ id: 'calendar', time: '07:40' }, { id: 'dossier', time: '07:45' }, { id: 'brief', time: '08:00' }] as const;
+// Order matters: the openings, the calendar and the dossiers run before the brief, so it can count on them.
+// every: how many days apart the routine runs. The boards are read twice a week, not daily: postings stay up for weeks.
+const ROUTINES = [{ id: 'openings', time: '07:30', every: 3 }, { id: 'research', time: '07:35', every: 1 }, { id: 'calendar', time: '07:40', every: 1 }, { id: 'dossier', time: '07:45', every: 1 }, { id: 'brief', time: '08:00', every: 1 }] as const;
 type Id = typeof ROUTINES[number]['id'];
-export type Routine = { id: Id; time: string; enabled: boolean; lastRun: string };
+export type Routine = { id: Id; time: string; every: number; enabled: boolean; lastRun: string };
 export type Run = { routine: string; start: string; duration: number; cost: number; result: string; summary: string; note: string };
 
 export async function config(): Promise<Routine[]> {
@@ -39,7 +42,8 @@ export async function config(): Promise<Routine[]> {
   const read = doc ? cards(section(doc.body, 'Routines')) : [];
   return ROUTINES.map(r => {
     const f = read.find(x => x.fields['id'] === r.id)?.fields || {};
-    return { id: r.id, time: /^\d\d:\d\d$/.test(f['time'] || '') ? f['time'] : r.time, enabled: f['enabled'] !== 'no', lastRun: f['last run'] || '' };
+    const every = Number(f['every']);
+    return { id: r.id, time: /^\d\d:\d\d$/.test(f['time'] || '') ? f['time'] : r.time, every: Number.isInteger(every) && every >= 1 && every <= 14 ? every : r.every, enabled: f['enabled'] !== 'no', lastRun: f['last run'] || '' };
   });
 }
 async function writeConfig(list: Routine[]) {
@@ -53,13 +57,14 @@ What Aether does alone and when. Change the time or turn a routine off from the 
 
 ## Routines
 
-${list.map(r => writeCard({ title: r.id, fields: { 'id': r.id, 'enabled': r.enabled ? 'yes' : 'no', 'time': r.time, 'last run': r.lastRun } }, ['id', 'enabled', 'time', 'last run'])).join('\n')}`);
+${list.map(r => writeCard({ title: r.id, fields: { 'id': r.id, 'enabled': r.enabled ? 'yes' : 'no', 'time': r.time, 'every': String(r.every), 'last run': r.lastRun } }, ['id', 'enabled', 'time', 'every', 'last run'])).join('\n')}`);
 }
 export async function changeRoutine(id: string, d: any) {
   const list = await config();
   const r = list.find(x => x.id === id);
   if (!r) throw new Fail('error.routine_missing');
   if ('enabled' in d) r.enabled = !!d.enabled;
+  if ('every' in d) { const n = Number(d.every); if (!Number.isInteger(n) || n < 1 || n > 14) throw new Fail('error.every'); r.every = n; }
   if ('time' in d) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(one(d.time))) throw new Fail('error.time'); r.time = one(d.time); }
   await writeConfig(list);
 }
@@ -162,7 +167,7 @@ export async function decideProposal(id: string, action: string) {
 export async function notices() {
   const pending = (await proposals()).filter(p => p.state === 'pending').length;
   const last = (await log())[0];
-  return { travel: 0, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0) };
+  return { travel: 0, openings: (await news()).length, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0) };
 }
 
 /* ---------------- what each routine does ---------------- */
@@ -177,8 +182,9 @@ async function runDossiers(lang: Lang): Promise<Out> {
   }).slice(0, 3);
   if (!due.length) return { result: 'nothing', summary: t(lang, 'log.no_steps', { n: DAYS_BEFORE }), cost: 0, note: '' };
   let cost = 0; const done: string[] = [], errors: string[] = [];
+  const skill = await forRoutine('dossier');
   for (const p of due) {
-    const r = await alone(dossierPrompt(p, lang), { kind: 'dossier' });
+    const r = await alone(dossierPrompt(p, lang, skill?.instructions, await wishes(p.company)), { kind: 'dossier' });
     if (!r) return cost ? { result: 'error', summary: t(lang, 'log.busy_mid'), cost, note: '' } : null;
     cost += r.cost;
     (r.error ? errors : done).push(r.error ? `${p.company}: ${r.error}` : p.company);
@@ -186,8 +192,62 @@ async function runDossiers(lang: Lang): Promise<Out> {
   return { result: done.length ? 'ok' : 'error', summary: ((done.length ? t(lang, 'log.dossier', { list: done.join(', ') }) : '') + (errors.length ? t(lang, 'log.failures', { list: errors.join(' | ') }) : '')).trim().slice(0, 400), cost, note: `Interviews/${due[0].id}/Dossier.md` };
 }
 
+// Reads the boards of the Watches (no agent, no usage), then asks the agent once about the Openings not yet judged.
+const MAX_BATCHES = 6;                      // at most this many runs of the agent in one run of the routine
+async function runOpenings(lang: Lang): Promise<Out> {
+  if (!(await watches()).some(w => w.state === 'active')) return { result: 'nothing', summary: t(lang, 'log.openings_off'), cost: 0, note: '' };
+  const b = await readBoards(), offered = await unjudged();
+  const boards = t(lang, 'log.openings_read', { n: b.read, fresh: b.fresh }) + (b.failed.length ? t(lang, 'log.failures', { list: b.failed.join(', ') }) : '');
+  if (!offered.length) return { result: b.failed.length && !b.read ? 'error' : b.read ? 'ok' : 'nothing', summary: boards.slice(0, 400), cost: 0, note: 'Openings/Watches.md' };
+  const j = await judge(offered, lang);
+  if (j.busy) return null;
+  if (j.error) return { result: 'error', summary: `${boards} ${j.error}`.slice(0, 400), cost: j.cost, note: 'Openings/Watches.md' };
+  return { result: 'ok', summary: `${boards}${t(lang, 'log.openings_fit', { n: j.n, high: j.high, medium: j.medium })}`.slice(0, 400), cost: j.cost, note: 'Openings/Watches.md' };
+}
+// The agent judges what waits, a batch at a time, until nothing waits: a new résumé or a new company can leave several hundred.
+async function judge(offered: Awaited<ReturnType<typeof unjudged>>, lang: Lang) {
+  const skill = await forRoutine('openings');
+  const total = { n: 0, high: 0, medium: 0, cost: 0, error: '', busy: false }, touched = new Set<string>();
+  for (let batch = offered, turn = 0; batch.length && turn < MAX_BATCHES; batch = await unjudged(), turn++) {
+    const r = await alone(await fitPrompt(batch, lang, skill?.instructions), { readOnly: true, kind: 'openings' });
+    if (!r) { total.busy = !turn; break; }
+    total.cost += r.cost;
+    if (r.error) { total.error = r.error; break; }
+    try { const fits = await receiveFits(batch, jsonFromReply(r.reply)); total.high += fits.high; total.medium += fits.medium; total.n += batch.length; }
+    catch (e: any) { total.error = say(lang, e); break; }
+    batch.forEach(o => touched.add(`Openings/${o.company}.md`));
+  }
+  if (skill && touched.size) { try { await recordUse([skill.id], [...touched]); } catch {} }
+  return total;
+}
+
+// The tagged companies, as often as their Tag says: their boards are read, the agent researches each company whose Tag
+// asks for it, and what is new on the boards is judged. Started by hand it does all of it now.
+const MAX_RESEARCH = 8;                     // at most this many companies researched in one run
+async function runResearch(lang: Lang, byHand = false): Promise<Out> {
+  const plan = await researchPlan(byHand);
+  if (!plan.tagged) return { result: 'nothing', summary: t(lang, 'log.research_off'), cost: 0, note: '' };
+  if (!plan.boards.length && !plan.companies.length) return { result: 'nothing', summary: t(lang, 'log.research_rested'), cost: 0, note: '' };
+  const skill = await forRoutine('dossier');
+  let cost = 0; const done: string[] = [], errors: string[] = [];
+  for (const company of plan.companies.slice(0, MAX_RESEARCH)) {
+    const r = await alone(await researchPrompt(company, lang, skill?.instructions), { readOnly: true, kind: 'research' });
+    if (!r) { if (!done.length && !errors.length) return null; errors.push(t(lang, 'log.busy_mid')); break; }
+    cost += r.cost;
+    if (r.error) { errors.push(`${company}: ${r.error}`); continue; }
+    try { await saveResearch(company, r.reply); done.push(company); } catch (e: any) { errors.push(`${company}: ${say(lang, e)}`); }
+  }
+  if (skill && done.length) { try { await recordUse([skill.id], done.map(c => `Openings/Research/${c}.md`)); } catch {} }
+  const b = plan.boards.length ? await readBoards(plan.boards) : { read: 0, fresh: 0, failed: [] as string[] };
+  const offered = b.read ? await unjudged() : [], j = offered.length ? await judge(offered, lang) : null;
+  if (j) cost += j.cost;
+  const summary = [t(lang, 'log.openings_read', { n: b.read, fresh: b.fresh }).trim(), j && !j.error && !j.busy ? t(lang, 'log.openings_fit', { n: j.n, high: j.high, medium: j.medium }).trim() : '',
+    done.length ? t(lang, 'log.research', { list: done.join(', ') }) : '', [...b.failed, ...errors, j?.error || ''].filter(Boolean).length ? t(lang, 'log.failures', { list: [...b.failed, ...errors, j?.error || ''].filter(Boolean).join(' | ') }).trim() : ''].filter(Boolean).join(' ');
+  return { result: done.length || b.read ? 'ok' : 'error', summary: summary.slice(0, 400), cost, note: done.length ? `Openings/Research/${done[0]}.md` : 'Openings/Watches.md' };
+}
+
 async function runBrief(lang: Lang): Promise<Out> {
-  const [s, ag, rs, ps] = [await state(), await agenda(), await routes(), await processes()];
+  const [s, ag, rs, ps, fresh] = [await state(), await agenda(), await routes(), await processes(), await news()];
   const all = [...s.layers, ...s.base];
   const in7 = day(new Date(Date.now() + 7 * 864e5));
   const steps = ag.filter(x => x.day <= in7).map(x => `- ${x.company}: ${x.step} on ${x.when}${x.day < day() ? ' (the date has passed and the step is not marked done)' : ''}`);
@@ -203,6 +263,9 @@ ${steps.join('\n') || '- none'}
 
 Active processes with no date on the current step:
 ${undated.join('\n') || '- none'}
+
+New openings worth a look, from the boards of the companies the user watches (they are on the Interviews screen):
+${fresh.slice(0, 6).map(o => `- ${o.company}: ${o.title} (fit ${o.fit})`).join('\n') || '- none'}${fresh.length > 6 ? `\n- and ${fresh.length - 6} more` : ''}
 
 Important notes:
 ${important.join('\n') || '- none'}
@@ -222,7 +285,7 @@ Answer ONLY with a \`\`\`json block holding an object:
 }
 Rules for the brief: at most 9 lines, for a narrow panel. Start with what has a date (steps today and in the next days), then what has been stalled the longest. Short paragraphs and lists; no headings or tables. Mention notes as [[Title]]. End with one suggestion of what to do first today. If there is almost nothing to say, say so in two lines: do not pad.
 Rules for the proposals: 0 to 2, only when there is something clearly useful and small (for example, adding to a stalled project a "- [ ]" list with the next step, or linking two notes with [[...]]). The target must be one of the files listed above. A proposal only appends text to the end of the note; never ask to delete or rewrite. When in doubt, return [].
-${writeIn(lang)}`;
+${writeIn()}`;
   const r = await alone(prompt, { readOnly: true, kind: 'brief' });
   if (!r) return null;
   if (r.error) return { result: 'error', summary: r.error.slice(0, 400), cost: r.cost, note: '' };
@@ -248,7 +311,7 @@ async function runCalendar(lang: Lang): Promise<Out> {
   if (r.error) return { result: 'error', summary: t(lang, r.error).slice(0, 400), cost: r.cost, note: '' };
   return { result: 'ok', summary: t(lang, 'log.calendar', { n: r.count }), cost: r.cost, note: 'Aether/Planner/Calendar.md' };
 }
-const DO: Record<Id, (lang: Lang) => Promise<Out>> = { calendar: runCalendar, dossier: runDossiers, brief: runBrief };
+const DO: Record<Id, (lang: Lang, byHand?: boolean) => Promise<Out>> = { openings: runOpenings, research: runResearch, calendar: runCalendar, dossier: runDossiers, brief: runBrief };
 
 /* ---------------- running and scheduling ---------------- */
 export let running = '';                    // the id of the routine in progress, or ''
@@ -268,7 +331,7 @@ export async function runRoutine(id: string, { silent = false } = {}): Promise<b
     await commit(OUTSIDE);
     return await watching(async () => {
       let out: Out;
-      try { out = await DO[r.id](lang); } catch (e: any) { out = { result: 'error', summary: say(lang, e).slice(0, 400), cost: 0, note: '' }; }
+      try { out = await DO[r.id](lang, !silent); } catch (e: any) { out = { result: 'error', summary: say(lang, e).slice(0, 400), cost: 0, note: '' }; }
       if (!out) return false;
       // only a scheduled run is tried again: one started by hand has the user there to see it fail
       const before = failed.get(r.id), times = before?.day === day(start) ? before.times : 0;
@@ -289,13 +352,16 @@ export async function runRoutine(id: string, { silent = false } = {}): Promise<b
     });
   } finally { running = ''; }
 }
-// Every minute: the first enabled routine that is past its time and has not run today.
+// How many whole days ago a routine last ran; a routine is due again when that reaches its "every".
+const daysAgo = (iso: string) => Math.round((new Date(day() + 'T00:00').getTime() - new Date(day(new Date(iso)) + 'T00:00').getTime()) / 864e5);
+const rested = (r: Routine) => !r.lastRun || daysAgo(r.lastRun) >= r.every;
+// Every minute: the first enabled routine that is past its time and has not run for as many days as it waits between runs.
 export async function tick() {
   if (running || busy) return;
   try {
     const now = clock(), today = day();
     for (const r of await config()) {
-      if (!r.enabled || now < r.time || (r.lastRun && day(new Date(r.lastRun)) === today)) continue;
+      if (!r.enabled || now < r.time || !rested(r)) continue;
       const f = failed.get(r.id);
       if (f && f.day === today && Date.now() < f.next) continue;   // waiting to be tried again: the next ones go ahead
       await runRoutine(r.id, { silent: true });
@@ -314,7 +380,9 @@ export async function panel() {
     running,
     routines: (await config()).map(r => {
       const ranToday = !!r.lastRun && day(new Date(r.lastRun)) === today;
-      return { ...r, ranToday, next: !r.enabled ? 'off' : ranToday ? 'tomorrow' : now < r.time ? 'today' : 'now' };
+      // the day it is next due: today when it has rested long enough, else its last run plus its interval
+      const wait = r.lastRun ? r.every - daysAgo(r.lastRun) : 0;
+      return { ...r, ranToday, next: !r.enabled ? 'off' : wait > 1 ? 'later' : wait === 1 ? 'tomorrow' : now < r.time ? 'today' : 'now', nextDay: day(new Date(Date.now() + Math.max(0, wait) * 864e5)) };
     }),
     log: await log(),
     proposals: await proposals(),

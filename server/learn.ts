@@ -1,13 +1,13 @@
 // Learn: study Tracks. A Track is a folder in Learn/ with Track.md, a note of Sections ("## Name") holding Cards in the
 // card format, one concept each. A Card may have a Lesson: one HTML file the agent writes by following the "lesson"
-// skill installed for Claude Code (docs/adr/0016). The server owns the format of Track.md and rewrites it on every change.
+// skill installed for Claude Code (docs/adr/0020). The server owns the format of Track.md and rewrites it on every change.
 import { readdir, stat, rename, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { VAULT, split } from './vault.ts';
 import { cards as readCards, writeCard, one, fileName, writeDoc, yaml, isLink } from './cards.ts';
 import { load } from './files.ts';
-import { Fail, LANGUAGE_NAME, type Lang } from './i18n.ts';
+import { Fail, type Lang } from './i18n.ts';
 
 const FOLDER = join(VAULT, 'Learn');
 // where Claude Code keeps the skills the user installed; the two Learn knows are "lesson" and "video-lesson"
@@ -207,7 +207,7 @@ End the reply with one JSON block and nothing after it:
 \`\`\`json
 {"title": "role and company, or the topic", "summary": "one sentence on what this track prepares for", "sections": [{"name": "section name", "cards": [{"title": "…", "about": "…", "practice": "…"}]}]}
 \`\`\`
-Write the title, the summary, the section names and the cards in ${LANGUAGE_NAME[lang]}; keep technical names as they are used in the trade.`;
+Write the title, the summary, the section names and the cards in English; keep technical names as they are used in the trade.`;
 }
 
 // What the agent returned, checked item by item; what passes is added to the Track.
@@ -263,7 +263,7 @@ export async function lessonPrompt(t: Track, c: Card, lang: Lang): Promise<strin
 - The file to write is "${file}"${c.lesson ? ' (it exists: this run replaces it)' : ''}, not ./lessons/. You may write only inside that folder.
 - Skip step 4: there is no terminal, and Aether shows the file itself.
 
-Write the lesson in ${LANGUAGE_NAME[lang]}. When the file is saved, answer in two or three lines: what the lesson covers and the source to read next.
+Write the lesson in English. When the file is saved, answer in two or three lines: what the lesson covers and the source to read next.
 
 ===== SKILL.md =====
 ${split(skill).body.trim()}

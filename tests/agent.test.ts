@@ -67,6 +67,17 @@ describe('how the CLI is started', () => {
 });
 
 describe('the conversation is a note', () => {
+  test('whatever the language of the message, the conversation is kept in English', async () => {
+    agent({ reply: 'Added to your reading list.\n@@said: Add the book "Grande Sertão" to my\n## reading list@@' });
+    await events(ask('Adicione o livro "Grande Sertão" à minha lista de leitura', 'opus', never));
+    const note = read(`Aether/Conversations/${day()}.md`);
+    expect(note).toMatch(/## You · \d\d:\d\d\n\nAdd the book "Grande Sertão" to my ## reading list\n\n## Aether · \d\d:\d\d\n\nAdded to your reading list\.\n$/);
+    expect(note).not.toContain('Adicione');
+    expect(note).not.toContain('@@');
+    const prompt = calls().at(-1)!.args.join(' ');
+    expect(prompt).toContain('Reply in English, whatever language the user writes in');
+    expect(prompt).toContain('Everything you write into a file is English too');
+  });
   test('a message and its reply are appended to the note of the day, and the session is resumed', async () => {
     agent({ reply: 'Your reading list has **two** items.' });
     const ev = await events(ask('What is on my reading list?', 'opus', never));
@@ -162,10 +173,10 @@ describe('data the agent returns', () => {
 describe('routines and proposals', () => {
   const proposal = (id: string, target: string, state = 'pending') => put(`Aether/Proposals/${id}.md`, `---\ntype: proposal\ntarget: ${target}\nstate: ${state}\norigin: brief\ncreated: 2026-11-24T08:00:00.000Z\ntags: [aether]\n---\n\n# Proposal: Next step\n\n## Reason\n\nThe project stalled.\n\n## Append to the end of the note\n\n- [ ] Write the case study\n`);
 
-  test('three routines, in order, with times the user can change', async () => {
-    expect((await config()).map(r => [r.id, r.time, r.enabled])).toEqual([['calendar', '07:40', true], ['dossier', '07:45', true], ['brief', '08:00', true]]);
+  test('five routines, in order, with times the user can change', async () => {
+    expect((await config()).map(r => [r.id, r.time, r.enabled])).toEqual([['openings', '07:30', true], ['research', '07:35', true], ['calendar', '07:40', true], ['dossier', '07:45', true], ['brief', '08:00', true]]);
     await changeRoutine('brief', { time: '06:15', enabled: false });
-    expect((await config())[2]).toMatchObject({ time: '06:15', enabled: false });
+    expect((await config())[4]).toMatchObject({ time: '06:15', enabled: false });
     expect(await failure(() => changeRoutine('brief', { time: '25:00' }))).toBe('error.time');
     expect(await failure(() => changeRoutine('searches', { enabled: true }))).toBe('error.routine_missing');
   });
@@ -206,8 +217,8 @@ describe('routines and proposals', () => {
   });
   test('a scheduled routine that fails is tried again later, twice at most, and the others do not wait for it', async () => {
     forgetFailures();
-    await changeRoutine('calendar', { enabled: false }); await changeRoutine('dossier', { enabled: false }); await changeRoutine('brief', { time: '00:00' });
-    const brief = async () => (await config())[2];
+    await changeRoutine('openings', { enabled: false }); await changeRoutine('research', { enabled: false }); await changeRoutine('calendar', { enabled: false }); await changeRoutine('dossier', { enabled: false }); await changeRoutine('brief', { time: '00:00' });
+    const brief = async () => (await config())[4];
     agent({ fail: 'the service is busy' });
     await tick();
     expect(calls().length).toBe(1);
@@ -219,7 +230,7 @@ describe('routines and proposals', () => {
     expect(calls().length).toBe(1);                                         // not before its time
     await changeRoutine('dossier', { enabled: true, time: '00:00' });
     await tick();
-    expect((await config())[1].lastRun).not.toBe('');                       // the next routine went ahead meanwhile
+    expect((await config())[3].lastRun).not.toBe('');                       // the next routine went ahead meanwhile
     for (let k = 1; k < RETRY_MINUTES.length; k++) { await runRoutine('brief', { silent: true }); expect((await brief()).lastRun).toBe(''); }
     await runRoutine('brief', { silent: true });                            // the last attempt of the day
     expect((await brief()).lastRun).not.toBe('');
@@ -230,12 +241,12 @@ describe('routines and proposals', () => {
     forgetFailures();
     agent({ fail: 'boom' });
     await runRoutine('brief');
-    expect((await config())[2].lastRun).not.toBe('');
+    expect((await config())[4].lastRun).not.toBe('');
     vault({}); agent({ fail: 'boom' });
     await runRoutine('brief', { silent: true });
     agent({ reply: '```json\n{"brief":"All quiet.","proposals":[]}\n```' });
     await runRoutine('brief', { silent: true });
-    expect((await config())[2].lastRun).not.toBe('');
+    expect((await config())[4].lastRun).not.toBe('');
     expect((await log())[0]).toMatchObject({ result: 'ok' });
     forgetFailures();
   });

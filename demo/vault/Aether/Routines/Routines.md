@@ -8,6 +8,14 @@ What Aether does alone and when. Change the time or turn a routine off from the 
 
 ## Routines
 
+### openings
+
+- id: openings
+- enabled: yes
+- time: 07:30
+- every: 3
+- last run: 2026-11-24T10:30:12.000Z
+
 ### dossier
 
 - id: dossier

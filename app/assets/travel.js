@@ -3,7 +3,7 @@
 // With no price source connected everything here is a Reference: a price read on a page, with source and date. The live
 // price is behind the Google Flights link, and the Trip cost is an estimate in three parts (docs/adr/0006, 0008).
 import { createMap } from './map.js';
-import { place as knownPlace } from './airports.js';
+import { place as knownPlace, detail, loadWorld, pickAirports } from './airports.js';
 import { el, esc, clock, stamp, fitStage, api, readStream, onVaultChange } from './common.js';
 import { createChat } from './chat.js';
 import { mount } from './router.js';
@@ -73,11 +73,12 @@ function renderQuery() {
   const one = q.destinations.length === 1, shown = sel()?.destination || q.destinations[0], rest = q.destinations.filter(d => d !== shown);
   const line = [tn('trv.d.pax', Number(q.passengers) || 1), q.baggage && up(q.baggage), q.stops && t('trv.d.stops', { v: up(q.stops) }), capOf(q) ? up(t('trv.cap', { money: money(capOf(q), q.currency) })) : t('trv.nocap')].filter(Boolean).join(' · ');
   const name = c => (same(city(q, c), c) ? '&nbsp;' : esc(city(q, c)));
+  const region = c => { const w = detail(c)?.where; return w ? `<div class="reg" title="${esc(w)}">${esc(w)}</div>` : ''; };
   box.innerHTML = `
     <div class="q-ends">
-      <div class="q-end"><span class="cap">${t('trv.q.origin')}</span>${code(q.origin)}<div class="city">${name(q.origin)}</div></div>
+      <div class="q-end"><span class="cap">${t('trv.q.origin')}</span>${code(q.origin)}<div class="city">${name(q.origin)}</div>${region(q.origin)}</div>
       ${one ? `<button class="q-swap" id="q-swap" title="${t('trv.swap.tip')}">${icon('swap')}</button>` : `<span class="q-swap" title="${t('trv.swap.off')}">${icon('to')}</span>`}
-      <div class="q-end"><span class="cap">${t('trv.q.destination')}</span>${code(shown)}<div class="city">${name(shown)}${rest.length ? `<small>+ ${rest.map(esc).join(', ')}</small>` : ''}</div></div>
+      <div class="q-end"><span class="cap">${t('trv.q.destination')}</span>${code(shown)}<div class="city">${name(shown)}${rest.length ? `<small>+ ${rest.map(esc).join(', ')}</small>` : ''}</div>${region(shown)}</div>
     </div>
     <div class="q-dates"><div><span class="cap">${t('trv.q.depart')}</span><b>${q.depart ? day(q.depart) : '—'}</b></div>
       <div><span class="cap">${q.depart ? t('trv.q.return') : t('trv.q.when')}</span><b>${q.depart ? (q.return ? day(q.return) : up(t('trv.oneway'))) : esc(up(q.flexible || t('trv.opendates'))).slice(0, 16)}</b></div></div>
@@ -255,6 +256,7 @@ function select(i) {
   if (i != null) rowsEl.querySelector(`.r-row[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
 }
 function renderAll() { syncMap(); renderQuery(); renderRefs(); renderTicket(); renderCost(); renderMapHead(); }
+loadWorld().then(() => renderAll());                                // any airport of the world gets its city, region and place on the map
 // Opens a Query with its cheapest Reference selected.
 function open(q) {
   S.query = q || null; S.days = span(q) || 7; S.note = '';
@@ -311,6 +313,7 @@ function openForm(values) {
   closeCovers(); $('#form-cover').hidden = false;
   form.destinations.focus();
 }
+pickAirports(form.origin); pickAirports(form.destinations, true);
 form.addEventListener('submit', async e => {
   e.preventDefault();
   if (S.running || S.estimating) { $('#form-error').textContent = t('chat.busy.short'); return; }

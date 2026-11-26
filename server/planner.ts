@@ -39,7 +39,7 @@ export type Task = {
   text: string; done: boolean; due: string; doneOn: string; minutes: number; tags: string[]; id: string; goal: string;
 };
 // Agent-owned notes and the data notes of other screens hold no Tasks; an interview's checkboxes are Steps.
-const skip = (note: string) => (note.startsWith('Aether/') && !note.startsWith('Aether/Planner/')) || /^(Opportunities|Travel|Interviews)\//.test(note);
+const skip = (note: string) => (note.startsWith('Aether/') && !note.startsWith('Aether/Planner/')) || /^(Opportunities|Openings|Travel|Interviews)\//.test(note);
 const TASK = /^\s*[-*]\s*\[( |x|X)\]\s+(.*)$/;
 const ID_END = /\s\^(t-[a-z0-9]+)\s*$/;
 const DUE = /\s*📅\s*(\d{4}-\d{2}-\d{2})/, DONE = /\s*✅\s*(\d{4}-\d{2}-\d{2})/;
@@ -212,7 +212,8 @@ export async function planner(dayArg?: unknown) {
       ...steps.filter(s => s.day >= first && s.day <= last).map(s => ({ kind: 'step', day: s.day, start: isTime(s.when.slice(11, 16)) ? s.when.slice(11, 16) : '', minutes: 60, title: s.step, sub: s.company, id: s.id })),
       // what the calendar Routine copied from Google Calendar; start '' is an all-day event
       ...cal.events.filter(e => e.day >= first && e.day <= last).map(e => ({ kind: 'event', day: e.day, start: e.start, minutes: e.minutes, title: e.title, sub: e.calendar, id: '' })),
-      ...rts.filter(r => r.enabled).map(r => ({ kind: 'routine', day: '', start: r.time, minutes: 0, title: r.id, sub: '', id: r.id })),
+      // the line of routines on the schedule is the daily ones; one that waits days between runs is on the Routines sheet
+      ...rts.filter(r => r.enabled && r.every === 1).map(r => ({ kind: 'routine', day: '', start: r.time, minutes: 0, title: r.id, sub: '', id: r.id })),
     ],
     goals, carry, maxGoals: MAX_GOALS,
     progress: {
@@ -363,7 +364,7 @@ ${await forecastText(day, from, to, where)}
 Answer ONLY with a \`\`\`json block holding an object:
 { "plan": [ { "task": the number of the task in the lists above, "start": "HH:MM", "minutes": how long, "why": "a reason in at most 8 words" } ], "note": "one short sentence for the user, only if something did not fit or needs attention; else empty" }
 Rules: overdue tasks first, then what moves a goal, then the rest. Times on quarter hours, inside the room of the day, never overlapping each other or what is already on the day; leave a short breath between items. Use the task's estimate; with no estimate, choose a sensible length. Put outdoor or exercise tasks where the weather is kindest. Do not fill the day: it is fine to leave tasks out, and say so in the note. Each task appears at most once.
-${writeIn(lang)}`;
+${writeIn()}`;
 }
 // Checks what the Agent returned against the day and writes it as the new draft, replacing the old one. Accepted items are Blocks already and stay.
 export async function receivePlan(dayArg: unknown, data: any): Promise<{ planned: number; note: string }> {

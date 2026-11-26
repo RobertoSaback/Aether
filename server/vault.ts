@@ -11,7 +11,7 @@ export const MAX_LAYERS = 30;
 // Learn/ holds the Tracks of the Learn screen, rewritten on every tick of a Card.
 const OFF_PRISM = [
   'Aether/Conversations/', 'Aether/Skills/', 'Aether/Proposals/', 'Aether/Planner/', 'Aether/Usage/', 'Aether/Preferences.md', 'Aether/Settings.md',
-  'Aether/Routines/Routines.md', 'Aether/Routines/Log.md', 'Opportunities/', 'Travel/', 'Learn/',
+  'Aether/Routines/Routines.md', 'Aether/Routines/Log.md', 'Opportunities/', 'Openings/', 'Travel/', 'Learn/',
 ];
 
 export type Note = {

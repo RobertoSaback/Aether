@@ -356,7 +356,7 @@ function drawWin() {
     else if (c.lesson) {
       view.innerHTML = '';
       // The file the agent wrote runs with an origin of its own and cannot reach Aether: the server sends it with a
-      // "sandbox" policy, which also holds when it is opened in a tab (docs/adr/0016).
+      // "sandbox" policy, which also holds when it is opened in a tab (docs/adr/0020).
       const frame = el('iframe');
       frame.referrerPolicy = 'no-referrer'; frame.title = c.title; frame.src = `${lessonUrl(cur, c)}?v=${Date.parse(c.lesson)}`;
       view.append(frame);

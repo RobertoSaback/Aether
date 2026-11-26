@@ -2,18 +2,19 @@
 import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
-import { VAULT, state, createNote } from './vault.ts';
+import { VAULT, state, createNote, split, titleOf } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply, MODELS } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
-import { skills, createSkill, changeSkill, uses } from './skills.ts';
+import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
+import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
-import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, defaultSteps, OUTCOMES, MODES } from './career.ts';
+import { processes, process_, createProcess, changeProcess, deleteProcess, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
-import { watching, Changed } from './files.ts';
+import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
 import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState } from './learn.ts';
 
@@ -59,6 +60,15 @@ async function api(req: Request, url: URL): Promise<Response> {
   // vault and home screen
   if (path === '/api/state' && method === 'GET') return json({ ...(await state()), agenda: await agenda(), skills: (await skills()).slice(0, 3).map(s => ({ id: s.id, name: s.name, verbs: s.verbs, uses: s.uses, notes: s.notes })) });
   if (path === '/api/notes' && method === 'POST') { const d = await body(); const created = await createNote(String(d.title ?? ''), String(d.text ?? '')); return json({ created, state: await state() }, 201); }
+  if (path === '/api/note' && method === 'GET') {
+    // the text of one note, for reading on the home screen: a Markdown file inside the vault, never a hidden one
+    const rel = url.searchParams.get('id') || '', file = normalize(join(VAULT, rel));
+    const ok = rel.toLowerCase().endsWith('.md') && file.startsWith(VAULT + sep) && !rel.split('/').some(p => p.startsWith('.'));
+    const raw = ok ? await load(file).catch(() => null) : null;
+    if (raw === null) return missing('error.not_found');
+    const { meta, body } = split(raw);
+    return json({ id: rel, title: titleOf(meta, body, file), text: body.slice(0, 200000) });
+  }
   if (path === '/api/search' && method === 'GET') return json({ results: await search(url.searchParams.get('q') || '', Number(url.searchParams.get('limit')) || 8) });
   if (path === '/api/notices' && method === 'GET') return json(await notices());
   if (path === '/api/settings' && method === 'GET') return json({ lang });
@@ -80,15 +90,37 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
 
   // interviews
-  if (path === '/api/processes' && method === 'GET') return json({ processes: await processes(), defaults: defaultSteps(lang), outcomes: OUTCOMES, modes: MODES });
+  if (path === '/api/processes' && method === 'GET') return json({ processes: await processes(), defaults: DEFAULT_STEPS, outcomes: OUTCOMES, modes: MODES });
   if (path === '/api/processes' && method === 'POST') return json(await createProcess(await body()), 201);
   if ((m = path.match(/^\/api\/processes\/([^/]+)(\/dossier)?$/))) {
     if (!m[2] && method === 'GET') { const p = await process_(id(m[1])); return p ? json(p) : missing('error.process_missing'); }
     if (!m[2] && method === 'PATCH') return json(await changeProcess(id(m[1]), await body()));
+    if (!m[2] && method === 'DELETE') { await deleteProcess(id(m[1])); await release(id(m[1])); return json({ deleted: id(m[1]) }); }
     if (m[2] && method === 'POST') {
       const p = await process_(id(m[1]));
-      return p ? ndjson(job(l => dossierPrompt(p, l), req.signal, { kind: 'dossier', about: p.company })) : missing('error.process_missing');
+      return p ? ndjson(job(async l => dossierPrompt(p, l, (await forRoutine('dossier'))?.instructions, await wishes(p.company)), req.signal, { kind: 'dossier', about: p.company })) : missing('error.process_missing');
     }
+  }
+
+  // openings: the Watches and what their boards list
+  if (path === '/api/openings' && method === 'GET') return json(await openingsPanel());
+  if (path === '/api/openings/resume' && method === 'PUT') { const reset = await saveResume(await body()); return json({ reset, ...(await openingsPanel()) }); }
+  if (path === '/api/openings/viewed' && method === 'POST') { await markViewed(); return json(await openingsPanel()); }
+  if (path === '/api/openings/watches' && method === 'POST') { await addWatch(await body()); return json(await openingsPanel(), 201); }
+  if ((m = path.match(/^\/api\/openings\/tags\/([^/]+)$/)) && method === 'PUT') { await changeTag(id(m[1]), await body()); return json(await openingsPanel()); }
+  if ((m = path.match(/^\/api\/openings\/watches\/([^/]+)\/read$/)) && method === 'POST') { const r = await readBoards([id(m[1])]); return json({ ...r, ...(await openingsPanel()) }); }
+  if ((m = path.match(/^\/api\/openings\/watches\/([^/]+)\/research$/)) && method === 'POST') {
+    const company = id(m[1]);
+    const first = await researchPrompt(company, 'en');           // an unknown company is refused before the job starts
+    return ndjson(job(async l => (first && researchPrompt(company, l, (await forRoutine('dossier'))?.instructions)), req.signal, { readOnly: true, kind: 'research', about: company, after: async r => { await saveResearch(company, r); } }));
+  }
+  if ((m = path.match(/^\/api\/openings\/watches\/([^/]+)$/))) {
+    if (method === 'PATCH') { await changeWatch(id(m[1]), await body()); return json(await openingsPanel()); }
+    if (method === 'DELETE') { await removeWatch(id(m[1])); return json(await openingsPanel()); }
+  }
+  if ((m = path.match(/^\/api\/openings\/([^/]+)\/([^/]+)(\/apply)?$/))) {
+    if (!m[3] && method === 'PATCH') { await changeOpening(id(m[1]), id(m[2]), await body()); return json(await openingsPanel()); }
+    if (m[3] && method === 'POST') return json({ process: await apply(id(m[1]), id(m[2])), ...(await openingsPanel()) }, 201);
   }
 
   // learn: Tracks of Cards, and the Lesson of a Card
@@ -107,7 +139,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!tr || !card) return missing(tr ? 'error.card_missing' : 'error.track_missing');
     if (method === 'GET') {
       // What the agent wrote is shown as a document of its own, with no way back into Aether: the sandbox gives it an
-      // origin of its own, so a script in it cannot call this API (docs/adr/0016).
+      // origin of its own, so a script in it cannot call this API (docs/adr/0020).
       const file = await lessonFile(tr.id, card.id);
       return file ? new Response(Bun.file(file), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals', 'x-content-type-options': 'nosniff' } }) : missing('error.lesson_missing');
     }
@@ -170,7 +202,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if ((m = path.match(/^\/api\/proposals\/([^/]+)$/)) && method === 'POST') { await decideProposal(id(m[1]), String((await body()).action || '')); return json(await panel()); }
 
   // skills
-  if (path === '/api/skills' && method === 'GET') return json({ skills: await skills(), connections: await connections(), uses: (await uses()).slice(0, 30) });
+  if (path === '/api/skills' && method === 'GET') return json({ skills: await skills(), connections: await connections(), uses: (await uses()).slice(0, 30), routines: (await panel()).routines });
   if (path === '/api/connections/check' && method === 'POST') { await refreshConnections({ wait: true, force: true }); return json({ connections: await connections() }); }
   if (path === '/api/skills' && method === 'POST') return json({ id: await createSkill(await body()) }, 201);
   if ((m = path.match(/^\/api\/skills\/([^/]+)$/)) && method === 'PUT') { await changeSkill(id(m[1]), await body()); return json({ ok: true }); }

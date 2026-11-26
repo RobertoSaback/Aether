@@ -78,11 +78,39 @@ One application to one role at one company, from first contact to its Outcome.
 _Avoid_: interview (that is a Step), application, job
 
 **Step**:
-One stage of a Process, in order (for example screening, technical, code review, final, offer).
+One stage of a Process, in order. The first is "Applied"; then, for example, screening, technical, code review, final, offer.
 _Avoid_: phase, round, stage
 
+**Tag**:
+Primary or secondary, on a Watch: the group a watched company is in, with how often the group is looked at and whether it is researched.
+_Avoid_: label, priority, tier
+
+**Research**:
+What the Agent found about a watched company, kept as a note. A Dossier is for one Process; Research is for a company with or without one.
+_Avoid_: company dossier, profile
+
+**Board**:
+The Processes laid out in columns, one per Step position; a card is dragged to the Step its Process reached.
+_Avoid_: kanban, pipeline, funnel
+
+**Response**:
+What the company answered at some point of a Process, kept as one line with its date.
+_Avoid_: feedback, reply, update
+
+**Watch**:
+A company whose public job board Aether reads on a schedule.
+_Avoid_: monitor, tracker, alert
+
+**Opening**:
+One posting on the job board of a Watch, with its Fit; it becomes a Process when the user applies.
+_Avoid_: opportunity (that was a removed screen), job, vacancy
+
+**Fit**:
+How well an Opening matches the user's résumé and preferences: high, medium or low, with the reason in one sentence.
+_Avoid_: score, match, rating
+
 **Dossier**:
-The preparation material for a Process: articles about the company, a sourced salary range, likely questions and notes.
+The preparation material for a Process: what the company does, what its people wrote, what candidates report, a sourced salary range, likely questions and notes.
 _Avoid_: research, brief, file
 
 **Outcome**:

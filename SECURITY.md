@@ -30,7 +30,9 @@ Each of these is a test in [tests/](tests); the README lists [which claim is tes
   prompt is not a guarantee. This is why Gmail is not wired in.
 - **Other users of the same machine account**, and anything that can already read your home folder.
 - **What leaves the machine.** The agent's work goes to Anthropic through Claude Code, web searches go to the web, and
-  the Planner sends rounded coordinates or a city name to Open-Meteo. Nothing else is sent anywhere.
+  the Planner sends rounded coordinates or a city name to Open-Meteo. For each company you watch, the server asks that
+  company's hiring service (Greenhouse, Ashby or Lever) for its public list of postings: only the board's name is sent,
+  and the address is built from a fixed host, never from text in a note. Nothing else is sent anywhere.
 
 ## Reporting a problem
 

@@ -18,13 +18,19 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
 | Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
 | Calendar on the Planner | A Routine copies the next 14 days of events into a note; the schedule shows them and the Plan works around them |
-| Tests | 174 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
+| Tests | 201 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
 | Careful writes | Every write replaces the file in one step and is refused when the note changed since it was read ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)) |
 | History | In a vault under Git, one commit per job of the Agent, apart from the user's own changes ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)) |
 | Search | A keyword index that ignores accents and capitals: a search row on the home screen, and the matching Notes handed to the Agent with each chat message ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)) |
 | Usage on record | One line per run of the Agent in a note of the month, and a script that sums it up |
 | Retries | A scheduled Routine that fails is tried again after 5 and 15 minutes before giving up for the day |
 | Installer | `scripts/install.sh` writes the service and the launcher for this copy of the repository and can be run again |
+| Openings | Watches, the job boards of three hiring services read by the server, the Fit judged by the Agent, a Routine every three days, and an Opening that becomes a Process ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)) |
+| Responses and the card dropdown | What a company answered, kept with its date on the Process; a dropdown on each card moves it to a Step or an Outcome |
+| Board | The Interviews screen as a Board: Processes in columns from "Applied", dragged as they move on; Openings dragged in; the résumé dropped on the screen; the Dossier under the board, a column per section ([ADR 0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)) |
+| Tags | A watched company is primary, secondary or neither; a Tag sets how often its companies are looked at, whether they are researched and what the research leaves out ([ADR 0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md)) |
+| Skills that guide a Routine | A Skill may name the Routine it guides: its instructions go into the job and the Skills screen shows the Routine beside it |
+| Note reader | A click on a Note opens its text in the Notes panel, which grows wider, taller or over the whole screen; the Notes the Agent read or cited glow in the list as their Layers do in the Prism |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
 
 ## Confirmed by testing
@@ -45,10 +51,23 @@ All of this was run for real against a test Vault during development.
 - **Upwork cannot be opened.** Told to fetch an upwork.com page and example.com, the Agent was denied the first by Claude Code ("WebFetch denied access to domain") and read the second.
 - **The chat sizes.** Each screen was captured in the five sizes; with the chat wide, a scripted pointer over the moved Prism hit the same Layer as before, and a pointer over its old place hit nothing.
 - **Moving between screens.** A scripted browser (`scripts/walk.py`) clicked through the menu while the stand-in agent was answering: one document load for the whole walk, the reply finished on another screen, back and forward worked, and the page raised no error.
+- **Two job boards read for real.** The server read a board on Ashby and one on Greenhouse: the postings came back and were written as cards. Finding a board from a company's name alone was tried on eight companies: six were found, one is on a board whose name is not the company's, and one publishes its openings on a service Aether does not read.
 - **Usage per job** was measured once each; the table is in the [README](README.md#what-was-measured).
 
 ## Not confirmed
 
+- Research on a company written by the real Agent: the request and the keeping of its answer were tested with the stand-in.
+- The "research" Routine running by itself over several days, at the pace a Tag sets.
+- The airport suggestions with a real keyboard and mouse: they were typed and picked by a script in a headless browser.
+- The typical salary on a card taken from a Dossier written by the real Agent: the line it must start the section with is in the prompt, and reading it was tested on a hand-written Dossier. The pay published by postings was read for real on two boards.
+- Dragging a card, an Opening or a file with a real mouse: the drags were scripted in a headless browser, and the résumé went in through the file picker.
+- A real résumé in PDF through the screen (the tests use a small PDF made for them).
+- The real Agent replying in English to a message in Portuguese and ending with the message in English: the rule is in its prompt and the saving was tested with the stand-in.
+- The Fit judged by the real Agent: the prompt and the check of its answer were tested with the stand-in, and no real run was made.
+- The `openings` Routine at its real time, three days apart (the tests set the last run back and call the scheduler's tick).
+- A board on Lever: the format follows its documentation and was not read for real.
+- The two new sections of the Dossier written by the real Agent.
+- The Openings tab, the card dropdown, the Responses and the note reader with a mouse: they were checked with a headless capture and scripted clicks.
 - **Learn with the real Agent.** The screen was built and looked at with the stand-in: the breakdown returned prepared
   data and the Lesson was a file placed by hand. Not run: a real posting read and broken down, a Lesson written by the
   `lesson` skill, how long and how much plan usage a Lesson takes, and whether the scoped write rule is honoured by the
@@ -89,7 +108,9 @@ server acts with the user's own account, has tools that submit proposals and sen
 to rule out continuous monitoring of postings; a daily Routine is exactly that. The Agent is also denied opening any
 page of upwork.com. Postings there reach the user only as links found by a web search.
 
-LinkedIn has no job-search API for individuals, so its path is reading alert e-mails. Skyscanner's MCP and Booking.com's
+LinkedIn has no job-search API for individuals, so its path is reading alert e-mails. The same goes for sites of
+interview reports and salaries: there is no official way for one person to read them, so what is public there reaches
+a Dossier through a web search, as a link ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)). Skyscanner's MCP and Booking.com's
 official MCP are for approved partners only and are out of reach ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)).
 
 ## Next
@@ -101,7 +122,8 @@ official MCP are for approved partners only and are out of reach ([ADR 0008](doc
 4. **Two more Routines**, once a month of the usage note shows what the first three use: links between Notes (as
    Proposals) and a weekly review.
 5. **An undo button** for the last job, on top of the history: today it is `git revert` in the Vault.
-6. **A note reader** on the home screen, so a Layer, or a search result, can be opened without leaving Aether.
+6. **More hiring services** for the Watches (Workable, Personio, a company's own careers page), as the companies a user
+   names call for them.
 7. **Search by meaning**, when searches start missing Notes that say the same thing in other words
    ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
 

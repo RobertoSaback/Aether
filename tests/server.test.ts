@@ -23,7 +23,8 @@ beforeAll(async () => {
   put('Reading list.md', '# Reading list\n\n- [ ] A book\n', V);
   server = Bun.spawn(['bun', 'server/server.ts'], {
     cwd: REPO, stdout: 'pipe', stderr: 'pipe',
-    env: { ...process.env, AETHER_VAULT: relative(REPO, V) + '/', AETHER_PORT: String(PORT), AETHER_NO_ROUTINES: '1', FAKE_CLAUDE_DIR: F },
+    // TZ: bun runs tests in UTC, and the server must agree with them on what day it is (it did not, after 21:00 in Brazil)
+    env: { ...process.env, TZ: 'UTC', AETHER_VAULT: relative(REPO, V) + '/', AETHER_PORT: String(PORT), AETHER_NO_ROUTINES: '1', FAKE_CLAUDE_DIR: F },
   });
   for (let i = 0; i < 80; i++) { try { if ((await fetch(URL_ + '/api/settings')).ok) return; } catch {} await Bun.sleep(50); }
   throw new Error('the server did not start: ' + await new Response(server.stderr as any).text());
@@ -116,6 +117,26 @@ describe('the API', () => {
     expect((await added.json()).tasks.day.map((k: any) => k.text)).toContain('Buy milk');
     expect((await send('DELETE', '/api/planner/blocks/not-a-block')).status).toBe(400);
     expect((await send('POST', '/api/planner/plan/accept', { id: 'gone' })).status).toBe(400);
+  });
+  test('a note is read for the home screen, and nothing outside the notes is', async () => {
+    const r = await (await get('/api/note?id=' + encodeURIComponent('Projects/Site.md'))).json();
+    expect(r).toMatchObject({ id: 'Projects/Site.md', title: 'Site' });
+    expect(r.text).toContain('- [x] Done thing');
+    expect(r.text).not.toContain('type: project');
+    put('.obsidian/secret.md', 'hidden', V); put('plain.txt', 'not a note', V);
+    for (const id of ['../../../etc/passwd', '../vault/Projects/Site.md/../../../fake/reply.md', '.obsidian/secret.md', 'plain.txt', 'Gone.md', ''])
+      expect((await get('/api/note?id=' + encodeURIComponent(id))).status).toBe(404);
+  });
+  test('openings: the list, a response on a process, and a board that is not one is refused', async () => {
+    const o = await (await get('/api/openings')).json();
+    expect(o).toMatchObject({ watches: [], openings: [], sources: ['greenhouse', 'ashby', 'lever'], resume: false });
+    expect((await send('POST', '/api/openings/watches', { company: 'Acme', board: 'http://localhost:1/x' })).status).toBe(400);
+    expect((await send('PATCH', '/api/openings/Acme/1', { state: 'dismissed' })).status).toBe(400);
+    expect((await (await get('/api/notices')).json())).toHaveProperty('openings', 0);
+    const made = await (await send('POST', '/api/processes', { company: 'Acme', role: 'Support' })).json();
+    const back = await (await send('PATCH', `/api/processes/${encodeURIComponent(made.id)}`, { response: 'They wrote back' })).json();
+    expect(back.responses).toEqual([{ when: day(), text: 'They wrote back' }]);
+    expect((await (await get('/api/skills')).json()).routines.map((r: any) => r.id)).toEqual(['openings', 'research', 'calendar', 'dossier', 'brief']);
   });
   test('interviews: create, change, read, and a missing one is a 404', async () => {
     const made = await (await send('POST', '/api/processes', { company: 'Wise', role: 'Engineer' })).json();

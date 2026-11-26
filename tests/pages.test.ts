@@ -98,6 +98,7 @@ describe('the pages hang together', () => {
 });
 
 describe('page code that is plain functions', () => {
+  let board: any;
   let md: (text: string, link?: (title: string) => string | null) => string, markers: (text: string) => [string, string[]], nextMode: (mode: string, press: string) => string, MODES: string[];
   beforeAll(async () => {
     // the modules expect a browser; these three stand in for what they touch while loading
@@ -107,9 +108,28 @@ describe('page code that is plain functions', () => {
     const real = g.fetch; g.fetch = async () => { throw new Error('no server in this test'); };
     ({ md } = await import('../app/assets/common.js') as any);
     ({ markers, nextMode, MODES } = await import('../app/assets/chat.js') as any);
+    board = await import('../app/assets/board.js') as any;
     g.fetch = real;
   });
 
+  test('an airport is found by its code, its city, its name or its country, the busiest first', async () => {
+    const { parse, find } = await import('../app/assets/airport-search.js') as any;
+    const rows = parse(await Bun.file(join(import.meta.dir, '../app/assets/airports.txt')).text());
+    expect(rows.length).toBeGreaterThan(5000);
+    expect(new Set(rows.map((r: any) => r.code)).size).toBe(rows.length);
+    const codes = (q: string, n = 6, names?: any) => find(rows, q, n, names).map((r: any) => r.code);
+    expect(rows.find((r: any) => r.code === 'CWB')).toMatchObject({ city: 'Curitiba', region: 'Paraná', cc: 'BR' });
+    expect(codes('cwb')).toEqual(['CWB']);
+    expect(codes('curitiba')[0]).toBe('CWB');
+    expect(codes('Sao Paulo').slice(0, 2).sort()).toEqual(['CGH', 'GRU']);          // no accent needed
+    expect(codes('guarulhos')).toContain('GRU');                                    // a word of the airport's name
+    expect(codes('heathrow')[0]).toBe('LHR');
+    expect(codes('gr')).toContain('GRU');                                           // a code being typed
+    expect(codes('brasil', 6, (cc: string) => (cc === 'BR' ? ['Brazil', 'Brasil'] : [cc])).length).toBe(6);
+    expect(codes('')).toEqual([]);
+    expect(codes('zzzzqq')).toEqual([]);
+    expect(parse('bad line\nXX|a|b|c|BR|1|2\nABC|Name|City|Region|BR|x|2\nABC|Name|City|Region|BR|1.5|2')).toHaveLength(1);
+  });
   test('what the agent writes cannot inject markup into the page', () => {
     const html = md('<img src=x onerror=alert(1)> **bold** `<b>` [x](javascript:alert(1)) [ok](https://a.b/c?d="e")');
     expect(html).not.toContain('<img');
@@ -129,7 +149,28 @@ describe('page code that is plain functions', () => {
     expect(rest.trim()).toBe('I will check that.');
     expect(Object.fromEntries(new URLSearchParams(found[0]))).toEqual({ origin: 'GRU', destinations: 'LIS,OPO', depart: '2027-03-10', cap: '4500' });
     expect(markers('No marker here, just an e-mail: a@@b.')).toEqual(['No marker here, just an e-mail: a@@b.', []]);
-    expect(markers('@@opportunities: react jobs@@')[1]).toEqual([]);          // the removed screen has no marker any more
+    expect(markers('@@opportunities: react jobs@@')[1]).toEqual([]);
+    expect(markers('Done.\n@@said: Add milk to the list@@')).toEqual(['Done.\n', []]);                // the message in English is for the saved note          // the removed screen has no marker any more
+  });
+  test('the board: a card sits at the first step not done, and a drop marks the steps before it', () => {
+    const steps = (done: number) => ['Applied', 'Screening', 'Technical'].map((name, i) => ({ name, done: i < done, when: '' }));
+    const p = (done: number, outcome = '') => ({ steps: steps(done), current: done < 3 ? done : -1, outcome });
+    expect([p(0), p(1), p(2), p(3)].map(board.columnOf)).toEqual([0, 1, 2, 2]);                 // all done stays in the last column
+    expect(board.columnOf({ steps: [], current: -1 })).toBe(0);
+    expect(board.columnCount([p(0), { steps: Array(8).fill({}) }], ['a', 'b', 'c', 'd', 'e', 'f'])).toBe(8);
+    expect(board.columnCount([], [])).toBe(1);
+    expect(board.dropChange(p(0), 2)).toEqual({ outcome: '', steps: [{ name: 'Applied', done: true, when: '' }, { name: 'Screening', done: true, when: '' }, { name: 'Technical', done: false, when: '' }] });
+    expect(board.dropChange(p(2), 0).steps.map((s: any) => s.done)).toEqual([false, false, false]);   // a card can go back
+    expect(board.dropChange(p(1), 1)).toBeNull();                                                   // dropped where it was
+    expect(board.dropChange(p(1, 'rejected'), 1)).toMatchObject({ outcome: '' });                   // a drop opens an ended process again
+    for (const j of [-1, 3, 1.5, NaN]) expect(board.dropChange(p(0), j)).toBeNull();
+  });
+  test('the openings come best fit first, and a dossier is cut into its sections', () => {
+    const list = [{ fit: 'low', posted: '2026-11-20' }, { fit: 'medium', posted: '2026-11-01' }, { fit: '', posted: '' }, { fit: 'high', posted: '2026-10-01' }, { fit: 'high', posted: '2026-11-10' }];
+    expect([...list].sort(board.byFit).map(o => `${o.fit}:${o.posted}`)).toEqual(['high:2026-11-10', 'high:2026-10-01', 'medium:2026-11-01', ':', 'low:2026-11-20']);
+    expect(board.sections('# Dossier Acme\n\nUpdated today.\n\n## The company\n\n- It sells anvils.\n\n### Detail\n\nMore.\n\n## Empty\n\n## Salary range\nUSD 100k')).toEqual([
+      { title: '', text: 'Updated today.' }, { title: 'The company', text: '- It sells anvils.\n\n### Detail\n\nMore.' }, { title: 'Salary range', text: 'USD 100k' }]);
+    expect(board.sections('')).toEqual([]);
   });
   test('the chat size: wide and tall are independent switches, the whole screen replaces both', () => {
     expect(MODES).toEqual(['', 'w', 't', 'wt', 'f']);

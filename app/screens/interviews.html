@@ -1,8 +1,27 @@
 <!-- The Interviews screen: the panels the router puts on the stage (see assets/router.js). -->
-  <!-- left: the Processes -->
+  <!-- left: the companies watched, the résumé and the Openings that fit it -->
   <section class="panel procs">
-    <h2 data-i18n="int.title">PROCESSES</h2>
-    <button class="new" id="new" data-i18n="int.new">+&nbsp; NEW PROCESS</button>
+    <h2 data-i18n="co.title">COMPANIES</h2>
+    <button class="new" id="w-new" data-i18n="op.watch">+&nbsp; COMPANY</button>
+    <form class="form" id="w-form" autocomplete="off" hidden>
+      <input name="company" data-i18n-placeholder="int.f.company" placeholder="Company" maxlength="60" required>
+      <input name="board" data-i18n-placeholder="op.f.board" placeholder="Address of its job board (optional)" maxlength="200">
+      <label data-i18n="op.f.hint">GREENHOUSE, ASHBY OR LEVER. WITH ONLY THE NAME, AETHER LOOKS FOR IT.</label>
+      <select name="tag"><option value="" data-i18n="co.f.notag">No tag</option><option value="primary" data-i18n="co.f.primary">Primary</option><option value="secondary" data-i18n="co.f.secondary">Secondary</option></select>
+      <label class="ckl"><input type="checkbox" name="noboard"><span data-i18n="co.f.noboard">Its openings are on no such board: follow it for research only</span></label>
+      <div class="duo"><button type="button" class="ghost" id="w-cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="op.f.go">WATCH</button></div>
+    </form>
+    <label class="cv" id="cv" tabindex="0"><input type="file" id="cv-file" accept=".pdf,.md,.markdown,.txt,application/pdf,text/plain,text/markdown" hidden><b id="cv-title"></b><span id="cv-sub"></span></label>
+    <div class="plist olist" id="olist"></div>
+    <!-- below: the watched companies by Tag, and how each Tag is followed -->
+    <div class="tags" id="tags"></div>
+  </section>
+
+  <!-- centre, top: the board. One column per Step, from "Applied"; a card is dragged to the Step it reached -->
+  <section class="panel board" id="board">
+    <h2 data-i18n="bd.title">PROCESSES</h2>
+    <div class="sub" data-i18n="bd.sub">DRAG A CARD TO THE STEP IT REACHED</div>
+    <button class="new" id="new" data-i18n="bd.new">+&nbsp; PROCESS</button>
     <form class="form" id="form" autocomplete="off" hidden>
       <input name="company" data-i18n-placeholder="int.f.company" placeholder="Company" maxlength="60" required>
       <input name="role" data-i18n-placeholder="int.f.role" placeholder="Role" maxlength="80">
@@ -14,35 +33,32 @@
       <input name="link" data-i18n-placeholder="int.f.link" placeholder="Link to the posting (optional)" maxlength="300" type="url">
       <div class="duo"><button type="button" class="ghost" id="cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="common.create">CREATE</button></div>
     </form>
-    <div class="plist" id="plist"></div>
+    <div class="lanes" id="cols"></div>
   </section>
 
-  <!-- centre: the open Process -->
-  <section class="panel proc" id="proc">
-    <h2 id="p-company"></h2>
-    <div class="sub" id="p-role"></div>
-    <div class="state" id="p-state"></div>
-    <div class="meta" id="p-meta"></div>
-    <div class="axis-title" data-i18n="int.axis">PROCESS<br>STEPS</div>
-    <div class="acts" id="p-acts"></div>
-    <div class="ends" id="p-ends"></div>
-    <h3 data-i18n="int.notes">NOTES</h3><span class="saved" id="p-saved"></span>
-    <textarea id="p-notes" data-i18n-placeholder="int.notes.ph" placeholder="Names, impressions, what they asked, what was agreed…" spellcheck="false"></textarea>
-  </section>
-  <div class="blank" id="blank"><b data-i18n="int.blank.title">NO PROCESSES YET</b><span data-i18n="int.blank.text">Every application becomes a Process, with its Steps in order and a prep Dossier put together by the agent.<br>Start with “+ New process”.</span></div>
-
-  <canvas id="halo" class="gl halo"></canvas>
-  <canvas id="glow" class="gl glow"></canvas>
-  <canvas id="prism" class="gl"></canvas>
-  <div class="steps" id="steps"></div>
-
-  <!-- right: the Dossier -->
+  <!-- centre, bottom: the research on the selected application (its Dossier), one column per section -->
   <section class="panel dossier" id="dossier">
-    <h2 data-i18n="dos.title">DOSSIER</h2>
+    <h2 data-i18n="rs.title">DOSSIER</h2>
     <div class="sub" id="d-when"></div>
-    <button class="new" id="d-go"></button>
+    <button class="new" id="d-go" hidden></button>
     <div class="work" id="d-work" hidden></div>
     <div class="doc" id="d-doc"></div>
+  </section>
+
+  <!-- right: the selected application -->
+  <section class="panel proc" id="proc">
+    <div class="pbody" id="pbody">
+      <div class="phead"><b id="p-company"></b><span id="p-role"></span><em class="state" id="p-state"></em></div>
+      <div class="meta" id="p-meta"></div>
+      <h3 data-i18n="int.steps">STEPS</h3>
+      <div class="steps" id="steps"></div>
+      <div class="acts" id="p-acts"></div>
+      <div class="ends" id="p-ends"></div>
+      <h3 class="tabs" id="p-tabs"><a data-tab="resp" class="on" data-i18n="int.resp">RESPONSES</a><a data-tab="notes" data-i18n="int.notes">NOTES</a><span class="saved" id="p-saved"></span></h3>
+      <div class="resp" id="p-resp"><input id="p-resp-in" maxlength="400" data-i18n-placeholder="int.resp.ph" placeholder="What did they answer? Enter saves it with today’s date"><div class="rlist" id="p-resp-list"></div></div>
+      <textarea id="p-notes" hidden data-i18n-placeholder="int.notes.ph" placeholder="Names, impressions, what they asked, what was agreed…" spellcheck="false"></textarea>
+    </div>
+    <div class="pnone" id="p-none" data-i18n="int.pick">Select a card on the board to see its steps, responses and notes.</div>
   </section>
 
   <datalist id="currencies"><option value="BRL"><option value="USD"><option value="EUR"><option value="GBP"><option value="CAD"></datalist>

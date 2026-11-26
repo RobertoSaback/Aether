@@ -8,7 +8,7 @@ import { language, t, Fail } from './i18n.ts';
 
 const FOLDER = join(VAULT, 'Aether', 'Skills');
 const USES = join(FOLDER, 'Uses.md');
-export type Skill = { id: string; name: string; description: string; verbs: string[]; connections: string[]; instructions: string; uses: number; lastUse: string; notes: string[] };
+export type Skill = { id: string; name: string; description: string; verbs: string[]; connections: string[]; routine: string; instructions: string; uses: number; lastUse: string; notes: string[] };
 export type Use = { when: string; skill: string; notes: string[] };
 
 // The candidate connections: none is on yet; the user decides when to connect each one.
@@ -45,7 +45,7 @@ async function read(id: string, all: Use[]): Promise<Skill | null> {
   const m = doc.meta, mine = all.filter(u => u.skill === id);
   const h1 = doc.body.match(/^# (.+)$/m);
   return {
-    id, name: h1 ? h1[1].trim() : id, description: typeof m.description === 'string' ? m.description : '', verbs: list(m.verbs).map(v => v.toUpperCase()).slice(0, 3), connections: list(m.connections),
+    id, name: h1 ? h1[1].trim() : id, description: typeof m.description === 'string' ? m.description : '', verbs: list(m.verbs).map(v => v.toUpperCase()).slice(0, 3), connections: list(m.connections), routine: typeof m.routine === 'string' ? m.routine.toLowerCase() : '',
     instructions: doc.body.replace(/^\s*# .+\n+/, '').trim(), uses: mine.length, lastUse: mine[0]?.when || '', notes: [...new Set(mine.flatMap(u => u.notes))],
   };
 }
@@ -56,13 +56,13 @@ export async function skills(): Promise<Skill[]> {
   const found = (await Promise.all(names.map(n => read(n, all)))).filter(Boolean) as Skill[];
   return found.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name));       // most used first
 }
-async function write(s: Pick<Skill, 'id' | 'name' | 'description' | 'verbs' | 'connections' | 'instructions'>) {
+async function write(s: Pick<Skill, 'id' | 'name' | 'description' | 'verbs' | 'connections' | 'instructions'> & { routine?: string }) {
   await writeDoc(join(FOLDER, s.id + '.md'), `---
 type: skill
 description: ${yaml(s.description)}
 verbs: [${s.verbs.join(', ')}]
 connections: [${s.connections.join(', ')}]
-tags: [aether]
+${s.routine ? `routine: ${s.routine}\n` : ''}tags: [aether]
 ---
 
 # ${s.name}
@@ -85,6 +85,12 @@ export async function changeSkill(id: string, d: any) {
   if ('connections' in d) s.connections = list(d.connections).map(c => c.toLowerCase()).filter(c => CONNECTIONS.some(x => x.id === c));
   if ('instructions' in d) s.instructions = String(d.instructions ?? '').replace(/\r/g, '').replace(/^# /gm, '## ').slice(0, 12000);
   await write(s);
+}
+// A Skill whose header says "routine: openings" guides that Routine: its instructions go into the job, and the Skills
+// screen shows the Routine next to it. Returns '' when no Skill names the Routine.
+export async function forRoutine(routine: string): Promise<{ id: string; instructions: string } | null> {
+  const s = (await skills()).find(x => x.routine === routine);
+  return s ? { id: s.id, instructions: s.instructions } : null;
 }
 // The list that goes into the agent's rules. The rule is mandatory on purpose: with a soft wording the agent answered without opening the file.
 export async function skillsAsText(): Promise<string> {

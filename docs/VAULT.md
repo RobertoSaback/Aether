@@ -19,6 +19,7 @@ user and the agent write.
 │   └── Proposals/               one proposal per file
 ├── Interviews/
 │   └── <Company - Role>/        Process.md, Dossier.md
+├── Openings/                    Watches.md, Resume.md, one <Company>.md per Watch, Research/<Company>.md
 ├── Travel/
 │   ├── Routes.md
 │   └── Queries/                 one query per file
@@ -54,8 +55,8 @@ The title is the front-matter `title`, else the first `# heading`, else the file
 
 The 30 most recently modified notes, except: `Aether/Conversations/`, `Aether/Skills/`, `Aether/Proposals/`,
 `Aether/Planner/`,
-`Aether/Preferences.md`, `Aether/Settings.md`, `Aether/Routines/Routines.md`, `Aether/Routines/Log.md`, `Opportunities/` (left by a screen that was removed)
-and `Travel/`. Hidden folders (`.obsidian`, `.trash`) are ignored.
+`Aether/Preferences.md`, `Aether/Settings.md`, `Aether/Routines/Routines.md`, `Aether/Routines/Log.md`, `Opportunities/` (left by a screen that was removed),
+`Openings/` and `Travel/`. Hidden folders (`.obsidian`, `.trash`) are ignored.
 
 ## Tasks and the Planner
 
@@ -77,7 +78,7 @@ the vault on every request and, to change a Task, rewrites that one line and not
 | `✅ YYYY-MM-DD` | Written when the box is checked on the Planner |
 | `^t-xxxxxx` | An Obsidian block id, added the first time the Task gets a Block or focus time, so both still find it after the text changes |
 
-Checkboxes are not Tasks in `Interviews/` (they are Steps), `Opportunities/`, `Travel/` and `Aether/` outside `Aether/Planner/`.
+Checkboxes are not Tasks in `Interviews/` (they are Steps), `Opportunities/`, `Openings/`, `Travel/` and `Aether/` outside `Aether/Planner/`.
 
 | Note | Sections |
 | --- | --- |
@@ -94,14 +95,18 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 
 | Note | Front matter | Sections and card fields |
 | --- | --- | --- |
-| `Interviews/<id>/Process.md` | `type: process`, `company`, `role`, `country`, `currency`, `mode`, `link`, `outcome`, `created` | `## Steps`: lines `- [x] Name · YYYY-MM-DD HH:MM`. `## Notes`: free text |
+| `Interviews/<id>/Process.md` | `type: process`, `company`, `role`, `country`, `currency`, `mode`, `link`, `salary`, `outcome`, `created` | `## Steps`: lines `- [x] Name · YYYY-MM-DD HH:MM`; a new Process starts with `Applied`, `Screening`, `Technical`, `Code review`, `Final`, `Offer`. `## Responses`: lines `- YYYY-MM-DD · text`, newest first. `## Notes`: free text |
+| `Openings/Watches.md` | | A line `- viewed: <ISO time>` (when the list was last opened), then `## Watches`: one card per company, `source` (`greenhouse`, `ashby`, `lever`), `board` (its name on that service), `state` (`active`/`paused`), `read`, `found`, `error`. A Watch may also have `tag` (`primary` or `secondary`), `review` (`on` or `off`, when it goes against its Tag) and `researched`; one followed for research only has no `source` or `board`. Then `## Tags`: a card for each Tag with `times`, `per` (`week`, `month`), `research` (`yes`/`no`), `leave out` and `focus` |
+| `Openings/Research/<Company>.md` | `type: research`, `company`, `tags: [career]` | `# Research <Company>` and what the Agent found, in `##` sections. Written by the server from the Agent's reply |
+| `Openings/<Company>.md` | `type: openings`, `company` | `## Openings`: one card per posting on the board, titled with the role: `id`, `location`, `team`, `remote` (`yes`/`no`), `link`, `posted`, `salary` (when the board publishes it), `seen`, `fit` (`high`/`medium`/`low`, empty until judged), `why`, `state` (`new`/`dismissed`/`applied`), `process`. Rewritten at each reading of the board: a posting that left it goes, unless the user applied |
+| `Openings/Resume.md` | `tags: [career]` | `# Résumé` and the text of the résumé the Fit is judged against. Written when a file is dropped on the Interviews screen (a PDF goes through `pdftotext`), or by hand |
 | `Travel/Queries/<id>.md` | `type: query`, `origin`, `destinations`, `depart`, `return`, `flexible`, `passengers`, `baggage`, `stops`, `cap`, `currency`, `mode`, `created`, `ran` | `## Links`, `## Overview`: `range`, `low`, `high`, `currency`, `season`, `note`, `source`, `link`. `## References`: `destination`, `price`, `currency`, `trip`, `when`, `airline`, `stops`, `source`, `link`, `seen on`. `## Trip cost`: `destination`, `part` (`stay`/`daily`), `amount`, `currency`, `basis`, `mode`, `source`, `link`, `seen on`. `## Places`: `city`, `lat`, `lon` |
 | `Travel/Routes.md` | | `## Routes`: `id`, `origin`, `destination`, `depart`, `return`, `flexible`, `cap`, `currency`, `state`, `source`, `last price`, `last notice`, `created` |
 | `Aether/Preferences.md` | | `## Work`, `## Travel` and `## Planner`: one `- key: value` line per key listed in [API.md](API.md) |
-| `Aether/Routines/Routines.md` | | `## Routines`: `id`, `enabled` (`yes`/`no`), `time`, `last run` |
+| `Aether/Routines/Routines.md` | | `## Routines`: `id`, `enabled` (`yes`/`no`), `time`, `every` (days between runs), `last run` |
 | `Aether/Routines/Log.md` | | `## Runs`: `routine`, `start`, `duration`, `cost`, `result`, `summary`, `note` |
 | `Aether/Proposals/<id>.md` | `type: proposal`, `target`, `state`, `origin`, `created` | `# Proposal: title`, `## Reason`, `## Append to the end of the note` |
-| `Aether/Skills/<id>.md` | `type: skill`, `description`, `verbs`, `connections` | `# Name`, then the instructions |
+| `Aether/Skills/<id>.md` | `type: skill`, `description`, `verbs`, `connections`, `routine` (optional: the Routine this Skill guides, `openings` or `dossier`) | `# Name`, then the instructions |
 | `Aether/Skills/Uses.md` | | `## Uses`: `when`, `skill`, `notes` (separated by `;`) |
 | `Aether/Conversations/YYYY-MM-DD.md` | `session`, `model` | `## You · HH:MM` and `## Aether · HH:MM` blocks; `<!-- new conversation -->` starts a fresh one |
 
@@ -116,7 +121,7 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | 2026-11-25 09:14 | chat | chat | opus | 18.7 | 0.0630 | ok |
 ```
 
-`kind` is `chat`, `dossier`, `travel`, `cost`, `plan`, `brief` or `calendar`. `mode` is the permission mode. `result` is
+`kind` is `chat`, `dossier`, `travel`, `cost`, `plan`, `brief`, `calendar` or `openings`. `mode` is the permission mode. `result` is
 `ok`, `error` or `stopped`. The cost is what the CLI reports: the USD-equivalent of subscription usage, not a charge.
 `bun scripts/usage.ts` sums the table up.
 

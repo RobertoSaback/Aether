@@ -17,11 +17,17 @@ Hiring process for Senior Frontend Engineer at Wise. The preparation is in [[Int
 
 ## Steps
 
+- [x] Applied · 2026-11-13
 - [x] Screening · 2026-11-18
 - [ ] Technical · 2026-11-26 14:00
 - [ ] Code review
 - [ ] Final
 - [ ] Offer
+
+## Responses
+
+- 2026-11-20 · Hannah wrote back: passed the screening, technical round booked for the 26th
+- 2026-11-14 · Automatic reply: application received
 
 ## Notes
 

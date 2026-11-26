@@ -152,3 +152,5 @@
 .detail .box .when { display: block; }
 .detail .box p.after { margin: 4px 0 0; }
 .seal[hidden] { display: none; }
+.detail .linkbtn.auto { margin: 10px 0 0; cursor: pointer; }
+.kcard .auto { color: var(--red); }
