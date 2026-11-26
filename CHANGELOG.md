@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Every option of a watched company in one place**: its tag, whether the agent reviews it by itself (as the tag
+  says, always, never), research or board reading on the spot, pause, removal. The list marks the companies the
+  agent reviews. A company can be added with its tag, or with no job board at all, and the openings can be filtered
+  by tag.
 - **Tags on watched companies.** Primary or secondary, each with its colour, how many times a week or a month its
   companies are looked at, and whether the agent researches each company then. **Research now** does it on the spot;
   what was found about a company shows under the board

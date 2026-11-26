@@ -7,6 +7,8 @@
       <input name="company" data-i18n-placeholder="int.f.company" placeholder="Company" maxlength="60" required>
       <input name="board" data-i18n-placeholder="op.f.board" placeholder="Address of its job board (optional)" maxlength="200">
       <label data-i18n="op.f.hint">GREENHOUSE, ASHBY OR LEVER. WITH ONLY THE NAME, AETHER LOOKS FOR IT.</label>
+      <select name="tag"><option value="" data-i18n="co.f.notag">No tag</option><option value="primary" data-i18n="co.f.primary">Primary</option><option value="secondary" data-i18n="co.f.secondary">Secondary</option></select>
+      <label class="ckl"><input type="checkbox" name="noboard"><span data-i18n="co.f.noboard">Its openings are on no such board: follow it for research only</span></label>
       <div class="duo"><button type="button" class="ghost" id="w-cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="op.f.go">WATCH</button></div>
     </form>
     <label class="cv" id="cv" tabindex="0"><input type="file" id="cv-file" accept=".pdf,.md,.markdown,.txt,application/pdf,text/plain,text/markdown" hidden><b id="cv-title"></b><span id="cv-sub"></span></label>

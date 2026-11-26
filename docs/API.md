@@ -62,16 +62,17 @@ The agent may end a reply with a marker that the page turns into a button:
 | Route | Purpose |
 | --- | --- |
 | `GET /api/openings` | `{ watches, tags, sections, openings, hidden, waiting, viewed, sources, resume }`. `tags` are the two Tags with their settings and `days` between looks; `sections` are the keys a Tag may leave out. `openings` leaves out the new ones with a low Fit, counted in `hidden`; `waiting` counts the ones not judged yet; `resume` says whether `Openings/Resume.md` exists |
-| `POST /api/openings/watches` | `{ company, board? }` → the same as the GET, `201`. `board` is the address of the company's job board (`https://jobs.ashbyhq.com/<name>`, `https://job-boards.greenhouse.io/<name>`, `https://jobs.lever.co/<name>`) or `service:name`; without it the server looks for a board by the company's name. The board is read at once |
-| `PATCH /api/openings/watches/:company`, `DELETE …` | `{ state }` (`active` or `paused`) or `{ tag }` (`primary`, `secondary` or `""`); deleting stops the reading and leaves the company's note in the vault |
+| `POST /api/openings/watches` | Also takes `tag`, and `noboard: true` for a company followed for research only. `{ company, board? }` → the same as the GET, `201`. `board` is the address of the company's job board (`https://jobs.ashbyhq.com/<name>`, `https://job-boards.greenhouse.io/<name>`, `https://jobs.lever.co/<name>`) or `service:name`; without it the server looks for a board by the company's name. The board is read at once |
+| `PATCH /api/openings/watches/:company`, `DELETE …` | `{ state }` (`active` or `paused`), `{ tag }` (`primary`, `secondary` or `""`) or `{ review }` (`on`, `off`, or `""` to follow the Tag); deleting stops the reading and leaves the company's note in the vault |
 | `PATCH /api/openings/:company/:id` | `{ state }`, `dismissed` or `new` |
 | `POST /api/openings/:company/:id/apply` | The Opening becomes a Process: `{ process, …the same as the GET }`, `201` |
 | `PUT /api/openings/resume` | `{ name, text }` for a `.md` or `.txt` file, `{ name, data }` (base64) for a `.pdf` → `{ reset, …the same as the GET }`. Saves `Openings/Resume.md`; `reset` is how many Openings lost their Fit to be judged again. `400` for another kind of file, a PDF with no text or a text too short |
 | `PUT /api/openings/tags/:tag` | `:tag` is `primary` or `secondary`; `{ times, per, research, skip, focus }`, any of them: `times` 1 to 7, `per` `week` or `month`, `skip` a list of section keys → the same as the GET |
+| `POST /api/openings/watches/:company/read` | Reads that company's board now → `{ read, fresh, failed, …the same as the GET }` |
 | `POST /api/openings/watches/:company/research` | The Agent researches the company, in read-only mode; a stream of events like the Dossier's. The server writes `Openings/Research/<Company>.md` from the reply |
 | `POST /api/openings/viewed` | Records that the list was opened, which clears the menu dot |
 
-**Watch**: `{ company, source, board, state, tag, read, found, error, page, researched, research }`; `research` is the text of its research note, or `null`. **Opening**: `{ company, id, title, location, team, remote, link, posted, salary, seen, fit, why, state, process }`; `fit` is `high`, `medium`, `low` or `""` (not judged yet).
+**Watch**: `{ company, source, board, state, tag, review, reviewed, read, nextRead, found, error, page, researched, nextResearch, research }`; `reviewed` says whether the Agent researches it by itself; a Watch with no board has `source` `""`; `research` is the text of its research note, or `null`. **Opening**: `{ company, id, title, location, team, remote, link, posted, salary, seen, fit, why, state, process }`; `fit` is `high`, `medium`, `low` or `""` (not judged yet).
 Reading the boards and judging what is new is the `openings` Routine: `POST /api/routines/openings/run`.
 
 ## Preferences

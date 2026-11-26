@@ -232,8 +232,26 @@ describe('the fit', () => {
     expect(d).toContain('## Likely questions');
     expect(d).not.toContain('## Salary range');
     expect(dossierPrompt(proc, 'en')).toContain('## Salary range');
-    await changeWatch('Acme', { tag: '' });
+    // a company's own setting wins over its tag's, both ways
+    expect((await panel()).watches[0]).toMatchObject({ reviewed: true, review: '' });
+    await changeWatch('Acme', { review: 'off' });
+    expect((await panel()).watches[0]).toMatchObject({ reviewed: false, nextResearch: '' });
+    expect((await researchPlan(false)).companies).toEqual([]);
+    expect((await researchPlan(true)).companies).toEqual([]);
+    expect(await failure(() => changeWatch('Acme', { review: 'maybe' }))).toBe('error.state');
+    await changeWatch('Acme', { tag: '', review: 'on' });
+    expect(await researchPlan(false)).toEqual({ tagged: 1, boards: [], companies: ['Acme'] });   // no tag, reviewed all the same
+    await changeWatch('Acme', { review: '' });
     expect((await researchPlan(true)).tagged).toBe(0);
+    // a company on no board Aether reads is followed for research only, and no address is asked for it
+    asked = [];
+    const w = await addWatch({ company: 'Orbit', noboard: true, tag: 'primary' });
+    expect(w).toMatchObject({ company: 'Orbit', source: '', board: '', tag: 'primary', page: '' });
+    expect(asked).toEqual([]);
+    expect(await readBoards(['Orbit'])).toEqual({ read: 0, fresh: 0, failed: [] });
+    expect(await researchPlan(true)).toEqual({ tagged: 1, boards: [], companies: ['Orbit'] });
+    expect(await researchPrompt('Orbit', 'en')).toContain('Its job board: (unknown)');
+    expect(await failure(() => addWatch({ company: 'Other', noboard: true, tag: 'best' }))).toBe('error.tag');
     expect(read('Openings/Watches.md')).toContain('### primary');                 // the tag keeps its settings
   });
   test('an opening applied to becomes a Process with its link, and cannot be applied to twice', async () => {

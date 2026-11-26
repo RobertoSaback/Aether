@@ -101,8 +101,9 @@ async function findBoard(company: string) {
 }
 
 /* ---------------- Watches: the companies, in one note ---------------- */
-export type Watch = { company: string; source: string; board: string; state: string; read: string; found: number; error: string; page: string; tag: string; researched: string };
-const W_ORDER = ['source', 'board', 'state', 'tag', 'read', 'found', 'error', 'researched'];
+export type Watch = { company: string; source: string; board: string; state: string; read: string; found: number; error: string; page: string; tag: string; researched: string; review: string };
+// review: whether the agent researches this company by itself. '' follows the Tag, 'on' always, 'off' never.
+const W_ORDER = ['source', 'board', 'state', 'tag', 'review', 'read', 'found', 'error', 'researched'];
 // A Tag groups the companies the user follows most closely (primary) or less (secondary), and says how they are followed:
 // how often their boards are read, whether the agent researches each company then, and what that research leaves out.
 export const TAGS = ['primary', 'secondary'];
@@ -113,6 +114,10 @@ const ruleOf = (tag: string, f: Record<string, string> = {}): TagRule => {
   return { tag, times: Number.isInteger(times) && times >= 1 && times <= 7 ? times : 1, per: f['per'] === 'month' ? 'month' : 'week', research: f['research'] === 'yes',
     skip: (f['leave out'] || '').split(',').map(x => x.trim()).filter(x => SECTIONS.includes(x)), focus: f['focus'] || '' };
 };
+// The rule a company goes by: its Tag's, or once a week for a company with no Tag that the agent reviews all the same.
+const ruleFor = (w: Watch, rules: TagRule[]) => rules.find(r => r.tag === w.tag) || ruleOf('');
+// whether the agent researches this company by itself: the company's own setting, or else its Tag's
+const reviewed = (w: Watch, rules: TagRule[]) => w.state === 'active' && (w.review === 'on' || (w.review !== 'off' && !!w.tag && ruleFor(w, rules).research));
 // how many days pass between two looks at a company of this Tag
 export const daysBetween = (r: TagRule) => (r.per === 'month' ? 30 : 7) / r.times;
 
@@ -120,7 +125,7 @@ async function watchDoc() {
   const doc = await readDoc(WATCHES);
   const list: Watch[] = (doc ? cards(section(doc.body, 'Watches')) : []).map(c => {
     const source = c.fields['source'] || '', board = c.fields['board'] || '';
-    return { company: c.title, source, board, state: c.fields['state'] === 'paused' ? 'paused' : 'active', read: c.fields['read'] || '', found: Number(c.fields['found']) || 0, error: c.fields['error'] || '', page: SOURCES[source] && validSlug(board) ? SOURCES[source].page(board) : '', tag: TAGS.includes(c.fields['tag']) ? c.fields['tag'] : '', researched: c.fields['researched'] || '' };
+    return { company: c.title, source, board, state: c.fields['state'] === 'paused' ? 'paused' : 'active', read: c.fields['read'] || '', found: Number(c.fields['found']) || 0, error: c.fields['error'] || '', page: SOURCES[source] && validSlug(board) ? SOURCES[source].page(board) : '', tag: TAGS.includes(c.fields['tag']) ? c.fields['tag'] : '', researched: c.fields['researched'] || '', review: ['on', 'off'].includes(c.fields['review']) ? c.fields['review'] : '' };
   }).filter(w => w.company && fileName(w.company) === w.company);
   const set = doc ? cards(section(doc.body, 'Tags')) : [];
   const rules = TAGS.map(tag => ruleOf(tag, set.find(c => c.title.toLowerCase() === tag)?.fields));
@@ -140,7 +145,7 @@ ${writeFields({ viewed }, ['viewed'])}
 
 ## Watches
 
-${list.map(w => writeCard({ title: w.company, fields: { source: w.source, board: w.board, state: w.state, tag: w.tag, read: w.read, found: String(w.found), error: w.error, researched: w.researched } }, W_ORDER)).join('\n')}
+${list.map(w => writeCard({ title: w.company, fields: { source: w.source, board: w.board, state: w.state, tag: w.tag, review: w.review, read: w.read, found: String(w.found), error: w.error, researched: w.researched } }, W_ORDER)).join('\n')}
 ## Tags
 
 ${rules.map(r => writeCard({ title: r.tag, fields: { times: String(r.times), per: r.per, research: r.research ? 'yes' : 'no', 'leave out': r.skip.join(', '), focus: r.focus } }, T_ORDER)).join('\n')}`);
@@ -153,11 +158,13 @@ export async function addWatch(d: any): Promise<Watch> {
   const { list, viewed, rules } = await watchDoc();
   if (list.some(w => same(w.company, company))) throw new Fail('error.watch_exists');
   if (list.length >= 40) throw new Fail('error.watches_full');
-  const given = one(d?.board) ? boardOf(one(d.board)) : null;
-  if (one(d?.board) && !given) throw new Fail('error.board');
-  const found = given ? { ...given, ...(await ask(given.source, given.slug)) } : await findBoard(company);
-  const w: Watch = { company, source: found.source, board: found.slug, state: 'active', read: new Date().toISOString(), found: found.postings.length, error: '', page: SOURCES[found.source].page(found.slug), tag: '', researched: '' };
-  await keep(w.company, found.postings);
+  // a company whose openings are on no board Aether reads can still be followed: the agent researches it, nothing is listed
+  const none = !!d?.noboard, given = !none && one(d?.board) ? boardOf(one(d.board)) : null;
+  if (!none && one(d?.board) && !given) throw new Fail('error.board');
+  if (one(d?.tag) && !TAGS.includes(one(d.tag))) throw new Fail('error.tag');
+  const found = none ? null : given ? { ...given, ...(await ask(given.source, given.slug)) } : await findBoard(company);
+  const w: Watch = { company, source: found?.source || '', board: found?.slug || '', state: 'active', read: found ? new Date().toISOString() : '', found: found?.postings.length || 0, error: '', page: found ? SOURCES[found.source].page(found.slug) : '', tag: one(d?.tag), researched: '', review: '' };
+  if (found) await keep(w.company, found.postings);
   await writeWatches([...list, w], viewed, rules);
   return w;
 }
@@ -166,6 +173,7 @@ export async function changeWatch(company: string, d: any) {
   if (!w) throw new Fail('error.watch_missing');
   if ('state' in d) { if (!['active', 'paused'].includes(one(d.state))) throw new Fail('error.state'); w.state = one(d.state); }
   if ('tag' in d) { if (one(d.tag) && !TAGS.includes(one(d.tag))) throw new Fail('error.tag'); w.tag = one(d.tag); }
+  if ('review' in d) { if (!['', 'on', 'off'].includes(one(d.review))) throw new Fail('error.state'); w.review = one(d.review); }
   await writeWatches(list, viewed, rules);
 }
 // Removing a Watch stops the reading; the note with its Openings stays in the vault, like every note.
@@ -251,7 +259,8 @@ export async function news(): Promise<Opening[]> {
 }
 export async function panel() {
   const all = await openings(), { list, viewed, rules } = await watchDoc();
-  const watched = await Promise.all(list.map(async w => ({ ...w, research: await load(researchOf(w.company)).then(raw => (raw === null ? null : split(raw).body.trim())) })));
+  const after = (iso: string, days: number) => (iso ? new Date(new Date(iso).getTime() + days * 864e5).toISOString() : new Date().toISOString());
+  const watched = await Promise.all(list.map(async w => ({ ...w, reviewed: reviewed(w, rules), nextRead: w.state === 'active' && w.source ? after(w.read, w.tag ? daysBetween(ruleFor(w, rules)) : 3) : '', nextResearch: reviewed(w, rules) ? after(w.researched, daysBetween(ruleFor(w, rules))) : '', research: await load(researchOf(w.company)).then(raw => (raw === null ? null : split(raw).body.trim())) })));
   return { watches: watched, tags: rules.map(r => ({ ...r, days: daysBetween(r) })), sections: SECTIONS.filter(k => k !== 'preparation'), openings: all.filter(o => o.fit !== 'low' || o.state !== 'new'), hidden: all.filter(o => o.fit === 'low' && o.state === 'new').length, waiting: all.filter(o => !o.fit).length, viewed, sources: Object.keys(SOURCES), resume: (await load(RESUME)) !== null };
 }
 
@@ -295,7 +304,7 @@ export async function readBoards(only?: string[]): Promise<{ read: number; fresh
   const { list, viewed, rules } = await watchDoc();
   let done = 0, fresh = 0; const failed: string[] = [];
   for (const w of list) {
-    if (w.state !== 'active' || (only ? !only.includes(w.company) : w.read && !w.error && Date.now() - new Date(w.read).getTime() < FRESH_MS)) continue;
+    if (w.state !== 'active' || !w.source || (only ? !only.includes(w.company) : w.read && !w.error && Date.now() - new Date(w.read).getTime() < FRESH_MS)) continue;
     try {
       const r = await ask(w.source, w.board);
       fresh += await keep(w.company, r.postings);
@@ -314,12 +323,12 @@ const due = (last: string, r: TagRule) => !last || Date.now() - new Date(last).g
 // What a run of the research Routine does. By hand: every tagged board, and the research of every primary company (and
 // of the secondary ones when their Tag asks for research). Alone: only what its Tag says is due.
 export async function researchPlan(byHand: boolean): Promise<{ tagged: number; boards: string[]; companies: string[] }> {
-  const { list, rules } = await watchDoc(), rule = (w: Watch) => rules.find(r => r.tag === w.tag)!;
-  const tagged = list.filter(w => w.state === 'active' && w.tag);
+  const { list, rules } = await watchDoc(), rule = (w: Watch) => ruleFor(w, rules);
+  const followed = list.filter(w => w.state === 'active' && (w.tag || w.review === 'on'));
   return {
-    tagged: tagged.length,
-    boards: tagged.filter(w => byHand || due(w.read, rule(w))).map(w => w.company),
-    companies: tagged.filter(w => (byHand ? w.tag === 'primary' || rule(w).research : rule(w).research && due(w.researched, rule(w)))).map(w => w.company),
+    tagged: followed.length,
+    boards: followed.filter(w => w.source && w.tag && (byHand || due(w.read, rule(w)))).map(w => w.company),
+    companies: followed.filter(w => (byHand ? w.review !== 'off' && (w.tag === 'primary' || reviewed(w, rules)) : reviewed(w, rules) && due(w.researched, rule(w)))).map(w => w.company),
   };
 }
 const R_PARTS: [string, string][] = [

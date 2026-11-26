@@ -13,6 +13,10 @@ wants to know a company before applying to it.
   it reads every tagged board and researches every primary company now.
 - **The research on a company is a note, `Openings/Research/<Company>.md`, written by the server.** The Agent runs in
   read-only mode and answers with the document; the server keeps it only when it has the shape that was asked for.
+- **A company can go against its Tag.** Each Watch says whether the Agent researches it by itself: as its Tag says,
+  always, or never. The screen marks the companies the Agent reviews, and says how many of the total they are.
+- **A company on no board Aether reads can still be a Watch**, followed for research only: nothing is listed for it
+  and no address is asked.
 - **The parts a Tag leaves out are also left out of the Dossier** of a Process at a company with that Tag.
 
 ## Considered options

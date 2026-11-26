@@ -306,7 +306,8 @@ function drawOpenings() {
     olist.append(r);
   });
   if (O.waiting) olist.append(el('div', 'note', esc(tn('op.towait', O.waiting))));
-  const shown = O.openings.filter(o => showAll || (o.state === 'new' && o.fit !== 'low')).sort(byFit);
+  const shown = O.openings.filter(o => (showAll || (o.state === 'new' && o.fit !== 'low')) && (tagFilter === null || tagOf(o.company) === tagFilter)).sort(byFit);
+  if (tagFilter !== null) olist.append(el('div', 'bar', `<span>${esc(t('tg.filter.on', { tag: t('tg.' + (tagFilter || 'none')) }))}</span>`));
   shown.forEach(o => {
     const where = [o.location, o.remote && !/remote/i.test(o.location) ? t('mode.remote') : '', o.team].filter(Boolean).join(' · ');
     const c = el('div', `pcard ocard${fresh(o) ? ' fresh' : ''}${o.state !== 'new' ? ' off' : ''}${tagOf(o.company) ? ' tg-' + tagOf(o.company) : ''}`,
@@ -355,7 +356,7 @@ $('#w-cancel').addEventListener('click', () => { wForm.hidden = true; });
 wForm.addEventListener('submit', async e => {
   e.preventDefault();
   const go = $('.solid', wForm); go.disabled = true;
-  try { setOpenings(await api('openings/watches', 'POST', Object.fromEntries(new FormData(wForm)))); wForm.reset(); wForm.hidden = true; showWatches = true; drawOpenings(); }
+  try { setOpenings(await api('openings/watches', 'POST', { company: wForm.company.value, board: wForm.board.value, tag: wForm.tag.value, noboard: wForm.noboard.checked })); wForm.reset(); wForm.hidden = true; drawOpenings(); }
   catch (err) { alert(err.message); }
   go.disabled = false;
 });
@@ -363,19 +364,41 @@ wForm.addEventListener('submit', async e => {
 /* ---------------- the watched companies by Tag, and how each Tag is followed ---------------- */
 const tagsEl = $('#tags');
 let tagEdit = '', researching = false;
+let coCard = '';                                                // the company whose options are open
+let tagFilter = null;                                           // show only the Openings of one Tag ('' = the ones with no Tag)
 const NEXT_TAG = { '': 'primary', primary: 'secondary', secondary: '' };
 function drawTags() {
   if (!O) return;
-  tagsEl.classList.toggle('edit', !!tagEdit);
-  if (tagEdit) return;                                           // its form is open: do not draw over what is being typed
+  tagsEl.classList.toggle('edit', !!tagEdit || !!coCard);
+  if (tagEdit) return;
+  if (coCard) return drawCoCard();                                           // its form is open: do not draw over what is being typed
   const how = r => tn(r.per === 'week' ? 'tg.week' : 'tg.month', r.times) + (r.research ? ' · ' + t('tg.research.on') : '');
-  const chip = w => `<span class="chip ${w.tag || 'untagged'}${w.state === 'paused' ? ' paused' : ''}${selCo === w.company ? ' on' : ''}" data-co="${esc(w.company)}"><button class="dot" data-a="tag" title="${esc(t('tg.cycle'))}"></button><button class="nm" data-a="see" title="${esc(t('tg.see'))}">${esc(w.company)}</button></span>`;
+  const chip = w => `<span class="chip ${w.tag || 'untagged'}${w.state === 'paused' ? ' paused' : ''}${selCo === w.company ? ' on' : ''}${w.reviewed ? ' rev' : ''}" data-co="${esc(w.company)}" title="${esc(t(w.state === 'paused' ? 'co.s.paused' : w.reviewed ? 'co.s.reviewed' : 'co.s.notreviewed'))}"><button class="dot" data-a="tag" title="${esc(t('tg.cycle'))}"></button><button class="nm" data-a="see">${esc(w.company)}</button>${w.reviewed ? '<em>⟳</em>' : ''}</span>`;
   const group = k => {
     const ws = O.watches.filter(w => (w.tag || '') === k), r = O.tags.find(x => x.tag === k);
-    return `<div class="tg ${k || 'untagged'}"><div class="th"><b>${t('tg.' + (k || 'none'))}</b><span>${r ? esc(how(r)) : t('tg.none.how')}</span>${r ? `<button data-set="${k}">${t('tg.set')}</button>` : ''}</div><div class="chips">${ws.map(chip).join('') || `<i>${t('tg.empty')}</i>`}</div></div>`;
+    return `<div class="tg ${k || 'untagged'}"><div class="th"><button class="tf${tagFilter === k ? ' on' : ''}" data-f="${k || 'none'}" title="${esc(t('tg.filter'))}">${t('tg.' + (k || 'none'))}</button><span>${r ? esc(how(r)) : t('tg.none.how')}</span>${r ? `<button data-set="${k}">${t('tg.set')}</button>` : ''}</div><div class="chips">${ws.map(chip).join('') || `<i>${t('tg.empty')}</i>`}</div></div>`;
   };
   const any = O.watches.some(w => w.tag && w.state === 'active');
-  tagsEl.innerHTML = `<div class="tt"><b>${t('tg.title')}</b><button data-a="run" title="${esc(t('tg.run.tip'))}"${researching || !any ? ' disabled' : ''}>${t(researching ? 'tg.running' : 'tg.run')}</button></div>${O.watches.length ? ['primary', 'secondary', ''].map(group).join('') : `<div class="tnote">${t('tg.nowatch')}</div>`}`;
+  const revs = O.watches.filter(w => w.reviewed).length;
+  tagsEl.innerHTML = `<div class="tt"><b>${t('tg.title')}</b><button data-a="add">${t('co.add')}</button><button data-a="run" title="${esc(t('tg.run.tip'))}"${researching || !any ? ' disabled' : ''}>${t(researching ? 'tg.running' : 'tg.run')}</button></div>${O.watches.length ? `<div class="trev">${esc(t('co.count', { n: revs, total: O.watches.length }))}</div>` + ['primary', 'secondary', ''].map(group).join('') : `<div class="tnote">${t('tg.nowatch')}</div>`}`;
+}
+// One company: where it stands and everything that can be done with it.
+function drawCoCard() {
+  const w = O.watches.find(x => x.company === coCard);
+  if (!w) { coCard = ''; return drawTags(); }
+  tagsEl.classList.add('edit');
+  const seg = (name, now, opts) => `<div class="seg" data-seg="${name}">${opts.map(([v, text]) => `<button data-v="${v}" class="${now === v ? 'on' : ''}">${text}</button>`).join('')}</div>`;
+  const rule = O.tags.find(r => r.tag === w.tag);
+  const lines = [
+    w.source ? `${esc(w.source)} · ${esc(tn('op.w.found', w.found))}${w.error ? ` · <span class="err">${t('op.w.error')}</span>` : ''}${w.page ? ` · <a href="${esc(w.page)}" target="_blank" rel="noopener noreferrer">${t('co.board')} ↗</a>` : ''}` : t('co.noboard'),
+    w.source ? `${t('co.read', { date: w.read ? stamp(w.read) : '—' })}${w.nextRead ? ' · ' + t('co.next', { date: showDay(w.nextRead.slice(0, 10)) }) : ''}` : '',
+    `${t(w.researched ? 'co.researched' : 'co.researched.never', { date: w.researched ? stamp(w.researched) : '' })}${w.nextResearch ? ' · ' + t('co.next', { date: showDay(w.nextResearch.slice(0, 10)) }) : ''}`,
+  ].filter(Boolean);
+  tagsEl.innerHTML = `<div class="cocard ${w.tag}"><div class="tt"><b>${esc(w.company.toUpperCase())}</b><button data-a="close">${t('common.close')}</button></div>
+    <div class="cl">${lines.join('<br>')}</div>
+    <small>${t('co.tag')}</small>${seg('tag', w.tag, [['primary', t('tg.primary')], ['secondary', t('tg.secondary')], ['', t('tg.none')]])}
+    <small>${t('co.review')} · ${t(w.reviewed ? 'co.review.yes' : 'co.review.no')}</small>${seg('review', w.review, [['', t(rule?.research ? 'co.review.tag.on' : 'co.review.tag.off')], ['on', t('co.review.on')], ['off', t('co.review.off')]])}
+    <div class="acts3"><button data-a="co-research"${working ? ' disabled' : ''}>${t('co.do.research')}</button>${w.source ? `<button data-a="co-read">${t('co.do.read')}</button>` : ''}<button data-a="co-pause">${t(w.state === 'paused' ? 'co.do.resume' : 'co.do.pause')}</button><button data-a="co-remove" class="bad">${t('co.do.remove')}</button></div></div>`;
 }
 function drawTagForm() {
   const r = O.tags.find(x => x.tag === tagEdit);
@@ -401,8 +424,22 @@ tagsEl.addEventListener('click', async e => {
   if (b.dataset.set) { tagEdit = b.dataset.set; return drawTagForm(); }
   if (b.dataset.a === 'cancel') { tagEdit = ''; return drawTags(); }
   if (b.dataset.a === 'run') return researchAll();
+  if (b.dataset.a === 'add') { wForm.hidden = false; return wForm.company.focus(); }
+  if (b.dataset.f) { const k = b.dataset.f === 'none' ? '' : b.dataset.f; tagFilter = tagFilter === k ? null : k; return drawOpenings(); }
+  if (coCard) {
+    const company = coCard, path = 'openings/watches/' + encodeURIComponent(company), a = b.dataset.a, seg = b.closest('.seg')?.dataset.seg;
+    try {
+      if (a === 'close') { coCard = ''; return drawTags(); }
+      if (seg) return setOpenings(await api(path, 'PATCH', { [seg]: b.dataset.v }));
+      if (a === 'co-pause') return setOpenings(await api(path, 'PATCH', { state: O.watches.find(w => w.company === company)?.state === 'paused' ? 'active' : 'paused' }));
+      if (a === 'co-read') { b.disabled = true; return setOpenings(await api(path + '/read', 'POST', {})); }
+      if (a === 'co-remove') { if (!confirm(t('op.w.confirm', { company }))) return; coCard = ''; if (selCo === company) selCo = ''; setOpenings(await api(path, 'DELETE')); return drawDossier(); }
+      if (a === 'co-research') { selCo = company; drawDossier(); return goBtn.click(); }
+    } catch (err) { alert(err.message); }
+    return;
+  }
   const company = b.closest('.chip')?.dataset.co; if (!company) return;
-  if (b.dataset.a === 'see') { selCo = selCo === company ? '' : company; if (!working) { work.hidden = true; work.innerHTML = ''; } drawTags(); return drawDossier(); }
+  if (b.dataset.a === 'see') { selCo = coCard = company; if (!working) { work.hidden = true; work.innerHTML = ''; } drawTags(); return drawDossier(); }
   if (b.dataset.a === 'tag') { try { setOpenings(await api('openings/watches/' + encodeURIComponent(company), 'PATCH', { tag: NEXT_TAG[tagOf(company)] })); } catch (err) { alert(err.message); } }
 });
 tagsEl.addEventListener('submit', async e => {
@@ -470,7 +507,7 @@ goBtn.addEventListener('click', async () => {
 async function open(id) {
   if (noteTimer) await flushNotes();
   cur = list.find(p => p.id === id) || list[0] || null;
-  if (selCo) { selCo = ''; drawTags(); }
+  if (selCo || coCard) { selCo = coCard = ''; drawTags(); }
   if (!working) { work.hidden = true; work.innerHTML = ''; }
   savedEl.textContent = '';
   drawBoard();

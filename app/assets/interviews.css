@@ -346,3 +346,26 @@ input[type="datetime-local"] { color-scheme: dark; }
 .tagset .duo .solid { background: var(--cream); color: #111; border-color: var(--cream); }
 .ocard.tg-primary { border-left: 2px solid var(--tag-1); } .ocard.tg-secondary { border-left: 2px solid var(--tag-2); }
 .ocard.tg-primary .c { color: var(--tag-1); } .ocard.tg-secondary .c { color: var(--tag-2); }
+
+/* one company's options, the mark of the ones the agent reviews, and the extras of the form that adds a company */
+.tags .tt button + button { margin-left: 6px; }
+.tags .trev { margin: -2px 0 8px; font-family: var(--label); font-size: 7.5px; letter-spacing: .12em; color: var(--dim); }
+.tags .th .tf { border: 0; padding: 0; height: auto; font-weight: 500; font-size: 7.5px; letter-spacing: .12em; color: var(--text); }
+.tags .tg.primary .th .tf { color: var(--tag-1); } .tags .tg.secondary .th .tf { color: var(--tag-2); }
+.tags .th .tf.on { text-decoration: underline; text-underline-offset: 3px; }
+.tags .chip em { font-style: normal; font-size: 10px; line-height: 19px; margin: 0 7px 0 -4px; color: var(--cream); }
+.tags .chip:not(.rev) .nm { color: var(--text); }
+.cocard .cl { font-size: 11px; line-height: 16px; color: var(--text); margin-bottom: 8px; }
+.cocard .cl a { color: var(--cream); } .cocard .cl .err { color: var(--red); }
+.cocard.primary .tt b { color: var(--tag-1); } .cocard.secondary .tt b { color: var(--tag-2); }
+.cocard small { display: block; margin-bottom: 5px; font-family: var(--label); font-size: 7.5px; letter-spacing: .14em; color: var(--dim); }
+.cocard .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin-bottom: 9px; border: 1px solid var(--line-soft); border-radius: 4px; overflow: hidden; }
+.cocard .seg button { height: 22px; font-family: var(--label); font-size: 7.5px; letter-spacing: .1em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.cocard .seg button + button { border-left: 1px solid var(--line-soft); }
+.cocard .seg button.on { background: var(--cream); color: #111; }
+.cocard .acts3 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.cocard .acts3 button { height: 24px; border: 1px solid var(--line); border-radius: 4px; font-family: var(--label); font-size: 7.5px; letter-spacing: .12em; color: var(--cream); }
+.cocard .acts3 button:hover:not(:disabled) { border-color: var(--cream); } .cocard .acts3 button:disabled { opacity: .4; }
+.cocard .acts3 .bad { color: var(--dim); border-style: dashed; } .cocard .acts3 .bad:hover { color: var(--red); border-color: var(--red) !important; }
+.iv .procs .form .ckl { display: flex; align-items: center; gap: 7px; font-family: inherit; font-size: 11px; letter-spacing: 0; line-height: 14px; color: var(--text); text-transform: none; cursor: pointer; }
+.iv .procs .form .ckl input { width: auto; height: auto; margin: 0; accent-color: var(--cream); }
