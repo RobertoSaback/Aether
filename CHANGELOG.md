@@ -6,6 +6,13 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **A project idea in the Dossier.** A new section suggests one project to build for the role: a smaller version of
+  what the company itself builds, sized for one person with AI tools in two to six weeks, covering the requirements
+  of the posting, with milestones, the hard part and how to show it.
+- **Cards can be stored and moved to another track.** A Card put away leaves the board and the count and waits in a
+  STORED drawer at the foot of its Track; a Card dragged to another Track (or sent there from its sheet) takes its
+  tick and its Lesson along. Editing, reordering and deleting were already there; their buttons are now always
+  visible on the Card.
 - **A posting link becomes a Process.** A bar on the Processes board takes the link of a job posting: one on
   Greenhouse, Ashby or Lever is read from the board at once, any other page is read by the agent. Learn asks, each
   time a link starts a Track, whether to add it to the Interviews board too, and a Track made from a link has a
