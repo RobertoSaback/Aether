@@ -3,7 +3,8 @@ import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { VAULT, state, createNote, split, titleOf } from './vault.ts';
-import { conversation, newConversation, ask, job, jsonFromReply, MODELS } from './agent.ts';
+import { conversation, newConversation, ask, job, turns, jsonFromReply, MODELS } from './agent.ts';
+import { makeVideo, cardFile } from './video.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
 import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed, postingAt } from './openings.ts';
@@ -146,6 +147,28 @@ async function api(req: Request, url: URL): Promise<Response> {
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/breakdown$/)) && method === 'POST') {
     const tid = id(m[1]), tr = await track(tid), d = await body();
     return tr ? ndjson(job(l => breakdownPrompt(tr, l, String(d.source ?? '')), req.signal, { readOnly: true, kind: 'breakdown', about: tr.title, after: async r => receiveBreakdown(tid, jsonFromReply(r)) })) : missing('error.track_missing');
+  }
+  // A file of a Card's folder, by one of four names: the Lesson and the video page link to each other and to the film
+  // with plain relative addresses. The two pages are documents the agent wrote: sandboxed, as below (docs/adr/0020).
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/(lesson\.html|video\.html|video\.mp4|poster\.jpg)$/)) && method === 'GET') {
+    const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2])), f = card ? await cardFile(tr!.id, card.id, m[3]) : null;
+    if (!f) return missing(m[3].startsWith('video') || m[3] === 'poster.jpg' ? 'error.video_missing' : 'error.lesson_missing');
+    const head: Record<string, string> = { 'content-type': f.type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
+    if (f.type.startsWith('text/html')) head['content-security-policy'] = 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals';
+    const whole = Bun.file(f.path), size = whole.size, range = (req.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
+    if (!range || (!range[1] && !range[2])) return new Response(whole, { headers: { ...head, 'accept-ranges': 'bytes' } });
+    // a film is asked for in pieces, so that it can be played from any point
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2])), end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    return new Response(whole.slice(start, end + 1), { status: 206, headers: { ...head, 'accept-ranges': 'bytes', 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) } });
+  }
+  // The video of a Card: several turns of the agent, writing only in the Card's folder, with the skill's programs run by
+  // the server between them (docs/adr/0024).
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/video$/)) && method === 'POST') {
+    const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2]));
+    if (!tr || !card) return missing(tr ? 'error.card_missing' : 'error.track_missing');
+    const d = await body();
+    return ndjson(turns(req.signal, { only: lessonScope(tr.id, card.id), model: String(d.model ?? ''), limitMs: 25 * 60 * 1000, kind: 'video', about: card.title }, (tell, send) => makeVideo(tr, card, { fresh: !!d.fresh }, tell, send, req.signal)));
   }
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/lesson$/))) {
     const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2]));

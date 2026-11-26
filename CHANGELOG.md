@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **The VIDEO tab of a Card makes the video.** With the `video-lesson` skill installed and set up, MAKE THE VIDEO
+  has the Agent write the script, the scene and the page while this machine records the narration and renders the
+  film; the window shows the step it is on and then the video page, with chapters, concepts and questions. A making
+  that stopped goes on from where it was.
 - **A project idea in the Dossier.** A new section suggests one project to build for the role: a smaller version of
   what the company itself builds, sized for one person with AI tools in two to six weeks, covering the requirements
   of the posting, with milestones, the hard part and how to show it.

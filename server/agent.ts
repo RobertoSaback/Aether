@@ -80,7 +80,7 @@ function connectionRules(ids: string[]): string {
 /* ---------------- one run of the agent ---------------- */
 export let busy = false;
 type Event = Record<string, unknown>;
-type Send = (e: Event) => void;
+export type Send = (e: Event) => void;
 
 // The path of a file the agent touched, as a note id (relative to the vault), or null when it is not a note.
 function noteId(path: unknown): string | null {
@@ -246,6 +246,35 @@ export function job(text: string | ((lang: Lang) => string | Promise<string>), s
     const extra = o.after ? await o.after(r.reply) : undefined;
     send({ type: 'done', cost: r.cost, time: clock(), ...(extra || {}) });
     return done();
+  });
+}
+
+/* ---------------- a job of several turns, with work of the server between them (docs/adr/0024) ---------------- */
+// The agent writes files in one place of the Vault (scoped); between its turns the server does what the agent has no
+// tool for, such as running a program. The turns share one session, so what the agent read in the first it still knows
+// in the last. work returns the extra fields of the "done" event.
+export type Tell = (text: string) => Promise<string>;
+export function turns(signal: AbortSignal, o: { only: string[]; model?: string; limitMs?: number; kind: string; about?: string }, work: (tell: Tell, send: Send, lang: Lang) => Promise<Record<string, unknown> | void>) {
+  return stream(async (send, lang) => {
+    const mode = modeOf(o), model = o.model && MODELS.includes(o.model) ? o.model : MODELS[0];
+    const done = (error = '') => ({ subject: `${o.kind[0].toUpperCase()}${o.kind.slice(1)}${o.about ? `: ${o.about}` : ''}`, kind: o.kind, mode, model, error });
+    let session = '', cost = 0;
+    const tell: Tell = async text => {
+      const r = await run({ text, kind: o.kind, model, session: session || undefined, signal, send, limitMs: o.limitMs || 20 * 60 * 1000, only: o.only, lang });
+      cost += r.cost;
+      if (r.error) throw new Error(r.error);
+      session = r.session || session;
+      return r.reply;
+    };
+    try {
+      const extra = await work(tell, send, lang);
+      send({ type: 'done', cost, time: clock(), ...(extra || {}) });
+      return done();
+    } catch (e: any) {
+      const text = signal.aborted ? t(lang, 'error.stopped') : say(lang, e);
+      send({ type: 'error', text });
+      return done(text);
+    }
   });
 }
 

@@ -1,7 +1,7 @@
 // Learn: a Track is a note of Sections and Cards the server owns, the breakdown is data the agent returns and the server
 // checks, and a Lesson is the one job that writes a file that is not a note, only inside the folder of its Card.
 import { test, expect, describe, beforeEach } from 'bun:test';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } from './helpers.ts';
@@ -9,9 +9,13 @@ import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } 
 // the skills folder of Claude Code, replaced by a throwaway one before the module reads where it is
 const SKILLS = mkdtempSync(join(tmpdir(), 'aether-skills-'));
 process.env.AETHER_SKILLS_DIR = SKILLS;
+// the Python environment the video skill's setup makes, replaced the same way
+const VENV = mkdtempSync(join(tmpdir(), 'aether-venv-'));
+process.env.VIDEO_LESSON_VENV = VENV;
 const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
-const { job } = await import('../server/agent.ts');
+const { job, turns } = await import('../server/agent.ts');
+const { makeVideo, cardFile, videoAt, videoReady } = await import('../server/video.ts');
 const { state } = await import('../server/vault.ts');
 
 const never = new AbortController().signal;
@@ -168,12 +172,12 @@ describe('the agent in Learn', () => {
   });
   test('a lesson follows the installed skill and may write only in the folder of its card', async () => {
     const t = await made(), card = t.sections[0].cards[0];
-    expect(await skillState()).toEqual({ lesson: false, video: false });
+    expect(await skillState()).toEqual({ lesson: false, video: false, videoSetup: false });
     expect(await failure(() => lessonPrompt(t, card, 'en'))).toBe('error.lesson_skill');
     put('lesson/SKILL.md', '---\nname: lesson\n---\n\nA **lesson** is one self-contained HTML file.', SKILLS);
     put('lesson/STYLE.md', 'White page, navy ink.', SKILLS);
     put('video-lesson/SKILL.md', 'A video.', SKILLS);
-    expect(await skillState()).toEqual({ lesson: true, video: true });
+    expect(await skillState()).toEqual({ lesson: true, video: true, videoSetup: false });
     const prompt = await lessonPrompt(t, card, 'pt');
     expect(prompt).toContain('"Prompt injection"');
     expect(prompt).toContain(`"Learn/${t.id}/lessons/${card.id}/lesson.html"`);
@@ -260,3 +264,89 @@ describe('a job on the Interviews board becomes a track', () => {
     expect(await breakdownPrompt(await createTrack({ process: l.id }), 'en')).toContain(`the job posting at ${POSTING} (open it with WebFetch)`);
   });
 });
+
+// A stand-in for the video skill: its programs leave the files the real ones leave, and say what they were given.
+function videoSkill(o: { review?: string } = {}) {
+  const sh = (name: string, body: string) => { put(`video-lesson/scripts/${name}`, `#!/bin/bash\n${body}\n`, SKILLS); };
+  put('video-lesson/SKILL.md', '---\nname: video-lesson\n---\n\nA **video lesson** is a narrated film of one concept.', SKILLS);
+  put('video-lesson/STYLE.md', 'Every object morphs.', SKILLS);
+  put('video-lesson/template/scenes.tsx', 'export const Scenes = () => null;', SKILLS);
+  put('video-lesson/example/durable-objects/script.json', '{"lines":[]}', SKILLS);
+  sh('voice.sh', 'echo voice >> "$1/ran.txt"; echo a > "$1/voice.wav"; echo a > "$1/audio.wav"; echo a > "$1/audio.mp3"; echo "[]" > "$1/words.json"; echo "{}" > "$1/anchors.json"; echo "ok: voice.wav"');
+  sh('review.sh', o.review || 'echo review >> "$1/ran.txt"; mkdir -p "$1/review"; echo a > "$1/review/strip-01.png"; echo "review ok: 1 strip"');
+  sh('render.sh', 'echo render >> "$1/ran.txt"; echo film > "$1/video.mp4"; echo a > "$1/poster.jpg"');
+  put('video-lesson/scripts/page.py', '', SKILLS);
+  mkdirSync(join(SKILLS, 'video-lesson', 'engine', 'node_modules'), { recursive: true });
+  mkdirSync(join(VENV, 'bin'), { recursive: true });
+  // "python -I page.py <dir>": the page is built only from the page data the agent wrote
+  writeFileSync(join(VENV, 'bin', 'python'), '#!/bin/bash\n[ -s "$3/page.json" ] || { echo "page.json is missing" >&2; exit 1; }\necho page >> "$3/ran.txt"; echo "<h1>video</h1>" > "$3/video.html"\n');
+  chmodSync(join(VENV, 'bin', 'python'), 0o755);
+}
+
+describe.skipIf(process.platform === 'win32')('the video of a card', () => {
+  const film = (t: { id: string }, c: { id: string; title: string }, fresh = false) =>
+    events(turns(never, { only: lessonScope(t.id, c.id), kind: 'video', about: c.title }, async (tell, send) => makeVideo((await track(t.id))!, cardOf((await track(t.id))!, c.id)!, { fresh }, tell, send, never)));
+
+  test('the agent writes in turns of one session, only in the folder of the card, and the server runs the programs between them', async () => {
+    const t = await made(), c = t.sections[0].cards[0], d = `Learn/${t.id}/lessons/${c.id}`;
+    expect(await videoReady()).toBe(false);
+    videoSkill();
+    expect(await videoReady()).toBe(true);
+    expect((await skillState()).videoSetup).toBe(true);
+    // what the agent would have written; the stand-in writes no file
+    put(`${d}/script.json`, '{"title":"Prompt injection","lang":"en","lines":[{"text":"Data read as orders."}]}');
+    put(`${d}/scenes.tsx`, 'export const Scenes = () => null;');
+    put(`${d}/page.json`, '{"resumo":"x","chapters":[],"concepts":[],"quiz":[]}');
+    agent({ reply: 'The strips are clean.\nREADY' });
+    const out = await film(t, c);
+    expect(out.at(-1)).toMatchObject({ type: 'done' });
+    expect(out.filter(e => e.type === 'phase').map(e => e.key)).toEqual(['voice', 'review', 'render', 'page']);
+    expect(read(`${d}/ran.txt`).trim().split('\n')).toEqual(['voice', 'review', 'render', 'page']);
+    // one turn of the agent: the review. It gets the skill, the pieces of a scene and what the program printed.
+    expect(calls()).toHaveLength(1);
+    const { args, prompt } = calls()[0];
+    expect(prompt).toContain('A **video lesson** is a narrated film of one concept.');
+    expect(prompt).toContain('Every object morphs.');
+    expect(prompt).toContain('review ok: 1 strip');
+    expect(prompt).toContain(`"${d}/scenes.tsx"`);
+    expect(flag(args, '--tools')).toEqual(['Read,Glob,Grep,Edit,Write,WebSearch,WebFetch']);
+    expect(flag(args, '--allowedTools').filter(a => /^(Edit|Write)\(/.test(a))).toEqual([`Edit(/${VAULT}/${d}/**)`, `Write(/${VAULT}/${d}/**)`]);
+    // the film and its page are the Card's; what only the making needed is gone
+    const card = cardOf((await track(t.id))!, c.id)!;
+    expect(card.video).toBe(await videoAt(t.id, c.id));
+    expect(card.video).toBeTruthy();
+    expect([exists(`${d}/voice.wav`), exists(`${d}/audio.wav`), exists(`${d}/review/strip-01.png`), exists(`${d}/audio.mp3`)]).toEqual([false, false, false, true]);
+    // the page may be sent four files of that folder by name, and nothing else
+    expect((await cardFile(t.id, c.id, 'video.mp4'))?.type).toBe('video/mp4');
+    expect((await cardFile(t.id, c.id, 'video.html'))?.type).toContain('text/html');
+    expect([await cardFile(t.id, c.id, 'script.json'), await cardFile(t.id, c.id, '../Track.md'), await cardFile(t.id, c.id, 'lesson.html')]).toEqual([null, null, null]);
+  });
+
+  test('a scene that fails its checks is sent back in the same session; a script the agent did not save stops the making', async () => {
+    const t = await made(), c = t.sections[0].cards[0], d = `Learn/${t.id}/lessons/${c.id}`;
+    // the checks fail on the first run and pass afterwards
+    videoSkill({ review: 'echo review >> "$1/ran.txt"; if [ -f "$1/seen" ]; then echo "review ok"; else touch "$1/seen"; echo "error TS2304: Cannot find name Boxx"; exit 2; fi' });
+    put(`${d}/script.json`, '{"lines":[{"text":"x"}]}'); put(`${d}/scenes.tsx`, 'x'); put(`${d}/page.json`, '{}');
+    agent({ reply: 'Fixed.\nREADY' });
+    const out = await film(t, c);
+    expect(out.at(-1)).toMatchObject({ type: 'done' });
+    expect(read(`${d}/ran.txt`).trim().split('\n')).toEqual(['voice', 'review', 'review', 'render', 'page']);   // READY after a failed check is not believed
+    expect(calls()).toHaveLength(2);
+    expect(calls()[0].prompt).toContain('error TS2304: Cannot find name Boxx');
+    expect(calls()[0].prompt).toContain('exited with 2 (it failed)');
+    expect(calls()[0].args).not.toContain('--resume');
+    expect(flag(calls()[1].args, '--resume')).toEqual(['fake-session-1']);
+    expect(calls()[1].prompt).not.toContain('A **video lesson** is a narrated film');                              // the skill is sent once
+
+    // making it again starts from nothing: what was made goes to the trash, and with no script saved nothing runs
+    agent({ reply: 'Done: 4200 characters.' });
+    const again = await film(t, c, true);
+    expect(again.at(-1)).toMatchObject({ type: 'error' });
+    expect(String(again.at(-1)!.text)).toContain('script.json');
+    expect(again.filter(e => e.type === 'phase').map(e => e.key)).toEqual(['script']);
+    expect([exists(`${d}/video.mp4`), exists(`${d}/ran.txt`)]).toEqual([false, true]);
+    expect(await videoAt(t.id, c.id)).toBe(null);
+    expect(calls()[0].prompt).toContain('step 1 of the skill');
+  });
+});
+
