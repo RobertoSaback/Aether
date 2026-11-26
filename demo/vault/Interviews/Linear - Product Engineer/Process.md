@@ -17,6 +17,7 @@ Hiring process for Product Engineer at Linear. The preparation is in [[Interview
 
 ## Steps
 
+- [ ] Applied · 2026-11-24
 - [ ] Screening
 - [ ] Technical
 - [ ] Code review

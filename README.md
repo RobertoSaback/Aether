@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (183 tests, about three seconds); 17 decision records |
+| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (187 tests, about three seconds); 18 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -138,27 +138,25 @@ the panel above the chat folds to its title. The choice is remembered and is the
 
 ### Interviews
 
-![An interview process: steps as layers of a prism, the current one glowing, and the dossier on the right](docs/img/interviews.png)
+![The Interviews screen: watched companies and the openings that fit the résumé on the left, the board of processes with the dossier of the selected one under it, and its steps and responses on the right](docs/img/interviews.png)
 
-1. **New process**: company, role, country, currency and work mode. It starts with five default steps.
-2. Give the current step a date, and it appears on the home calendar and on the Planner.
-3. **Build dossier** sends the agent to research the company and write what it does, recent articles, a salary range
-   with sources, likely questions for the current step and questions to ask.
-4. Complete steps as they happen, and close the process with an outcome. The dropdown on each card moves it to another
-   step, or to an outcome, without opening it.
-5. **Responses**: when the company answers, write it in the box under the steps. It is kept as one line with its date,
-   and the latest shows on the card.
-
-![The Openings tab: postings at a watched company, each with its fit and the reason, and buttons to apply or dismiss](docs/img/openings.png)
-
-**Openings**, the second tab of the list, are the postings at the companies you watch. **+ Company** takes a name, or
-the address of the company's job board on Greenhouse, Ashby or Lever. Every three days a routine reads those boards and
-asks the agent which new postings fit the résumé you saved as `Openings/Resume.md`; each one worth a look appears as a
-card with the reason in one sentence. **I applied** turns the card into a process, **Dismiss** puts it away, and
-**Check now** runs the routine on the spot. Reading the boards uses nothing of your plan; the agent runs only when a
-board has something new ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)). The
-dossier now also looks for what the people who work at the company wrote under their own name, and for what candidates
-report about its hiring, each with its source.
+1. **Companies** (left). **+ Company** takes a name, or the address of the company's job board on Greenhouse, Ashby or
+   Lever. Drop your résumé on the box under the title: a PDF, a Markdown file or a text file.
+2. Every three days a routine reads those boards and asks the agent which postings fit the résumé, by experience and
+   by potential. Each one worth a look is a card with the reason in one sentence, best fit first. Reading the boards
+   uses nothing of your plan; the agent runs only when there is something to judge
+   ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)). A new résumé has every
+   opening judged again, and **Check now** runs the routine on the spot.
+3. **I applied**, or dragging the opening onto the board, turns it into a process in the first column, **Applied**.
+   **+ Process** adds one by hand.
+4. **The board** has one column per step. Drag a card to the right as you are called for each interview; drag it back
+   if you moved it too far. A click selects it.
+5. **The selected process** (right): give a step a date and it appears on the home calendar and on the Planner; write
+   what the company answered under **Responses**, one dated line each; close it with an outcome.
+6. **The dossier** (under the board) is what the agent found about that company and role, one column per part: what the
+   company does, what the people who work there wrote under their own name, what candidates report about its
+   interviews, the salary range with sources, likely questions for the step you are at and what to ask
+   ([ADR 0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)).
 
 ### Travel
 
@@ -438,7 +436,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-183 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+187 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -492,6 +490,7 @@ Each one records the alternatives that were turned down and why.
 | [0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md) | A keyword index over the notes, derived from the files and kept in memory |
 | [0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md) | Openings come from the public job boards of the companies the user watches, read by the server; the agent only judges the fit |
 | [0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md) | Everything kept in the vault is in English: the agent replies and writes in English whatever language the user uses; Portuguese is a second language of the interface only |
+| [0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md) | Processes sit on a board from a first step called "Applied"; the résumé is a file dropped on the screen |
 
 ## What was measured
 

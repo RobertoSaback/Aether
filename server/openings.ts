@@ -255,6 +255,42 @@ export async function readBoards(): Promise<{ read: number; fresh: number; faile
   return { read: done, fresh, failed };
 }
 
+/* ---------------- the résumé: dropped on the screen, kept as a note ---------------- */
+// A text or Markdown file arrives as text; a PDF arrives as base64 and its text is taken out by pdftotext (poppler), when
+// the machine has it. A new résumé makes every Opening the user has not acted on be judged again.
+const RESUME_MAX = 60000;
+async function pdfText(data: string): Promise<string> {
+  let bytes: Uint8Array;
+  try { bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0)); } catch { throw new Fail('error.resume'); }
+  if (!bytes.length || bytes.length > 5 * 1024 * 1024 || String.fromCharCode(...bytes.slice(0, 5)) !== '%PDF-') throw new Fail('error.resume');
+  let out = '';
+  try {
+    const p = Bun.spawn(['pdftotext', '-layout', '-enc', 'UTF-8', '-', '-'], { stdin: bytes, stdout: 'pipe', stderr: 'ignore' });
+    out = await new Response(p.stdout).text();
+    if ((await p.exited) !== 0) out = '';
+  } catch { throw new Fail('error.resume_pdf'); }
+  if (!out.trim()) throw new Fail('error.resume_pdf');
+  return out;
+}
+export async function saveResume(d: any): Promise<number> {
+  const name = one(d?.name).toLowerCase();
+  const raw = typeof d?.data === 'string' && name.endsWith('.pdf') ? await pdfText(d.data) : typeof d?.text === 'string' && /\.(md|markdown|txt)$/.test(name) ? d.text : null;
+  if (raw === null) throw new Fail('error.resume');
+  // the note's own header and first heading are ours; the rest is the user's text, as it is
+  const text = raw.replace(/\r\n?/g, '\n').replace(/^﻿/, '').replace(/^---\n[\s\S]*?\n---\n/, '').replace(/^\s*# .*\n/, '').replace(/\f/g, '\n').replace(/[ \t]+$/gm, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, RESUME_MAX);
+  if (text.length < 80) throw new Fail('error.resume_short');
+  await load(RESUME);
+  await writeDoc(RESUME, `---\ntags: [career]\n---\n\n# Résumé\n\n${text}\n`);
+  let reset = 0;
+  for (const w of (await watchDoc()).list) {
+    const list = await read(w.company), stale = list.filter(o => o.state === 'new' && o.fit);
+    if (!stale.length) continue;
+    reset += stale.length;
+    await write(w.company, list.map(o => (o.state === 'new' ? { ...o, fit: '', why: '' } : o)));
+  }
+  return reset;
+}
+
 /* ---------------- the Fit: the agent reads the list, the server keeps what holds ---------------- */
 export async function unjudged(): Promise<Opening[]> { return (await openings()).filter(o => !o.fit).slice(0, BATCH); }
 
@@ -274,6 +310,7 @@ Answer ONLY with a \`\`\`json block holding an object:
 { "fits": [ { "n": 3, "fit": "high", "why": "one sentence" } ] }
 Rules:
 - "high": the user could apply today and be a credible candidate, and where the role is based does not rule them out. "medium": plausible with a stretch you can name (seniority, one missing skill, a region that may not include them). Everything else is "low": leave it out of the answer.
+- Weigh two things. Experience: what the résumé shows the user has already done in a role like this one. Potential: what the user could grow into from there, because the skills carry over (supporting developers and building for customers, for instance). A role reached mostly on potential is "medium", and "why" says which skill carries over.
 - Judge from what the user has done and wants next, not from keywords: a title that shares one word with the résumé is not a fit.
 - A title and a location are all you have. When that is not enough to tell, say so in "why" and use "medium" at most.
 - "why" is one sentence of at most 160 characters, in English, naming what matches and what is uncertain. No line breaks.

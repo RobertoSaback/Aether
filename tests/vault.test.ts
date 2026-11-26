@@ -89,7 +89,7 @@ describe('interview processes', () => {
     const a = await createProcess({ company: 'Wise', role: 'Senior Frontend Engineer', country: 'UK', currency: 'gbp', mode: 'Remote', link: 'https://wise.jobs/1' });
     const b = await createProcess({ company: 'Wise', role: 'Senior Frontend Engineer' });
     expect(a).toMatchObject({ id: 'Wise - Senior Frontend Engineer', currency: 'GBP', mode: 'remote', link: 'https://wise.jobs/1', current: 0, outcome: '' });
-    expect(a.steps).toHaveLength(5);
+    expect(a.steps.map(s => s.name)).toEqual(['Applied', 'Screening', 'Technical', 'Code review', 'Final', 'Offer']);   // an application starts at "Applied"
     expect(b.id).toBe('Wise - Senior Frontend Engineer 2');
     expect(read('Interviews/Wise - Senior Frontend Engineer/Process.md')).toContain('## Steps\n\n- [ ] ');
     expect(await failure(() => createProcess({ company: '  ' }))).toBe('error.company');

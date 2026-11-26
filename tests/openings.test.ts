@@ -2,7 +2,7 @@
 // it holds; nothing a board or the agent says can make the server call another address or write outside its notes.
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
 import { vault, put, read, exists, agent, calls, flag, failure } from './helpers.ts';
-import { addWatch, changeWatch, removeWatch, watches, openings, panel, boardOf, readBoards, unjudged, fitPrompt, receiveFits, changeOpening, apply, news, markViewed, SOURCES } from '../server/openings.ts';
+import { addWatch, saveResume, BATCH, changeWatch, removeWatch, watches, openings, panel, boardOf, readBoards, unjudged, fitPrompt, receiveFits, changeOpening, apply, news, markViewed, SOURCES } from '../server/openings.ts';
 import { runRoutine, config, changeRoutine, notices, log, tick, panel as routines } from '../server/routines.ts';
 import { process_, changeProcess, createProcess, dossierPrompt } from '../server/career.ts';
 import { skills, changeSkill } from '../server/skills.ts';
@@ -134,10 +134,31 @@ describe('the fit', () => {
     expect((await panel())).toMatchObject({ hidden: 2, waiting: 0, resume: false });
     expect((await panel()).openings).toHaveLength(1);
   });
+  test('a résumé dropped on the screen becomes a note, and what was judged is judged again', async () => {
+    await receiveFits(await unjudged(), { fits: [{ n: 3, fit: 'high', why: 'Matches.' }, { n: 1, fit: 'medium', why: 'Maybe.' }] });
+    await changeOpening('Acme', 'a-2', { state: 'dismissed' });
+    const text = 'Jane Doe\r\n\r\nSupport engineer with five years of experience helping developers use APIs.   \n\n\n\nSkills: TypeScript, SQL.';
+    expect(await saveResume({ name: 'Jane.MD', text: `---\ntags: [x]\n---\n# My CV\n${text}` })).toBe(2);   // the dismissed one keeps what it had
+    expect(read('Openings/Resume.md')).toBe('---\ntags: [career]\n---\n\n# Résumé\n\nJane Doe\n\nSupport engineer with five years of experience helping developers use APIs.\n\nSkills: TypeScript, SQL.\n');
+    expect((await openings()).map(o => [o.id, o.fit, o.state]).sort()).toEqual([['a-1', '', 'new'], ['a-2', 'medium', 'dismissed'], ['a-3', '', 'new']]);
+    expect((await panel())).toMatchObject({ waiting: 2, resume: true });
+    expect(await fitPrompt(await unjudged(), 'en')).toContain('helping developers use APIs');
+    for (const bad of [{ name: 'cv.exe', text }, { name: 'cv.docx', data: 'UEsDBA==' }, { name: 'cv.pdf', data: btoa('not a pdf at all') }, { name: 'cv.pdf', data: '***' }, { name: 'cv.txt' }, null])
+      expect(await failure(() => saveResume(bad))).toBe('error.resume');
+    expect(await failure(() => saveResume({ name: 'cv.txt', text: 'Too short.' }))).toBe('error.resume_short');
+  });
+  test.skipIf(!Bun.which('pdftotext'))('the text of a PDF résumé is taken out on this machine', async () => {
+    const line = 'Jane Doe, support engineer with five years of experience helping developers use APIs and SDKs.';
+    const stream = `BT /F1 10 Tf 40 700 Td (${line}) Tj ET`;
+    const pdf = `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length ${stream.length}>>stream\n${stream}\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n`;
+    await saveResume({ name: 'cv.pdf', data: btoa(pdf) });
+    expect(read('Openings/Resume.md')).toContain(line);
+  });
   test('an opening applied to becomes a Process with its link, and cannot be applied to twice', async () => {
     await receiveFits(await unjudged(), { fits: [{ n: 3, fit: 'medium', why: 'Support background; region unclear.' }] });
     const p = await apply('Acme', 'a-1');
-    expect(p).toMatchObject({ company: 'Acme', role: 'Support Engineer', link: 'https://jobs.ashbyhq.com/acme/a-1', mode: 'remote' });
+    expect(p).toMatchObject({ company: 'Acme', role: 'Support Engineer', link: 'https://jobs.ashbyhq.com/acme/a-1', mode: 'remote', current: 0 });
+    expect(p.steps[0]).toMatchObject({ name: 'Applied', done: false });                  // the first column of the board
     expect((await process_(p.id))!.notes).toContain('Fit (medium): Support background; region unclear.');
     expect((await openings()).find(o => o.id === 'a-1')).toMatchObject({ state: 'applied', process: p.id });
     expect(await failure(() => apply('Acme', 'a-1'))).toBe('error.opening_applied');
@@ -148,6 +169,15 @@ describe('the fit', () => {
 });
 
 describe('the routine', () => {
+  test('several hundred openings are judged a batch at a time, in one run', async () => {
+    serve({ 'job-board/acme': ashby(...Array.from({ length: BATCH + 10 }, (_, i) => `Role ${i + 1}`)) });
+    await addWatch({ company: 'Acme' });
+    agent({ reply: fits([{ n: 1, fit: 'high', why: 'Matches.' }]) });
+    expect(await runRoutine('openings')).toBe(true);
+    expect(calls()).toHaveLength(2);
+    expect(await unjudged()).toEqual([]);
+    expect((await log())[0].summary).toContain(`${BATCH + 10} judged: 2 strong, 0 possible.`);
+  });
   test('it reads the boards without the agent and asks it once, read-only, about what is new', async () => {
     serve({ 'job-board/acme': ashby('Support Engineer', 'Account Executive') });
     await addWatch({ company: 'Acme' });

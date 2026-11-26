@@ -18,7 +18,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
 | Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
 | Calendar on the Planner | A Routine copies the next 14 days of events into a note; the schedule shows them and the Plan works around them |
-| Tests | 183 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
+| Tests | 187 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
 | Careful writes | Every write replaces the file in one step and is refused when the note changed since it was read ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)) |
 | History | In a vault under Git, one commit per job of the Agent, apart from the user's own changes ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)) |
 | Search | A keyword index that ignores accents and capitals: a search row on the home screen, and the matching Notes handed to the Agent with each chat message ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)) |
@@ -27,6 +27,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | Installer | `scripts/install.sh` writes the service and the launcher for this copy of the repository and can be run again |
 | Openings | Watches, the job boards of three hiring services read by the server, the Fit judged by the Agent, a Routine every three days, and an Opening that becomes a Process ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)) |
 | Responses and the card dropdown | What a company answered, kept with its date on the Process; a dropdown on each card moves it to a Step or an Outcome |
+| Board | The Interviews screen as a Board: Processes in columns from "Applied", dragged as they move on; Openings dragged in; the résumé dropped on the screen; the Dossier under the board, a column per section ([ADR 0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)) |
 | Skills that guide a Routine | A Skill may name the Routine it guides: its instructions go into the job and the Skills screen shows the Routine beside it |
 | Note reader | A click on a Note opens its text in the Notes panel, which grows wider, taller or over the whole screen; the Notes the Agent read or cited glow in the list as their Layers do in the Prism |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
@@ -54,6 +55,8 @@ All of this was run for real against a test Vault during development.
 
 ## Not confirmed
 
+- Dragging a card, an Opening or a file with a real mouse: the drags were scripted in a headless browser, and the résumé went in through the file picker.
+- A real résumé in PDF through the screen (the tests use a small PDF made for them).
 - The real Agent replying in English to a message in Portuguese and ending with the message in English: the rule is in its prompt and the saving was tested with the stand-in.
 - The Fit judged by the real Agent: the prompt and the check of its answer were tested with the stand-in, and no real run was made.
 - The `openings` Routine at its real time, three days apart (the tests set the last run back and call the scheduler's tick).

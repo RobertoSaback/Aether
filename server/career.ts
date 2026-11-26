@@ -10,7 +10,8 @@ import { language, t, Fail, type Lang } from './i18n.ts';
 const FOLDER = join(VAULT, 'Interviews');
 export const OUTCOMES = ['hired', 'rejected', 'withdrawn'];
 export const MODES = ['remote', 'hybrid', 'onsite'];
-export const defaultSteps = (lang: Lang) => t(lang, 'steps.default').split(', ');
+// A Process starts at "Applied": that is the first column of the board, before any interview. Kept in English (ADR 0017).
+export const DEFAULT_STEPS = ['Applied', 'Screening', 'Technical', 'Code review', 'Final', 'Offer'];
 
 export type Response = { when: string; text: string };               // what the company answered, and the day
 export type Step = { name: string; done: boolean; when: string };       // when: "YYYY-MM-DD", "YYYY-MM-DD HH:MM" or ""
@@ -125,7 +126,7 @@ export async function createProcess(d: any): Promise<Process> {
   for (let k = 2; await read(id); k++) id = `${base} ${k}`;
   await write({
     id, company, role, country: one(d?.country).slice(0, 40), currency: one(d?.currency).toUpperCase().slice(0, 6), mode: mode(d?.mode), link: link(d?.link),
-    outcome: '', steps: defaultSteps(await language()).map(name => ({ name, done: false, when: '' })), current: 0, responses: [],
+    outcome: '', steps: DEFAULT_STEPS.map(name => ({ name, done: false, when: '' })), current: 0, responses: [],
     notes: '', created: new Date().toISOString(), dossier: null, dossierAt: null,
   });
   return (await read(id))!;

@@ -17,6 +17,7 @@ Hiring process for Senior Frontend Engineer at Wise. The preparation is in [[Int
 
 ## Steps
 
+- [x] Applied · 2026-11-13
 - [x] Screening · 2026-11-18
 - [ ] Technical · 2026-11-26 14:00
 - [ ] Code review

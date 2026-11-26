@@ -78,8 +78,12 @@ One application to one role at one company, from first contact to its Outcome.
 _Avoid_: interview (that is a Step), application, job
 
 **Step**:
-One stage of a Process, in order (for example screening, technical, code review, final, offer).
+One stage of a Process, in order. The first is "Applied"; then, for example, screening, technical, code review, final, offer.
 _Avoid_: phase, round, stage
+
+**Board**:
+The Processes laid out in columns, one per Step position; a card is dragged to the Step its Process reached.
+_Avoid_: kanban, pipeline, funnel
 
 **Response**:
 What the company answered at some point of a Process, kept as one line with its date.

@@ -6,11 +6,11 @@ import { VAULT, state, createNote, split, titleOf } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
-import { panel as openingsPanel, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
+import { panel as openingsPanel, saveResume, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
-import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, defaultSteps, OUTCOMES, MODES } from './career.ts';
+import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
@@ -89,7 +89,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
 
   // interviews
-  if (path === '/api/processes' && method === 'GET') return json({ processes: await processes(), defaults: defaultSteps(lang), outcomes: OUTCOMES, modes: MODES });
+  if (path === '/api/processes' && method === 'GET') return json({ processes: await processes(), defaults: DEFAULT_STEPS, outcomes: OUTCOMES, modes: MODES });
   if (path === '/api/processes' && method === 'POST') return json(await createProcess(await body()), 201);
   if ((m = path.match(/^\/api\/processes\/([^/]+)(\/dossier)?$/))) {
     if (!m[2] && method === 'GET') { const p = await process_(id(m[1])); return p ? json(p) : missing('error.process_missing'); }
@@ -102,6 +102,7 @@ async function api(req: Request, url: URL): Promise<Response> {
 
   // openings: the Watches and what their boards list
   if (path === '/api/openings' && method === 'GET') return json(await openingsPanel());
+  if (path === '/api/openings/resume' && method === 'PUT') { const reset = await saveResume(await body()); return json({ reset, ...(await openingsPanel()) }); }
   if (path === '/api/openings/viewed' && method === 'POST') { await markViewed(); return json(await openingsPanel()); }
   if (path === '/api/openings/watches' && method === 'POST') { await addWatch(await body()); return json(await openingsPanel(), 201); }
   if ((m = path.match(/^\/api\/openings\/watches\/([^/]+)$/))) {

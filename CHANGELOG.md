@@ -6,6 +6,11 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **The Interviews screen is a board.** Processes sit in columns, one per step, from a first step called "Applied";
+  drag a card as it moves on, or an opening onto the board to apply. The dossier of the selected process is under the
+  board, a column per section ([ADR 0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)).
+- **Drop your résumé on the screen** (PDF, Markdown or text): it is kept as a note and every opening is judged again.
+- The fit now weighs experience and potential, and openings are listed best fit first.
 - **Openings at the companies you watch.** A second tab on the Interviews screen. Name a company and Aether reads its
   public job board (Greenhouse, Ashby or Lever) every three days; the agent says which new postings fit your résumé and
   why, and one click turns a posting into a process
@@ -35,6 +40,9 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Changed
 
+- A new process has six steps, starting with "Applied". The steps of the open process are a list; the prism of steps
+  left this screen.
+- One run of the openings routine judges everything that waits, a batch of 250 at a time.
 - **Everything kept in the vault is in English.** The agent replies and writes in English whatever language you use,
   and a message written in another language is saved in English
   ([ADR 0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md)). The interface still has Portuguese.

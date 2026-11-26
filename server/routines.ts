@@ -193,19 +193,26 @@ async function runDossiers(lang: Lang): Promise<Out> {
 }
 
 // Reads the boards of the Watches (no agent, no usage), then asks the agent once about the Openings not yet judged.
+const MAX_BATCHES = 6;                      // at most this many runs of the agent in one run of the routine
 async function runOpenings(lang: Lang): Promise<Out> {
   if (!(await watches()).some(w => w.state === 'active')) return { result: 'nothing', summary: t(lang, 'log.openings_off'), cost: 0, note: '' };
   const b = await readBoards(), offered = await unjudged();
   const boards = t(lang, 'log.openings_read', { n: b.read, fresh: b.fresh }) + (b.failed.length ? t(lang, 'log.failures', { list: b.failed.join(', ') }) : '');
   if (!offered.length) return { result: b.failed.length && !b.read ? 'error' : b.read ? 'ok' : 'nothing', summary: boards.slice(0, 400), cost: 0, note: 'Openings/Watches.md' };
   const skill = await forRoutine('openings');
-  const r = await alone(await fitPrompt(offered, lang, skill?.instructions), { readOnly: true, kind: 'openings' });
-  if (!r) return null;
-  if (r.error) return { result: 'error', summary: `${boards} ${r.error}`.slice(0, 400), cost: r.cost, note: 'Openings/Watches.md' };
-  let fits: { high: number; medium: number };
-  try { fits = await receiveFits(offered, jsonFromReply(r.reply)); } catch (e: any) { return { result: 'error', summary: `${boards} ${say(lang, e)}`.slice(0, 400), cost: r.cost, note: 'Openings/Watches.md' }; }
-  if (skill) { try { await recordUse([skill.id], [...new Set(offered.map(o => `Openings/${o.company}.md`))]); } catch {} }
-  return { result: 'ok', summary: `${boards}${t(lang, 'log.openings_fit', { n: offered.length, high: fits.high, medium: fits.medium })}`.slice(0, 400), cost: r.cost, note: 'Openings/Watches.md' };
+  // a batch at a time, until nothing waits: a new résumé or a new company can leave several hundred to judge
+  const total = { n: 0, high: 0, medium: 0, cost: 0 }, touched = new Set<string>();
+  for (let batch = offered, turn = 0; batch.length && turn < MAX_BATCHES; batch = await unjudged(), turn++) {
+    const r = await alone(await fitPrompt(batch, lang, skill?.instructions), { readOnly: true, kind: 'openings' });
+    if (!r) { if (!turn) return null; break; }
+    total.cost += r.cost;
+    if (r.error) return { result: 'error', summary: `${boards} ${r.error}`.slice(0, 400), cost: total.cost, note: 'Openings/Watches.md' };
+    try { const fits = await receiveFits(batch, jsonFromReply(r.reply)); total.high += fits.high; total.medium += fits.medium; total.n += batch.length; }
+    catch (e: any) { return { result: 'error', summary: `${boards} ${say(lang, e)}`.slice(0, 400), cost: total.cost, note: 'Openings/Watches.md' }; }
+    batch.forEach(o => touched.add(`Openings/${o.company}.md`));
+  }
+  if (skill) { try { await recordUse([skill.id], [...touched]); } catch {} }
+  return { result: 'ok', summary: `${boards}${t(lang, 'log.openings_fit', { n: total.n, high: total.high, medium: total.medium })}`.slice(0, 400), cost: total.cost, note: 'Openings/Watches.md' };
 }
 
 async function runBrief(lang: Lang): Promise<Out> {

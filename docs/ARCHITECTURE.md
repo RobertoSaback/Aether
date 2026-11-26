@@ -292,6 +292,7 @@ erDiagram
 | `server/routines.ts` | The scheduler, the four routines, the log, Proposals, Notices |
 | `server/skills.ts` | Skill files, the use log, the list of Connections, the Routine a Skill guides |
 | `server/i18n.ts` | Server-side strings in English and Portuguese |
+| `app/assets/interviews.js`, `board.js` | The Interviews screen: the Board of Processes, with its plain functions apart so they can be tested |
 | `app/assets/prism.js` | The prism: Three.js, orthographic isometric camera, wave shader, glow on a second canvas |
 | `app/assets/app.js` | The home screen |
 | `app/assets/planner.js` | The Planner screen: Schedule (day and week), Tasks, Goals, Progress, the Timer (kept in the browser) and the Routines sheet |
@@ -405,7 +406,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 183 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 187 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -540,5 +541,8 @@ sequenceDiagram
 - **One board failing does not stop the others.** The failure is written on the Watch and shown on the screen.
 - **New means new to the user.** The menu dot counts the Openings worth a look that arrived after the list was last
   opened; opening the list clears it, and the cards stay marked until the list is left.
+- **A new résumé starts over.** Dropping one on the screen clears the Fit of every Opening the user has not acted on;
+  the Routine then judges them a batch at a time, up to six runs of the Agent in one run
+  ([ADR 0018](adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)).
 - **A Skill guides the Routine.** A Skill whose header says `routine: openings` has its instructions put into the job,
   and its use recorded with the company notes touched. The Dossier takes one the same way.
