@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (189 tests, about three seconds); 18 decision records |
+| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (190 tests, about three seconds); 19 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -155,7 +155,13 @@ the panel above the chat folds to its title. The choice is remembered and is the
    the dossier found for the role.
 5. **The selected process** (right): give a step a date and it appears on the home calendar and on the Planner; write
    what the company answered under **Responses**, one dated line each; close it with an outcome.
-6. **The dossier** (under the board) is what the agent found about that company and role, one column per part: what the
+6. **Tags** (bottom left). Click the dot of a watched company to make it primary, secondary or neither: its openings
+   take the colour of the tag. **Set** on a tag says how many times a week or a month its companies are looked at,
+   whether the agent researches each company then (that uses your plan, and is off until you turn it on), and which
+   parts of the research you do not want. **Research now** does it on the spot for the primary companies. Click a
+   company's name to read what was found about it
+   ([ADR 0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md)).
+7. **The dossier** (under the board) is what the agent found about that company and role, one column per part: what the
    company does, what the people who work there wrote under their own name, what candidates report about its
    interviews, the salary range with sources, likely questions for the step you are at and what to ask
    ([ADR 0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)).
@@ -420,7 +426,7 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
 | `server/career.ts`, `travel.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
 | `server/openings.ts` | The watched companies, the reading of their job boards, the openings and the check of the fit the agent returns |
-| `server/routines.ts` | The scheduler, the four routines, the log, proposals, menu notices |
+| `server/routines.ts` | The scheduler, the five routines, the log, proposals, menu notices |
 | `server/skills.ts`, `preferences.ts`, `i18n.ts` | Skill files and their use log, the preferences note, server-side strings |
 | `app/index.html`, `app/screens/` | The one page (header and chat panel) and the panels of each screen |
 | `app/assets/router.js` | Shows the screen an address asks for and keeps the opened ones alive |
@@ -439,7 +445,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-189 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+190 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -494,6 +500,7 @@ Each one records the alternatives that were turned down and why.
 | [0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md) | Openings come from the public job boards of the companies the user watches, read by the server; the agent only judges the fit |
 | [0017](docs/adr/0017-everything-kept-in-the-vault-is-in-english.md) | Everything kept in the vault is in English: the agent replies and writes in English whatever language the user uses; Portuguese is a second language of the interface only |
 | [0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md) | Processes sit on a board from a first step called "Applied"; the résumé is a file dropped on the screen |
+| [0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md) | A Tag (primary, secondary) says how often a watched company is looked at and whether it is researched; the research note is written by the server |
 
 ## What was measured
 

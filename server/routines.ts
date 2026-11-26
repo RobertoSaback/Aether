@@ -26,13 +26,13 @@ const daysSince = (iso: string) => Math.floor((Date.now() - new Date(iso).getTim
 import { draftPlan } from './planner.ts';
 import { forAgent } from './connections.ts';
 import { sync as syncCalendar } from './calendar.ts';
-import { readBoards, unjudged, fitPrompt, receiveFits, news, watches } from './openings.ts';
+import { readBoards, unjudged, fitPrompt, receiveFits, news, watches, researchPlan, researchPrompt, saveResearch, wishes } from './openings.ts';
 import { forRoutine, recordUse } from './skills.ts';
 
 /* ---------------- the routines and each one's settings ---------------- */
 // Order matters: the openings, the calendar and the dossiers run before the brief, so it can count on them.
 // every: how many days apart the routine runs. The boards are read twice a week, not daily: postings stay up for weeks.
-const ROUTINES = [{ id: 'openings', time: '07:30', every: 3 }, { id: 'calendar', time: '07:40', every: 1 }, { id: 'dossier', time: '07:45', every: 1 }, { id: 'brief', time: '08:00', every: 1 }] as const;
+const ROUTINES = [{ id: 'openings', time: '07:30', every: 3 }, { id: 'research', time: '07:35', every: 1 }, { id: 'calendar', time: '07:40', every: 1 }, { id: 'dossier', time: '07:45', every: 1 }, { id: 'brief', time: '08:00', every: 1 }] as const;
 type Id = typeof ROUTINES[number]['id'];
 export type Routine = { id: Id; time: string; every: number; enabled: boolean; lastRun: string };
 export type Run = { routine: string; start: string; duration: number; cost: number; result: string; summary: string; note: string };
@@ -184,7 +184,7 @@ async function runDossiers(lang: Lang): Promise<Out> {
   let cost = 0; const done: string[] = [], errors: string[] = [];
   const skill = await forRoutine('dossier');
   for (const p of due) {
-    const r = await alone(dossierPrompt(p, lang, skill?.instructions), { kind: 'dossier' });
+    const r = await alone(dossierPrompt(p, lang, skill?.instructions, await wishes(p.company)), { kind: 'dossier' });
     if (!r) return cost ? { result: 'error', summary: t(lang, 'log.busy_mid'), cost, note: '' } : null;
     cost += r.cost;
     (r.error ? errors : done).push(r.error ? `${p.company}: ${r.error}` : p.company);
@@ -199,20 +199,51 @@ async function runOpenings(lang: Lang): Promise<Out> {
   const b = await readBoards(), offered = await unjudged();
   const boards = t(lang, 'log.openings_read', { n: b.read, fresh: b.fresh }) + (b.failed.length ? t(lang, 'log.failures', { list: b.failed.join(', ') }) : '');
   if (!offered.length) return { result: b.failed.length && !b.read ? 'error' : b.read ? 'ok' : 'nothing', summary: boards.slice(0, 400), cost: 0, note: 'Openings/Watches.md' };
+  const j = await judge(offered, lang);
+  if (j.busy) return null;
+  if (j.error) return { result: 'error', summary: `${boards} ${j.error}`.slice(0, 400), cost: j.cost, note: 'Openings/Watches.md' };
+  return { result: 'ok', summary: `${boards}${t(lang, 'log.openings_fit', { n: j.n, high: j.high, medium: j.medium })}`.slice(0, 400), cost: j.cost, note: 'Openings/Watches.md' };
+}
+// The agent judges what waits, a batch at a time, until nothing waits: a new résumé or a new company can leave several hundred.
+async function judge(offered: Awaited<ReturnType<typeof unjudged>>, lang: Lang) {
   const skill = await forRoutine('openings');
-  // a batch at a time, until nothing waits: a new résumé or a new company can leave several hundred to judge
-  const total = { n: 0, high: 0, medium: 0, cost: 0 }, touched = new Set<string>();
+  const total = { n: 0, high: 0, medium: 0, cost: 0, error: '', busy: false }, touched = new Set<string>();
   for (let batch = offered, turn = 0; batch.length && turn < MAX_BATCHES; batch = await unjudged(), turn++) {
     const r = await alone(await fitPrompt(batch, lang, skill?.instructions), { readOnly: true, kind: 'openings' });
-    if (!r) { if (!turn) return null; break; }
+    if (!r) { total.busy = !turn; break; }
     total.cost += r.cost;
-    if (r.error) return { result: 'error', summary: `${boards} ${r.error}`.slice(0, 400), cost: total.cost, note: 'Openings/Watches.md' };
+    if (r.error) { total.error = r.error; break; }
     try { const fits = await receiveFits(batch, jsonFromReply(r.reply)); total.high += fits.high; total.medium += fits.medium; total.n += batch.length; }
-    catch (e: any) { return { result: 'error', summary: `${boards} ${say(lang, e)}`.slice(0, 400), cost: total.cost, note: 'Openings/Watches.md' }; }
+    catch (e: any) { total.error = say(lang, e); break; }
     batch.forEach(o => touched.add(`Openings/${o.company}.md`));
   }
-  if (skill) { try { await recordUse([skill.id], [...touched]); } catch {} }
-  return { result: 'ok', summary: `${boards}${t(lang, 'log.openings_fit', { n: total.n, high: total.high, medium: total.medium })}`.slice(0, 400), cost: total.cost, note: 'Openings/Watches.md' };
+  if (skill && touched.size) { try { await recordUse([skill.id], [...touched]); } catch {} }
+  return total;
+}
+
+// The tagged companies, as often as their Tag says: their boards are read, the agent researches each company whose Tag
+// asks for it, and what is new on the boards is judged. Started by hand it does all of it now.
+const MAX_RESEARCH = 8;                     // at most this many companies researched in one run
+async function runResearch(lang: Lang, byHand = false): Promise<Out> {
+  const plan = await researchPlan(byHand);
+  if (!plan.tagged) return { result: 'nothing', summary: t(lang, 'log.research_off'), cost: 0, note: '' };
+  if (!plan.boards.length && !plan.companies.length) return { result: 'nothing', summary: t(lang, 'log.research_rested'), cost: 0, note: '' };
+  const skill = await forRoutine('dossier');
+  let cost = 0; const done: string[] = [], errors: string[] = [];
+  for (const company of plan.companies.slice(0, MAX_RESEARCH)) {
+    const r = await alone(await researchPrompt(company, lang, skill?.instructions), { readOnly: true, kind: 'research' });
+    if (!r) { if (!done.length && !errors.length) return null; errors.push(t(lang, 'log.busy_mid')); break; }
+    cost += r.cost;
+    if (r.error) { errors.push(`${company}: ${r.error}`); continue; }
+    try { await saveResearch(company, r.reply); done.push(company); } catch (e: any) { errors.push(`${company}: ${say(lang, e)}`); }
+  }
+  if (skill && done.length) { try { await recordUse([skill.id], done.map(c => `Openings/Research/${c}.md`)); } catch {} }
+  const b = plan.boards.length ? await readBoards(plan.boards) : { read: 0, fresh: 0, failed: [] as string[] };
+  const offered = b.read ? await unjudged() : [], j = offered.length ? await judge(offered, lang) : null;
+  if (j) cost += j.cost;
+  const summary = [t(lang, 'log.openings_read', { n: b.read, fresh: b.fresh }).trim(), j && !j.error && !j.busy ? t(lang, 'log.openings_fit', { n: j.n, high: j.high, medium: j.medium }).trim() : '',
+    done.length ? t(lang, 'log.research', { list: done.join(', ') }) : '', [...b.failed, ...errors, j?.error || ''].filter(Boolean).length ? t(lang, 'log.failures', { list: [...b.failed, ...errors, j?.error || ''].filter(Boolean).join(' | ') }).trim() : ''].filter(Boolean).join(' ');
+  return { result: done.length || b.read ? 'ok' : 'error', summary: summary.slice(0, 400), cost, note: done.length ? `Openings/Research/${done[0]}.md` : 'Openings/Watches.md' };
 }
 
 async function runBrief(lang: Lang): Promise<Out> {
@@ -280,7 +311,7 @@ async function runCalendar(lang: Lang): Promise<Out> {
   if (r.error) return { result: 'error', summary: t(lang, r.error).slice(0, 400), cost: r.cost, note: '' };
   return { result: 'ok', summary: t(lang, 'log.calendar', { n: r.count }), cost: r.cost, note: 'Aether/Planner/Calendar.md' };
 }
-const DO: Record<Id, (lang: Lang) => Promise<Out>> = { openings: runOpenings, calendar: runCalendar, dossier: runDossiers, brief: runBrief };
+const DO: Record<Id, (lang: Lang, byHand?: boolean) => Promise<Out>> = { openings: runOpenings, research: runResearch, calendar: runCalendar, dossier: runDossiers, brief: runBrief };
 
 /* ---------------- running and scheduling ---------------- */
 export let running = '';                    // the id of the routine in progress, or ''
@@ -300,7 +331,7 @@ export async function runRoutine(id: string, { silent = false } = {}): Promise<b
     await commit(OUTSIDE);
     return await watching(async () => {
       let out: Out;
-      try { out = await DO[r.id](lang); } catch (e: any) { out = { result: 'error', summary: say(lang, e).slice(0, 400), cost: 0, note: '' }; }
+      try { out = await DO[r.id](lang, !silent); } catch (e: any) { out = { result: 'error', summary: say(lang, e).slice(0, 400), cost: 0, note: '' }; }
       if (!out) return false;
       // only a scheduled run is tried again: one started by hand has the user there to see it fail
       const before = failed.get(r.id), times = before?.day === day(start) ? before.times : 0;

@@ -81,6 +81,14 @@ _Avoid_: interview (that is a Step), application, job
 One stage of a Process, in order. The first is "Applied"; then, for example, screening, technical, code review, final, offer.
 _Avoid_: phase, round, stage
 
+**Tag**:
+Primary or secondary, on a Watch: the group a watched company is in, with how often the group is looked at and whether it is researched.
+_Avoid_: label, priority, tier
+
+**Research**:
+What the Agent found about a watched company, kept as a note. A Dossier is for one Process; Research is for a company with or without one.
+_Avoid_: company dossier, profile
+
 **Board**:
 The Processes laid out in columns, one per Step position; a card is dragged to the Step its Process reached.
 _Avoid_: kanban, pipeline, funnel

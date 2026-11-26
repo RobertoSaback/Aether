@@ -19,7 +19,7 @@ user and the agent write.
 │   └── Proposals/               one proposal per file
 ├── Interviews/
 │   └── <Company - Role>/        Process.md, Dossier.md
-├── Openings/                    Watches.md, Resume.md, one <Company>.md per Watch
+├── Openings/                    Watches.md, Resume.md, one <Company>.md per Watch, Research/<Company>.md
 ├── Travel/
 │   ├── Routes.md
 │   └── Queries/                 one query per file
@@ -85,7 +85,8 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | Note | Front matter | Sections and card fields |
 | --- | --- | --- |
 | `Interviews/<id>/Process.md` | `type: process`, `company`, `role`, `country`, `currency`, `mode`, `link`, `salary`, `outcome`, `created` | `## Steps`: lines `- [x] Name · YYYY-MM-DD HH:MM`; a new Process starts with `Applied`, `Screening`, `Technical`, `Code review`, `Final`, `Offer`. `## Responses`: lines `- YYYY-MM-DD · text`, newest first. `## Notes`: free text |
-| `Openings/Watches.md` | | A line `- viewed: <ISO time>` (when the list was last opened), then `## Watches`: one card per company, `source` (`greenhouse`, `ashby`, `lever`), `board` (its name on that service), `state` (`active`/`paused`), `read`, `found`, `error` |
+| `Openings/Watches.md` | | A line `- viewed: <ISO time>` (when the list was last opened), then `## Watches`: one card per company, `source` (`greenhouse`, `ashby`, `lever`), `board` (its name on that service), `state` (`active`/`paused`), `read`, `found`, `error` | A Watch may also have `tag` (`primary` or `secondary`) and `researched`. Then `## Tags`: a card for each Tag with `times`, `per` (`week`, `month`), `research` (`yes`/`no`), `leave out` and `focus` |
+| `Openings/Research/<Company>.md` | `type: research`, `company`, `tags: [career]` | `# Research <Company>` and what the Agent found, in `##` sections. Written by the server from the Agent's reply |
 | `Openings/<Company>.md` | `type: openings`, `company` | `## Openings`: one card per posting on the board, titled with the role: `id`, `location`, `team`, `remote` (`yes`/`no`), `link`, `posted`, `salary` (when the board publishes it), `seen`, `fit` (`high`/`medium`/`low`, empty until judged), `why`, `state` (`new`/`dismissed`/`applied`), `process`. Rewritten at each reading of the board: a posting that left it goes, unless the user applied |
 | `Openings/Resume.md` | `tags: [career]` | `# Résumé` and the text of the résumé the Fit is judged against. Written when a file is dropped on the Interviews screen (a PDF goes through `pdftotext`), or by hand |
 | `Travel/Queries/<id>.md` | `type: query`, `origin`, `destinations`, `depart`, `return`, `flexible`, `passengers`, `baggage`, `stops`, `cap`, `currency`, `mode`, `created`, `ran` | `## Links`, `## Overview`: `range`, `low`, `high`, `currency`, `season`, `note`, `source`, `link`. `## References`: `destination`, `price`, `currency`, `trip`, `when`, `airline`, `stops`, `source`, `link`, `seen on`. `## Trip cost`: `destination`, `part` (`stay`/`daily`), `amount`, `currency`, `basis`, `mode`, `source`, `link`, `seen on`. `## Places`: `city`, `lat`, `lon` |

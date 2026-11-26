@@ -277,6 +277,8 @@ stage.addEventListener('drop', e => { if (!carries(e, 'Files')) return; e.preven
 /* ---------------- Openings: what the boards of the watched companies list, and how each fits the résumé ---------------- */
 const olist = $('#olist'), wForm = $('#w-form');
 let O = null, showAll = false, showWatches = false, checking = false;
+let selCo = '';                                                 // a watched company whose research is on show, instead of a Dossier
+const tagOf = company => O?.watches.find(w => w.company === company)?.tag || '';
 const fresh = o => O.viewedBefore != null && o.seen > O.viewedBefore && o.state === 'new' && (o.fit === 'high' || o.fit === 'medium');
 async function applyTo(company, id) {
   try { const out = await api(`openings/${encodeURIComponent(company)}/${encodeURIComponent(id)}/apply`, 'POST', {}); setOpenings(out); await refresh(out.process.id); }
@@ -284,7 +286,8 @@ async function applyTo(company, id) {
 }
 function drawOpenings() {
   if (!O) return;
-  drawCv();
+  drawCv(); drawTags();
+  if (selCo) drawDossier();
   olist.innerHTML = '';
   const active = O.watches.filter(w => w.state === 'active');
   const last = O.watches.map(w => w.read).sort().pop();
@@ -306,7 +309,7 @@ function drawOpenings() {
   const shown = O.openings.filter(o => showAll || (o.state === 'new' && o.fit !== 'low')).sort(byFit);
   shown.forEach(o => {
     const where = [o.location, o.remote && !/remote/i.test(o.location) ? t('mode.remote') : '', o.team].filter(Boolean).join(' · ');
-    const c = el('div', `pcard ocard${fresh(o) ? ' fresh' : ''}${o.state !== 'new' ? ' off' : ''}`,
+    const c = el('div', `pcard ocard${fresh(o) ? ' fresh' : ''}${o.state !== 'new' ? ' off' : ''}${tagOf(o.company) ? ' tg-' + tagOf(o.company) : ''}`,
       `<div class="c">${esc(o.company)}${o.posted ? ' · ' + showDay(o.posted) : ''}</div><span class="fit ${o.fit || 'wait'}">${t('op.fit.' + (o.state === 'new' ? o.fit || 'wait' : o.state))}</span>
        <div class="t">${esc(o.title)}</div>${where ? `<div class="d">${esc(where)}</div>` : ''}${o.salary ? `<div class="pay">${esc(o.salary)}</div>` : ''}${o.why ? `<div class="why">${esc(o.why)}</div>` : ''}
        <div class="acts2"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer" draggable="false">${t('op.open')}</a>${o.state === 'applied' ? `<button data-a="process">${t('op.process')}</button>`
@@ -357,9 +360,72 @@ wForm.addEventListener('submit', async e => {
   go.disabled = false;
 });
 
+/* ---------------- the watched companies by Tag, and how each Tag is followed ---------------- */
+const tagsEl = $('#tags');
+let tagEdit = '', researching = false;
+const NEXT_TAG = { '': 'primary', primary: 'secondary', secondary: '' };
+function drawTags() {
+  if (!O) return;
+  tagsEl.classList.toggle('edit', !!tagEdit);
+  if (tagEdit) return;                                           // its form is open: do not draw over what is being typed
+  const how = r => tn(r.per === 'week' ? 'tg.week' : 'tg.month', r.times) + (r.research ? ' · ' + t('tg.research.on') : '');
+  const chip = w => `<span class="chip ${w.tag || 'untagged'}${w.state === 'paused' ? ' paused' : ''}${selCo === w.company ? ' on' : ''}" data-co="${esc(w.company)}"><button class="dot" data-a="tag" title="${esc(t('tg.cycle'))}"></button><button class="nm" data-a="see" title="${esc(t('tg.see'))}">${esc(w.company)}</button></span>`;
+  const group = k => {
+    const ws = O.watches.filter(w => (w.tag || '') === k), r = O.tags.find(x => x.tag === k);
+    return `<div class="tg ${k || 'untagged'}"><div class="th"><b>${t('tg.' + (k || 'none'))}</b><span>${r ? esc(how(r)) : t('tg.none.how')}</span>${r ? `<button data-set="${k}">${t('tg.set')}</button>` : ''}</div><div class="chips">${ws.map(chip).join('') || `<i>${t('tg.empty')}</i>`}</div></div>`;
+  };
+  const any = O.watches.some(w => w.tag && w.state === 'active');
+  tagsEl.innerHTML = `<div class="tt"><b>${t('tg.title')}</b><button data-a="run" title="${esc(t('tg.run.tip'))}"${researching || !any ? ' disabled' : ''}>${t(researching ? 'tg.running' : 'tg.run')}</button></div>${O.watches.length ? ['primary', 'secondary', ''].map(group).join('') : `<div class="tnote">${t('tg.nowatch')}</div>`}`;
+}
+function drawTagForm() {
+  const r = O.tags.find(x => x.tag === tagEdit);
+  tagsEl.classList.add('edit');
+  tagsEl.innerHTML = `<form class="tagset ${tagEdit}" autocomplete="off"><div class="tt"><b>${t('tg.' + tagEdit)} · ${t('tg.set.title')}</b></div>
+    <div class="trow"><span>${t('tg.look')}</span><input name="times" type="number" min="1" max="7" value="${r.times}"><span>${t('tg.times')}</span><select name="per"><option value="week"${r.per === 'week' ? ' selected' : ''}>${t('tg.per.week')}</option><option value="month"${r.per === 'month' ? ' selected' : ''}>${t('tg.per.month')}</option></select></div>
+    <label class="ck"><input type="checkbox" name="research"${r.research ? ' checked' : ''}><span>${t('tg.research')}</span></label>
+    <small>${t('tg.brings')}</small>
+    <div class="chips">${O.sections.map(k => `<label class="sx"><input type="checkbox" name="s" value="${k}"${r.skip.includes(k) ? '' : ' checked'}><span>${t('tg.s.' + k)}</span></label>`).join('')}</div>
+    <input name="focus" maxlength="200" placeholder="${esc(t('tg.focus'))}" value="${esc(r.focus)}">
+    <div class="duo"><button type="button" class="ghost" data-a="cancel">${t('common.cancel')}</button><button class="solid">${t('common.save')}</button></div></form>`;
+}
+// the agent researches the tagged companies now, in the background: the chips and the list follow it through the vault
+async function researchAll() {
+  const n = O.watches.filter(w => w.state === 'active' && (w.tag === 'primary' || O.tags.find(r => r.tag === w.tag)?.research)).length;
+  if (researching || !confirm(tn('tg.run.confirm', n))) return;
+  researching = true; drawTags();
+  try { await api('routines/research/run', 'POST'); } catch (err) { alert(err.message); }
+  const wait = setInterval(async () => { try { if (!(await api('routines')).running) { clearInterval(wait); researching = false; await loadOpenings(); } } catch { clearInterval(wait); researching = false; drawTags(); } }, 3000);
+}
+tagsEl.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.set) { tagEdit = b.dataset.set; return drawTagForm(); }
+  if (b.dataset.a === 'cancel') { tagEdit = ''; return drawTags(); }
+  if (b.dataset.a === 'run') return researchAll();
+  const company = b.closest('.chip')?.dataset.co; if (!company) return;
+  if (b.dataset.a === 'see') { selCo = selCo === company ? '' : company; if (!working) { work.hidden = true; work.innerHTML = ''; } drawTags(); return drawDossier(); }
+  if (b.dataset.a === 'tag') { try { setOpenings(await api('openings/watches/' + encodeURIComponent(company), 'PATCH', { tag: NEXT_TAG[tagOf(company)] })); } catch (err) { alert(err.message); } }
+});
+tagsEl.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, tag = tagEdit;
+  const skip = [...f.querySelectorAll('input[name=s]')].filter(i => !i.checked).map(i => i.value);
+  try { const out = await api('openings/tags/' + tag, 'PUT', { times: Number(f.times.value), per: f.per.value, research: f.research.checked, skip, focus: f.focus.value }); tagEdit = ''; setOpenings(out); }
+  catch (err) { alert(err.message); }
+});
+
 /* ---------------- the research on the selected card: its Dossier, one column per section ---------------- */
 const doc = $('#d-doc'), work = $('#d-work'), goBtn = $('#d-go');
 function drawDossier() {
+  const w = selCo && O?.watches.find(x => x.company === selCo);
+  if (selCo && !w) selCo = '';
+  if (w) {                                                       // a watched company: what the agent found about it, with no Process
+    goBtn.hidden = false; goBtn.disabled = working;
+    goBtn.textContent = working ? t('dos.building') : w.research ? t('dos.update') : t('rs.co.build');
+    $('#d-when').textContent = `${w.company.toUpperCase()} · ${t('rs.co')} · ${w.researched ? t('dos.updated', { date: stampFull(w.researched) }) : t('dos.never')}`;
+    const parts = w.research ? sections(w.research) : [];
+    doc.innerHTML = parts.length ? parts.map(s => `<div class="sec"><p class="h">${esc(s.title || t('rs.summary'))}</p><div class="st">${md(s.text)}</div></div>`).join('') : `<div class="empty">${t('rs.co.empty')}</div>`;
+    return;
+  }
   const p = cur;
   goBtn.hidden = !p;
   if (!p) { $('#d-when').textContent = ''; doc.innerHTML = `<div class="empty">${t('rs.none')}</div>`; return; }
@@ -370,16 +436,17 @@ function drawDossier() {
   doc.innerHTML = parts.length ? parts.map(s => `<div class="sec"><p class="h">${esc(s.title || t('rs.summary'))}</p><div class="st">${md(s.text)}</div></div>`).join('') : `<div class="empty">${t('rs.empty')}</div>`;
 }
 goBtn.addEventListener('click', async () => {
-  if (working || !cur) return;
+  const co = selCo;
+  if (working || (!cur && !co)) return;
   await flushNotes();
-  const id = cur.id;
+  const id = co ? '' : cur.id;
   working = true; stage.classList.add('speaking');
   work.hidden = false; work.innerHTML = `<small>${t('step.starting')}</small>`;
   drawDossier();
   let said = '', step = '', error = '', spent = 0;
   const paint = () => { work.innerHTML = `<small>${esc(step || t('step.thinking'))}…</small>${said ? md(said) : ''}`; };
   try {
-    const r = await fetch('/api/' + url(id) + '/dossier', { method: 'POST' });
+    const r = await fetch('/api/' + (co ? `openings/watches/${encodeURIComponent(co)}/research` : url(id) + '/dossier'), { method: 'POST' });
     if (!r.ok) throw new Error((await r.json()).error);
     await readStream(r, ev => {
       if (ev.type === 'text') said += ev.delta;
@@ -391,9 +458,10 @@ goBtn.addEventListener('click', async () => {
   } catch (e) { error = e.message || t('err.server'); }
   working = false; stage.classList.remove('speaking');
   await refresh(cur?.id);
-  if (cur?.id === id) {
+  if (co) await loadOpenings();
+  if (co ? selCo === co : cur?.id === id) {
     work.innerHTML = error ? `<p class="err">${esc(error)}</p>` : `<small class="ok">${t('dos.done', { cost: t('cost.equiv.caps', { cost: cost(spent) }) })}</small>${md(said)}`;
-    if (!error && !cur.dossier) work.innerHTML += `<p class="err">${t('dos.nofile')}</p>`;
+    if (!error && !co && !cur.dossier) work.innerHTML += `<p class="err">${t('dos.nofile')}</p>`;
     work.title = t('rs.close'); work.onclick = () => { if (!working) { work.hidden = true; work.innerHTML = ''; } };
   }
 });
@@ -402,6 +470,7 @@ goBtn.addEventListener('click', async () => {
 async function open(id) {
   if (noteTimer) await flushNotes();
   cur = list.find(p => p.id === id) || list[0] || null;
+  if (selCo) { selCo = ''; drawTags(); }
   if (!working) { work.hidden = true; work.innerHTML = ''; }
   savedEl.textContent = '';
   drawBoard();

@@ -179,8 +179,29 @@ export async function agenda() {
 }
 
 // The request the agent gets to build or update the dossier of a process.
-export function dossierPrompt(p: Process, lang: Lang, instructions = ''): string {
+// The parts of a Dossier, by the key a Tag uses to leave one out.
+export const SECTIONS = ['company', 'news', 'people', 'candidates', 'salary', 'questions', 'ask', 'preparation'];
+export type Wish = { skip: string[]; focus: string };
+export function dossierPrompt(p: Process, lang: Lang, instructions = '', wish: Wish = { skip: [], focus: '' }): string {
   const cur = p.current >= 0 ? p.steps[p.current] : null;
+  const parts: [string, string][] = [
+    ['company', `## The company
+What it does, size, product, where it stands now. 3 to 6 lines or items.`],
+    ['news', `## Articles and news
+3 to 6 items: - [title](link) (source, date): why it matters for the interview.`],
+    ['people', `## How the people there think
+3 to 6 items written by people who work at the company, under their own name: posts on the company's engineering or product blog, personal blogs, conference talks, a public handbook. Each as - [title](link) (author and role, date): what it shows about how they work and decide. Prefer the team the role is in. Company announcements with no author do not count. If you find none, say so.`],
+    ['candidates', `## What candidates report
+What people who went through this company's hiring say in public: the stages, how long it took, the kind of exercise, questions they were asked. Each item with the link to where you read it and its date. Sites of interview reports and salaries often refuse to be opened: use what the search result itself shows and say that you could not open the page. Never present one person's report as the company's process.`],
+    ['salary', `## Salary range
+The first line is exactly "Typical: " followed by the typical range for this role in one short line with currency and period (for example "Typical: USD 120K – 150K per year, gross"), or "Typical: not found". Then the range for this role${p.country ? ` in ${p.country}` : ''}${p.currency ? `, in ${p.currency}` : ''}, always stating the country, the currency, whether it is per month or per year and whether it is gross. Every number with the link to its source. If sources disagree, show both. If you find no reliable data for this company, say so and give the market range for the role, making clear that it is the market's. Never invent a number.`],
+    ['questions', `## Likely questions
+5 to 8 questions for the current step (${cur ? cur.name : 'general'}), each with a hint for the answer that uses what is in the user's notes when there is something.`],
+    ['ask', `## Questions to ask
+3 to 5 good questions for the user to ask this company.`],
+    ['preparation', `## Preparation
+A short list of "- [ ]" tasks for before the next step.`],
+  ];
   const file = `Interviews/${p.id}/Dossier.md`;
   return `Build the preparation dossier for this hiring process and save it to "${file}"${p.dossier ? ' (the file already exists: read it, keep what still holds and update the rest)' : ''}.
 
@@ -203,31 +224,9 @@ How to do it:
 
 Updated on YYYY-MM-DD. One sentence saying what the company does.
 
-## The company
-What it does, size, product, where it stands now. 3 to 6 lines or items.
+${parts.filter(([k]) => !wish.skip.includes(k)).map(([, text]) => text).join('\n\n')}
 
-## Articles and news
-3 to 6 items: - [title](link) (source, date): why it matters for the interview.
-
-## How the people there think
-3 to 6 items written by people who work at the company, under their own name: posts on the company's engineering or product blog, personal blogs, conference talks, a public handbook. Each as - [title](link) (author and role, date): what it shows about how they work and decide. Prefer the team the role is in. Company announcements with no author do not count. If you find none, say so.
-
-## What candidates report
-What people who went through this company's hiring say in public: the stages, how long it took, the kind of exercise, questions they were asked. Each item with the link to where you read it and its date. Sites of interview reports and salaries often refuse to be opened: use what the search result itself shows and say that you could not open the page. Never present one person's report as the company's process.
-
-## Salary range
-The first line is exactly "Typical: " followed by the typical range for this role in one short line with currency and period (for example "Typical: USD 120K – 150K per year, gross"), or "Typical: not found". Then the range for this role${p.country ? ` in ${p.country}` : ''}${p.currency ? `, in ${p.currency}` : ''}, always stating the country, the currency, whether it is per month or per year and whether it is gross. Every number with the link to its source. If sources disagree, show both. If you find no reliable data for this company, say so and give the market range for the role, making clear that it is the market's. Never invent a number.
-
-## Likely questions
-5 to 8 questions for the current step (${cur ? cur.name : 'general'}), each with a hint for the answer that uses what is in the user's notes when there is something.
-
-## Questions to ask
-3 to 5 good questions for the user to ask this company.
-
-## Preparation
-A short list of "- [ ]" tasks for before the next step.
-
-Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]]. Do not change Process.md.${instructions ? `\n\nThe user's own instructions for this job:\n"""\n${instructions.slice(0, 4000)}\n"""` : ''}
+Rules: only state what you read in a source or in a note; when you do not find something, write that you did not find it. Mention the user's notes as [[Title]]. Do not change Process.md.${wish.focus ? `\n\nThe user also wants this looked for: "${wish.focus}".` : ''}${instructions ? `\n\nThe user's own instructions for this job:\n"""\n${instructions.slice(0, 4000)}\n"""` : ''}
 
 When you finish, answer in the chat in two or three lines, in English: the most important thing you found and what you could not find.`;
 }

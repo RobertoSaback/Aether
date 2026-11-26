@@ -4,7 +4,7 @@ import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { vault, put, read, exists, agent, calls, flag, failure, VAULT } from './helpers.ts';
-import { addWatch, saveResume, release, BATCH, changeWatch, removeWatch, watches, openings, panel, boardOf, readBoards, unjudged, fitPrompt, receiveFits, changeOpening, apply, news, markViewed, SOURCES } from '../server/openings.ts';
+import { addWatch, saveResume, release, changeTag, wishes, researchPlan, researchPrompt, saveResearch, BATCH, changeWatch, removeWatch, watches, openings, panel, boardOf, readBoards, unjudged, fitPrompt, receiveFits, changeOpening, apply, news, markViewed, SOURCES } from '../server/openings.ts';
 import { runRoutine, config, changeRoutine, notices, log, tick, panel as routines } from '../server/routines.ts';
 import { process_, changeProcess, createProcess, deleteProcess, typical, dossierPrompt } from '../server/career.ts';
 import { skills, changeSkill } from '../server/skills.ts';
@@ -184,6 +184,58 @@ describe('the fit', () => {
     expect(await failure(() => deleteProcess(p.id))).toBe('error.process_missing');
     expect(await failure(() => deleteProcess('../Openings'))).toBe('error.process_missing');
   });
+  test('a tag colours a company, says how often it is looked at, and has the agent research it', async () => {
+    serve({ 'job-board/acme': { jobs: [{ id: 'p-1', title: 'Support Engineer', jobUrl: 'https://jobs.ashbyhq.com/acme/p-1', isListed: true }] } });
+    for (const id of ['openings', 'calendar', 'dossier', 'brief']) await changeRoutine(id, { enabled: false });
+    expect((await panel()).tags.map(r => [r.tag, r.times, r.per, r.research, r.days])).toEqual([['primary', 1, 'week', false, 7], ['secondary', 1, 'week', false, 7]]);
+    expect(await runRoutine('research')).toBe(true);
+    expect((await routines()).log[0]).toMatchObject({ routine: 'research', result: 'nothing' });   // no company has a tag
+    expect(await failure(() => changeWatch('Acme', { tag: 'best' }))).toBe('error.tag');
+    await changeWatch('Acme', { tag: 'primary' });
+    await changeTag('primary', { times: 2, per: 'month', skip: ['salary', 'nonsense'], focus: 'their "support" tooling' });
+    expect(await failure(() => changeTag('primary', { times: 9 }))).toBe('error.tag_times');
+    expect(await failure(() => changeTag('other', { times: 1 }))).toBe('error.tag');
+    const p1 = await panel();
+    expect(p1.watches[0]).toMatchObject({ company: 'Acme', tag: 'primary', research: null });
+    expect(p1.tags[0]).toMatchObject({ times: 2, per: 'month', days: 15, research: false, skip: ['salary'], focus: "their 'support' tooling" });
+    expect(await wishes('Acme')).toEqual({ skip: ['salary'], focus: "their 'support' tooling" });
+    expect(await wishes('Nobody')).toEqual({ skip: [], focus: '' });
+    // alone, with research off and the board read a moment ago, nothing is due; by hand a primary company is researched
+    expect(await researchPlan(false)).toEqual({ tagged: 1, boards: [], companies: [] });
+    expect(await researchPlan(true)).toEqual({ tagged: 1, boards: ['Acme'], companies: ['Acme'] });
+    const prompt = await researchPrompt('Acme', 'en', 'Always look for the handbook.');
+    expect(prompt).toContain('# Research Acme');
+    expect(prompt).toContain('## The company');
+    expect(prompt).not.toContain('## Salary range');                              // the tag leaves it out
+    expect(prompt).toContain("their 'support' tooling");
+    expect(prompt).toContain('Always look for the handbook.');
+    agent({ reply: 'Here it is.\n\n# Research on them\n\nUpdated on 2026-11-26. Acme sells anvils.\n\n## The company\n\n- Anvils.\n' });
+    expect(await runRoutine('research')).toBe(true);                              // by hand
+    expect(flag(calls()[0].args, '--tools')).toEqual(['Read,Glob,Grep,WebSearch,WebFetch']);   // read-only: the server writes the note
+    const note = read('Openings/Research/Acme.md');
+    expect(note).toStartWith('---\ntype: research\ncompany: Acme\ntags: [career]\n---\n\n# Research Acme\n');
+    expect(note).not.toContain('Here it is.');
+    const p2 = await panel();
+    expect(p2.watches[0].research).toContain('Acme sells anvils.');
+    expect(p2.watches[0].researched).not.toBe('');
+    expect((await routines()).log[0]).toMatchObject({ routine: 'research', result: 'ok', note: 'Openings/Research/Acme.md' });
+    expect(await failure(() => saveResearch('Acme', 'Sorry, I could not do it.'))).toBe('error.research');
+    expect(await failure(() => saveResearch('Nobody', '# x\n\n## y\n'))).toBe('error.watch_missing');
+    // scheduled: due only when the tag asks for research and the last one is older than the tag's interval
+    await changeTag('primary', { research: true });
+    expect((await researchPlan(false)).companies).toEqual([]);
+    put('Openings/Watches.md', read('Openings/Watches.md').replace(/- researched: .*/, '- researched: 2020-01-01T00:00:00.000Z').replace(/- read: .*/, '- read: 2020-01-01T00:00:00.000Z'));
+    expect(await researchPlan(false)).toEqual({ tagged: 1, boards: ['Acme'], companies: ['Acme'] });
+    // the tag also shapes the Dossier of a process at that company
+    const proc = await createProcess({ company: 'Acme', role: 'Engineer' });
+    const d = dossierPrompt(proc, 'en', '', await wishes('Acme'));
+    expect(d).toContain('## Likely questions');
+    expect(d).not.toContain('## Salary range');
+    expect(dossierPrompt(proc, 'en')).toContain('## Salary range');
+    await changeWatch('Acme', { tag: '' });
+    expect((await researchPlan(true)).tagged).toBe(0);
+    expect(read('Openings/Watches.md')).toContain('### primary');                 // the tag keeps its settings
+  });
   test('an opening applied to becomes a Process with its link, and cannot be applied to twice', async () => {
     await receiveFits(await unjudged(), { fits: [{ n: 3, fit: 'medium', why: 'Support background; region unclear.' }] });
     const p = await apply('Acme', 'a-1');
@@ -237,7 +289,7 @@ describe('the routine', () => {
     expect(await unjudged()).toHaveLength(1);
   });
   test('it runs every three days, not every day, and says when it is next due', async () => {
-    for (const id of ['calendar', 'dossier', 'brief']) await changeRoutine(id, { enabled: false });
+    for (const id of ['research', 'calendar', 'dossier', 'brief']) await changeRoutine(id, { enabled: false });
     await changeRoutine('openings', { time: '00:00' });
     const ago = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
     const last = (iso: string) => put('Aether/Routines/Routines.md', read('Aether/Routines/Routines.md').replace(/(### openings[\s\S]*?- last run:).*/, `$1 ${iso}`));

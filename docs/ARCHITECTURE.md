@@ -171,6 +171,7 @@ stateDiagram-v2
 | Routine | Default time | Mode | What it does |
 | --- | --- | --- | --- |
 | `openings` | 07:30, every 3 days | Read-only | Reads the job boards of the Watches itself, then asks the Agent which of the new Openings fit the user; the Agent is not started when no board has anything new ([ADR 0016](adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)) |
+| `research` | 07:35, daily | Read-only | For the Watches with a Tag, as often as the Tag says: reads their boards, has the Agent research each company whose Tag asks for it (the server writes the note) and has what is new judged ([ADR 0019](adr/0019-tags-say-how-a-watched-company-is-followed.md)) |
 | `calendar` | 07:40 | Read-only | Copies the events of the next 14 days from Google Calendar into `Aether/Planner/Calendar.md`; does nothing while the Connection is not in use |
 | `dossier` | 07:45 | Unattended | Refreshes the Dossier of Processes with a Step dated today or in the next 2 days |
 | `brief` | 08:00 | Read-only | Writes the morning brief, opens the day's Conversation with it, may leave up to 2 Proposals; then drafts today's Plan if there is none |
@@ -289,7 +290,7 @@ erDiagram
 | `server/preferences.ts` | The Preferences note |
 | `server/planner.ts` | Tasks scanned from checkbox lines, one-line rewrites, the day and week notes of the Planner (Blocks, focus time, Goals), the Plan prompt and the check of what the agent returns |
 | `server/weather.ts` | The hourly forecast from Open-Meteo, by coordinates or city name, cached in memory |
-| `server/routines.ts` | The scheduler, the four routines, the log, Proposals, Notices |
+| `server/routines.ts` | The scheduler, the five routines, the log, Proposals, Notices |
 | `server/skills.ts` | Skill files, the use log, the list of Connections, the Routine a Skill guides |
 | `server/i18n.ts` | Server-side strings in English and Portuguese |
 | `app/assets/airports.js`, `airport-search.js`, `airports.txt` | The airports: the well-known ones with the city they serve, the table of every airport with a code ([OurAirports](https://ourairports.com/data/), public domain), the search over it and the suggestions under a field |
@@ -407,7 +408,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 189 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 190 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it

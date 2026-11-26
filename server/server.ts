@@ -6,7 +6,7 @@ import { VAULT, state, createNote, split, titleOf } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
-import { panel as openingsPanel, saveResume, release, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
+import { panel as openingsPanel, saveResume, release, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
@@ -97,7 +97,7 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!m[2] && method === 'DELETE') { await deleteProcess(id(m[1])); await release(id(m[1])); return json({ deleted: id(m[1]) }); }
     if (m[2] && method === 'POST') {
       const p = await process_(id(m[1]));
-      return p ? ndjson(job(async l => dossierPrompt(p, l, (await forRoutine('dossier'))?.instructions), req.signal, { kind: 'dossier', about: p.company })) : missing('error.process_missing');
+      return p ? ndjson(job(async l => dossierPrompt(p, l, (await forRoutine('dossier'))?.instructions, await wishes(p.company)), req.signal, { kind: 'dossier', about: p.company })) : missing('error.process_missing');
     }
   }
 
@@ -106,6 +106,12 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/openings/resume' && method === 'PUT') { const reset = await saveResume(await body()); return json({ reset, ...(await openingsPanel()) }); }
   if (path === '/api/openings/viewed' && method === 'POST') { await markViewed(); return json(await openingsPanel()); }
   if (path === '/api/openings/watches' && method === 'POST') { await addWatch(await body()); return json(await openingsPanel(), 201); }
+  if ((m = path.match(/^\/api\/openings\/tags\/([^/]+)$/)) && method === 'PUT') { await changeTag(id(m[1]), await body()); return json(await openingsPanel()); }
+  if ((m = path.match(/^\/api\/openings\/watches\/([^/]+)\/research$/)) && method === 'POST') {
+    const company = id(m[1]);
+    const first = await researchPrompt(company, 'en');           // an unknown company is refused before the job starts
+    return ndjson(job(async l => (first && researchPrompt(company, l, (await forRoutine('dossier'))?.instructions)), req.signal, { readOnly: true, kind: 'research', about: company, after: async r => { await saveResearch(company, r); } }));
+  }
   if ((m = path.match(/^\/api\/openings\/watches\/([^/]+)$/))) {
     if (method === 'PATCH') { await changeWatch(id(m[1]), await body()); return json(await openingsPanel()); }
     if (method === 'DELETE') { await removeWatch(id(m[1])); return json(await openingsPanel()); }

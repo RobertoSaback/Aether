@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Tags on watched companies.** Primary or secondary, each with its colour, how many times a week or a month its
+  companies are looked at, and whether the agent researches each company then. **Research now** does it on the spot;
+  what was found about a company shows under the board
+  ([ADR 0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md)).
 - **Airports by name on the Travel form.** Typing a city, a country, an airport or a code in Origin or Destinations
   suggests airports with their codes; the Query then shows the code with its city, region and country, for any of
   5,333 airports (table from OurAirports, public domain).

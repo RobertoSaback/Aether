@@ -136,7 +136,7 @@ describe('the API', () => {
     const made = await (await send('POST', '/api/processes', { company: 'Acme', role: 'Support' })).json();
     const back = await (await send('PATCH', `/api/processes/${encodeURIComponent(made.id)}`, { response: 'They wrote back' })).json();
     expect(back.responses).toEqual([{ when: day(), text: 'They wrote back' }]);
-    expect((await (await get('/api/skills')).json()).routines.map((r: any) => r.id)).toEqual(['openings', 'calendar', 'dossier', 'brief']);
+    expect((await (await get('/api/skills')).json()).routines.map((r: any) => r.id)).toEqual(['openings', 'research', 'calendar', 'dossier', 'brief']);
   });
   test('interviews: create, change, read, and a missing one is a 404', async () => {
     const made = await (await send('POST', '/api/processes', { company: 'Wise', role: 'Engineer' })).json();
