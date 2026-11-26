@@ -2,7 +2,8 @@
 
 The server listens on `127.0.0.1:8731` only and rejects requests whose `Host` or `Origin` is not `localhost` / `127.0.0.1`.
 Bodies are JSON. Errors are `{ "error": "message" }` with a 4xx status; `409` means the note changed while the server was
-writing to it and nothing was written, so the request can simply be made again.
+writing to it and nothing was written, so the request can simply be made again. On `PUT /api/skills/:id` it also means
+the `version` sent is not the skill's current one: get the skill again and redo the change on it.
 
 Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per line:
 
@@ -127,10 +128,10 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/skills` | `{ skills, connections, uses }`; a connection is `{ id, state }` with `state` `on` (connected in the account and listed by a skill), `ready` (connected, not listed) or `off` |
+| `GET /api/skills` | `{ skills, connections, uses }`; a skill carries the `version` of its file's text; a connection is `{ id, state }` with `state` `on` (connected in the account and listed by a skill), `ready` (connected, not listed) or `off` |
 | `POST /api/connections/check` | Asks the CLI again which connectors the account has → `{ connections }` |
 | `POST /api/skills` | `{ name, description }` → `{ id }` |
-| `PUT /api/skills/:id` | `{ description, verbs, connections, instructions }` |
+| `PUT /api/skills/:id` | `{ version, description, verbs, connections, instructions }` → `{ ok, version }`. `version` is the one the skill was read with and is required; when the file changed since, or none is sent, the answer is `409` and nothing is written. The `version` in the answer goes with the next save |
 
 **Skill**: `{ id, name, description, verbs, connections, instructions, uses, lastUse, notes }`.
 **Connection**: `{ id, state }` with ids `google-calendar`, `gmail`, `serpapi`, `numbeo`, `firecrawl`; `state` is `off` for all of them today.

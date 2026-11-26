@@ -44,6 +44,9 @@ form.addEventListener('submit', async e => {
 /* ---------------- centre: the open Skill ---------------- */
 const sform = $('#sform'), savedEl = $('#k-saved');
 let timer = null, picked = new Set();
+// Saves go one at a time, in order: each sends the version of the text the page holds, and gets the next one back.
+// stale: a save found the skill changed elsewhere. Saving stops and the text stays here until the skill is loaded again.
+let saving = Promise.resolve(), writes = 0, stale = false;
 function drawMain() {
   const s = cur;
   $('#k-name').textContent = s.name.toUpperCase();
@@ -59,14 +62,32 @@ function drawMain() {
   });
   drawSide();
 }
-async function save() {
+function save() {
   clearTimeout(timer); timer = null;
-  if (!cur) return;
-  savedEl.textContent = t('saved.busy');
-  try { await api('skills/' + encodeURIComponent(cur.id), 'PUT', { description: sform.description.value, verbs: sform.verbs.value, connections: [...picked], instructions: sform.instructions.value }); savedEl.textContent = t('saved.ok'); }
-  catch (err) { savedEl.textContent = `${t('saved.failed')}: ${err.message.toUpperCase()}`; }
+  if (!cur || stale) return;
+  // read now: by the time the request goes, the form may be showing another skill
+  const s = cur, body = { description: sform.description.value, verbs: sform.verbs.value, connections: [...picked], instructions: sform.instructions.value };
+  savedEl.textContent = t('saved.busy'); writes++;
+  saving = saving.then(async () => {
+    try { s.version = (await api('skills/' + encodeURIComponent(s.id), 'PUT', { ...body, version: s.version })).version; if (!stale) savedEl.textContent = t('saved.ok'); }
+    catch (err) {
+      if (err.status === 409 && s === cur) setStale(true);                                    // edited in Obsidian or by the agent meanwhile
+      else if (!stale) savedEl.textContent = `${t('saved.failed')}: ${err.message.toUpperCase()}`;
+    }
+  });
 }
-sform.addEventListener('input', () => { savedEl.textContent = ''; clearTimeout(timer); timer = setTimeout(save, 900); });
+// The skill changed elsewhere and the text here was not saved: the line says so and loads the skill again when clicked.
+function setStale(on) {
+  stale = on;
+  savedEl.classList.toggle('stale', on);
+  savedEl.textContent = on ? `${t('saved.failed')}: ${t('saved.changed')}` : '';
+  savedEl.title = on ? t('saved.changed.tip') : '';
+  if (on) { savedEl.setAttribute('role', 'button'); savedEl.tabIndex = 0; } else { savedEl.removeAttribute('role'); savedEl.removeAttribute('tabindex'); }
+}
+function reload() { if (!stale) return; document.activeElement?.blur?.(); setStale(false); refresh(); }
+savedEl.addEventListener('click', reload);
+savedEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reload(); } });
+sform.addEventListener('input', () => { if (stale) return; savedEl.textContent = ''; clearTimeout(timer); timer = setTimeout(save, 900); });
 sform.addEventListener('focusout', () => { if (timer) save(); });
 sform.addEventListener('submit', e => e.preventDefault());
 
@@ -91,15 +112,20 @@ function drawSide() {
 /* ---------------- loading ---------------- */
 function open(id) {
   if (timer) save();
+  const reread = stale;                                            // the list is as old as the text that could not be saved
+  if (stale) setStale(false);
   cur = data.skills.find(s => s.id === id) || data.skills[0] || null;
   savedEl.textContent = '';
   stage.classList.toggle('open', !!cur);
   drawList();
   if (cur) { document.activeElement?.blur?.(); history.replaceState(null, '', location.pathname + '#' + encodeURIComponent(cur.id)); drawMain(); }
+  if (reread) refresh(cur?.id);
 }
 async function refresh(id) {
   try {
-    data = await api('skills');
+    let got, n;
+    do { await saving; n = writes; got = await api('skills'); } while (n !== writes);   // a save made meanwhile would leave this copy one version behind
+    data = got;
     conn(true);
     const want = id || cur?.id || decodeURIComponent(location.hash.slice(1));
     cur = data.skills.find(s => s.id === want) || data.skills[0] || null;
@@ -109,7 +135,7 @@ async function refresh(id) {
   } catch { conn(false); }
 }
 await refresh();
-onVaultChange(() => { if (!timer && !sform.contains(document.activeElement)) refresh(); }, 600, stage);
+onVaultChange(() => { if (!timer && !stale && !sform.contains(document.activeElement)) refresh(); }, 600, stage);
 // called by the router each time this screen is put on the stage; "skills#id" opens that one
 export function show({ hash }) {
   if (hash && hash !== cur?.id) open(hash);

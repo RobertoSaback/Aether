@@ -141,6 +141,7 @@
 .none.mid { top: 330px; } .none.low { top: 440px; }
 .seal.corner { position: absolute; right: 14px; top: 14px; }
 .saved.low { top: auto; bottom: 16px; right: 18px; }
+.saved.stale { color: var(--red); cursor: pointer; text-decoration: underline; }
 .foot.narrow { width: 420px; }
 .detail .num.pay { font-size: 16px; line-height: 22px; }
 .detail .big.sm { font-size: 15px; }

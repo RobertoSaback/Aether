@@ -27,7 +27,7 @@ export function fitStage(stage, onScale) {
 export async function api(path, method = 'GET', body) {
   const r = await fetch('/api/' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   const out = await r.json();
-  if (!r.ok) throw new Error(out.error || 'Request failed.');
+  if (!r.ok) throw Object.assign(new Error(out.error || 'Request failed.'), { status: r.status });   // 409: the note changed
   return out;
 }
 

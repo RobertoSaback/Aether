@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 2,650 lines of server code and 3,200 lines of page code; 1,800 lines of tests (163 tests, about three seconds); 15 decision records |
+| **Size** | About 2,650 lines of server code and 3,200 lines of page code; 1,800 lines of tests (166 tests, about three seconds); 15 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -418,7 +418,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-163 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+166 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -435,6 +435,7 @@ in the same stream format. That makes the important claims of this README checka
 | A proposal only appends, and never outside the vault or into the agent's own folder | `tests/agent.test.ts` |
 | Other sites and DNS rebinding are refused; paths cannot leave the app folder | `tests/server.test.ts` |
 | A note that changed since the server read it is not overwritten; a write leaves no half-written or stray file | `tests/files.test.ts` |
+| A skill edited elsewhere while its editor was open is not replaced by the page's older text; a save with no version is refused | `tests/files.test.ts`, `tests/server.test.ts` |
 | With the vault under Git, a job is one commit apart from the user's own changes, and only notes are committed | `tests/history.test.ts` |
 | Search ignores accents and capitals, follows the files, and cannot be broken by what is typed | `tests/search.test.ts` |
 | Every run of the agent leaves a line in the usage note | `tests/usage.test.ts` |

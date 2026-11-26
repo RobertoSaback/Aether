@@ -7,6 +7,7 @@ import { vault, put, read, exists, failure, day, VAULT } from './helpers.ts';
 import { load, store, watching, Changed } from '../server/files.ts';
 import { addTask } from '../server/planner.ts';
 import { decideProposal } from '../server/routines.ts';
+import { skills, createSkill, changeSkill } from '../server/skills.ts';
 import { say } from '../server/i18n.ts';
 
 const at = (rel: string) => join(VAULT, rel);
@@ -90,5 +91,37 @@ describe('the screens write through it', () => {
     expect(read(`Aether/Planner/${day()}.md`)).toContain('- [ ] Buy milk');
     expect(read('Projects/Site.md')).toBe('# Site\n\ntext\n\n- [ ] Next step\n');
     for (const dir of ['Projects', 'Aether/Planner', 'Aether/Proposals']) expect(readdirSync(at(dir)).filter(n => n.startsWith('.'))).toEqual([]);
+  });
+});
+
+// The rule above covers the moment of a write. A page holds a text for minutes: the editor of a skill is open while the
+// same file can be edited in Obsidian or by the agent. So the page sends back the version of the text it was shown.
+describe('a page says which text its change was made on', () => {
+  const FILE = 'Aether/Skills/Career.md';
+  const shown = async () => (await skills())[0].version;
+  test('a skill edited elsewhere after the page read it is not replaced by the older text of the page', async () => {
+    const id = await createSkill({ name: 'Career', description: 'Interview prep' });
+    const old = await shown();                                       // what the page holds while the user types
+    put(FILE, read(FILE).replace('Interview prep', 'Edited in Obsidian'));
+    expect(await failure(() => watching(() => changeSkill(id, { version: old, instructions: 'Typed on the page' })))).toBe('error.skill_changed');
+    expect(read(FILE)).toContain('Edited in Obsidian');
+    expect(read(FILE)).not.toContain('Typed on the page');
+    // made on the text as it is now, the same change goes through and the other edit is still there
+    const next = await watching(async () => changeSkill(id, { version: await shown(), instructions: 'Typed on the page' }));
+    expect(read(FILE)).toContain('Edited in Obsidian');
+    expect(read(FILE)).toContain('Typed on the page');
+    // the answer is the version to send with the next save, so the page keeps saving as the user types
+    expect(next).toBe(await shown());
+    await watching(() => changeSkill(id, { version: next, description: 'Second save' }));
+    expect((await skills())[0]).toMatchObject({ description: 'Second save', instructions: 'Typed on the page' });
+  });
+  test('a save that names no version is refused: leaving it out does not skip the check', async () => {
+    const id = await createSkill({ name: 'Career', description: 'Interview prep' });
+    const before = read(FILE);
+    expect(await failure(() => changeSkill(id, { instructions: 'x' }))).toBe('error.skill_changed');
+    expect(await failure(() => changeSkill(id, { version: '', instructions: 'x' }))).toBe('error.skill_changed');
+    expect(read(FILE)).toBe(before);
+    expect(say('en', new Changed('x', 'error.skill_changed'))).toContain('changed somewhere else');
+    expect(say('pt', new Changed('x', 'error.skill_changed'))).toContain('mudou em outro lugar');
   });
 });

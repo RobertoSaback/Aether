@@ -36,3 +36,29 @@ Two rules close both, in one module every write goes through (`server/files.ts`)
 - A note that is a symbolic link stays one, and a note's permissions are kept.
 - This protects against the server. Two edits made by the user and the Agent to the same note at the same moment are
   between Obsidian and the Agent's own tools, as before.
+
+## Amendment: a page that holds a text sends back its version
+
+The rule above covers one piece of work, which lasts a request. The editor of a Skill is a different case: the page reads
+the Skill, the user types for minutes, and each save sends the whole text back. `changeSkill` read the file and wrote it
+in the same request, so the check passed, and an edit made meanwhile in Obsidian or by the Agent was replaced by the
+page's older copy. The page does reload when the Vault changes, but not while the cursor is in the editor, which is
+exactly when it matters.
+
+So a Skill is served with a **version**, the first 12 characters of the SHA-256 of its file's text, and a save names the
+version it was made on. Inside the request the server compares it with the file: equal, it writes and answers with the
+new version; different, or missing, it answers `409` and writes nothing. The page saves one request at a time, each with
+the version the one before returned. On a `409` it stops saving, keeps the text on screen and offers to load the Skill
+as it is now; the user decides what to carry over.
+
+Considered:
+
+- **Making the version optional.** A caller that forgot it would be unprotected without anyone noticing, the same
+  objection as to a version passed by hand above. Required, forgetting fails at the first save.
+- **Merging on the server**, field by field or line by line. The server would be guessing what an edit meant, as before.
+- **Reloading the editor while the user types.** It would take the text from under the cursor.
+
+A version is passed by hand only where a whole text leaves the server and comes back later; a small change (a task
+line, a block, one field) is applied to the file as it is at that moment and needs none. **Not covered yet:** the notes
+field and the list of Steps of a Process on the Interviews screen have the same shape as the Skill editor and still go
+back without a version. Any new editor of whole texts needs the same check.

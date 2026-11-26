@@ -18,7 +18,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
 | Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
 | Calendar on the Planner | A Routine copies the next 14 days of events into a note; the schedule shows them and the Plan works around them |
-| Tests | 163 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
+| Tests | 166 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
 | Careful writes | Every write replaces the file in one step and is refused when the note changed since it was read ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)) |
 | History | In a vault under Git, one commit per job of the Agent, apart from the user's own changes ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)) |
 | Search | A keyword index that ignores accents and capitals: a search row on the home screen, and the matching Notes handed to the Agent with each chat message ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)) |
@@ -53,6 +53,8 @@ All of this was run for real against a test Vault during development.
 - A Routine tried again at its real time, 5 and 15 minutes later (the tests call the scheduler's tick directly).
 - Whether the Notes handed to the Agent with a chat message make its answers better or only longer: no real run was made.
 - The search row with a keyboard and a mouse; it was checked with a headless capture and scripted typing.
+- The Skills editor refusing a save in a browser. The server's refusal is in the automated tests; the page's part (saves
+  in order, the line that says the Skill changed elsewhere and loads it again) was written without a browser run.
 - `scripts/install.sh` starting the service: it was run with `--no-start`, into an empty home folder.
 
 - A person clicking through the screens in a browser. The pages were checked with headless screenshots and scripted clicks.

@@ -3,15 +3,19 @@
 // a write replaces the file in one step (a temporary file, then a rename), so a crash never leaves half a note; and inside
 // one piece of work (a request, a job, a routine) the server refuses to overwrite a note that changed since it read it.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import { readFile, writeFile, rename, mkdir, stat, realpath, unlink } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 
 // An error the server translates on the way out (i18n.ts looks the message up as a key).
 export class Changed extends Error {
-  key = 'error.note_changed';
   vars: Record<string, unknown> = {};
-  constructor(public path: string) { super('error.note_changed'); }
+  constructor(public path: string, public key = 'error.note_changed') { super(key); }
 }
+
+// The version of a note's text. A page that keeps a text on screen for minutes sends it back with its change, and the
+// change is refused when the note is no longer that text: the memory of one piece of work does not reach that far.
+export const versionOf = (text: string) => createHash('sha256').update(text).digest('hex').slice(0, 12);
 
 // What this piece of work has read so far: path → the text it saw, or null when the file was not there.
 const work = new AsyncLocalStorage<Map<string, string | null>>();

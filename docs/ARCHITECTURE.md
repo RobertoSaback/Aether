@@ -397,7 +397,7 @@ opened from a chat marker) asks the panel to go narrow.
 
 ## 9. Tests
 
-`bun test` runs 163 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 166 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -416,7 +416,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | `connections.test.ts` | A Connection is in use only when connected and listed by a Skill; the agent then gets its reading tools and no other connector |
 | `calendar.test.ts` | Which events are kept, that a title cannot inject anything into the vault, that the Plan cannot overlap an event, the sync Routine |
 | `pages.test.ts` | Both languages have the same keys, every text and file a page asks for exists, the chat's Markdown cannot inject markup |
-| `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
+| `files.test.ts` | One-step writes that leave nothing behind, every way a write is refused because the note changed, and a skill saved from a page that shows an older text |
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
 | `search.test.ts` | Accents, capitals, word starts, ranking, the index following the files, queries that cannot break it, the hint in the chat |
@@ -460,6 +460,11 @@ sequenceDiagram
   One request, one job or one routine run is a context of its own (Node's `AsyncLocalStorage`, which follows the awaits).
   `load` records the text of each note read in it; `store` compares before writing. No feature passes a version around,
   and a new one is covered without knowing. A write that read nothing first is not checked.
+- **A page that holds a text sends back its version.** The memory of a piece of work lasts one request; the editor of a
+  Skill keeps a text open for minutes and sends all of it back. So a Skill is served with the version of its file (the
+  first 12 characters of the SHA-256 of the text), the page sends that version with each save and gets the next one in
+  the answer, and a save on a version that is no longer the file's is refused with `409`. The page then stops saving,
+  keeps the text on screen and offers to load the Skill as it is now.
 - **The rename is what makes a write whole.** The temporary file sits in the same folder, so the rename stays on one
   file system and is a single step. Its name starts with a dot, which the watcher, the scan and Obsidian ignore.
 - **Two commits around a job** ([ADR 0014](adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)). The

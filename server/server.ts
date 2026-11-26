@@ -145,7 +145,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/skills' && method === 'GET') return json({ skills: await skills(), connections: await connections(), uses: (await uses()).slice(0, 30) });
   if (path === '/api/connections/check' && method === 'POST') { await refreshConnections({ wait: true, force: true }); return json({ connections: await connections() }); }
   if (path === '/api/skills' && method === 'POST') return json({ id: await createSkill(await body()) }, 201);
-  if ((m = path.match(/^\/api\/skills\/([^/]+)$/)) && method === 'PUT') { await changeSkill(id(m[1]), await body()); return json({ ok: true }); }
+  if ((m = path.match(/^\/api\/skills\/([^/]+)$/)) && method === 'PUT') return json({ ok: true, version: await changeSkill(id(m[1]), await body()) });
 
   return missing('error.not_found');
 }

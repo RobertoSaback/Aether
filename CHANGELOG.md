@@ -24,6 +24,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 - **The server no longer overwrites an edit made elsewhere.** A write is refused (`409`) when the note changed since the
   server read it, and every write replaces the file in one step
   ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)).
+- **The Skills editor no longer replaces an edit made while it was open.** A skill is served with a `version`, and
+  `PUT /api/skills/:id` needs it: when the file changed since the page read it (in Obsidian, or by the agent), the save
+  is refused with `409`, the text stays in the editor, and a click loads the skill as it is now. A save without a
+  `version` is refused too.
 - **A scheduled routine that fails is tried again**, after 5 and then 15 minutes, before giving up for the day. The
   routines after it do not wait.
 

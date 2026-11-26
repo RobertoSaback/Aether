@@ -134,6 +134,19 @@ describe('the API', () => {
     expect((await p.json()).values.planner.day_start).toBe('07:00');
     expect((await (await get('/api/planner')).json()).prefs.start).toBe('07:00');
   });
+  test('a skill is saved only on the text the page was shown: an older version is a 409 and writes nothing', async () => {
+    const made = await (await send('POST', '/api/skills', { name: 'Research', description: 'Look things up' })).json();
+    const one = async () => (await (await get('/api/skills')).json()).skills.find((s: any) => s.id === made.id);
+    const shown = (await one()).version;
+    const first = await send('PUT', `/api/skills/${made.id}`, { version: shown, instructions: 'First' });
+    expect(first.status).toBe(200);
+    const stale = await send('PUT', `/api/skills/${made.id}`, { version: shown, instructions: 'From the older text' });
+    expect(stale.status).toBe(409);
+    expect((await one()).instructions).toBe('First');
+    const next = await send('PUT', `/api/skills/${made.id}`, { version: (await first.json()).version, instructions: 'Second' });
+    expect(next.status).toBe(200);
+    expect(await one()).toMatchObject({ instructions: 'Second', version: (await next.json()).version });
+  });
   test('the language is kept on the server and errors follow it', async () => {
     expect((await (await send('PUT', '/api/settings', { lang: 'pt' })).json()).lang).toBe('pt');
     expect((await (await get('/api/nothing-here')).json()).error).toBe('Não existe.');

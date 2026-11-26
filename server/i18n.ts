@@ -65,6 +65,7 @@ const TEXT: Record<string, [string, string]> = {
   'error.skill_exists': ['A skill with that name already exists.', 'Já existe uma habilidade com esse nome.'],
   'error.empty_brief': ['The agent returned an empty brief.', 'O agente devolveu um resumo vazio.'],
   'error.task_moved': ['That task is no longer where it was. The list was refreshed; try again.', 'Essa tarefa não está mais onde estava. A lista foi atualizada; tente de novo.'],
+  'error.skill_changed': ['This skill changed somewhere else after this page read it, so nothing was saved. Load it again and redo the change.', 'Essa habilidade mudou em outro lugar depois que esta página a leu, então nada foi salvo. Carregue de novo e refaça a mudança.'],
   'error.note_changed': ['That note changed while Aether was writing to it, so nothing was written. Try again.', 'Essa nota mudou enquanto o Aether escrevia nela, então nada foi gravado. Tente de novo.'],
   'error.task_text': ['Write what the task is.', 'Escreva qual é a tarefa.'],
   'error.day': ['Invalid day.', 'Dia inválido.'],

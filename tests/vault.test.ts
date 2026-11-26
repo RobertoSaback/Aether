@@ -139,7 +139,7 @@ describe('preferences, skills and settings', () => {
   });
   test('a skill is a file; its id cannot leave the folder and only known connections are kept', async () => {
     const id = await createSkill({ name: 'Career', description: 'Jobs: prep & follow-up' });
-    await changeSkill(id, { verbs: ['prepare', 'assess', 'follow', 'extra'], connections: ['gmail', 'upwork', 'made-up'], instructions: '# Big heading\n1. Do it' });
+    await changeSkill(id, { version: (await skills())[0].version, verbs: ['prepare', 'assess', 'follow', 'extra'], connections: ['gmail', 'upwork', 'made-up'], instructions: '# Big heading\n1. Do it' });
     const [s] = await skills();
     expect(s).toMatchObject({ id: 'Career', description: 'Jobs: prep & follow-up', verbs: ['PREPARE', 'ASSESS', 'FOLLOW'], connections: ['gmail'], instructions: '## Big heading\n1. Do it', uses: 0 });
     expect(await failure(() => createSkill({ name: 'Career' }))).toBe('error.skill_exists');
