@@ -8,9 +8,10 @@ export const VAULT = resolve(process.env.AETHER_VAULT || join(homedir(), 'Notas'
 export const MAX_LAYERS = 30;
 // Agent-owned folders and the data notes of the Travel screen never become layers: they would fill the prism with
 // conversations and query results instead of ideas. Opportunities/ is what the removed screen left in older vaults.
+// Learn/ holds the Tracks of the Learn screen, rewritten on every tick of a Card.
 const OFF_PRISM = [
   'Aether/Conversations/', 'Aether/Skills/', 'Aether/Proposals/', 'Aether/Planner/', 'Aether/Usage/', 'Aether/Preferences.md', 'Aether/Settings.md',
-  'Aether/Routines/Routines.md', 'Aether/Routines/Log.md', 'Opportunities/', 'Travel/',
+  'Aether/Routines/Routines.md', 'Aether/Routines/Log.md', 'Opportunities/', 'Travel/', 'Learn/',
 ];
 
 export type Note = {

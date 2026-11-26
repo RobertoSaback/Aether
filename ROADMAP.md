@@ -18,7 +18,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
 | Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
 | Calendar on the Planner | A Routine copies the next 14 days of events into a note; the schedule shows them and the Plan works around them |
-| Tests | 163 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
+| Tests | 174 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
 | Careful writes | Every write replaces the file in one step and is refused when the note changed since it was read ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)) |
 | History | In a vault under Git, one commit per job of the Agent, apart from the user's own changes ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)) |
 | Search | A keyword index that ignores accents and capitals: a search row on the home screen, and the matching Notes handed to the Agent with each chat message ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)) |
@@ -48,6 +48,15 @@ All of this was run for real against a test Vault during development.
 - **Usage per job** was measured once each; the table is in the [README](README.md#what-was-measured).
 
 ## Not confirmed
+
+- **Learn with the real Agent.** The screen was built and looked at with the stand-in: the breakdown returned prepared
+  data and the Lesson was a file placed by hand. Not run: a real posting read and broken down, a Lesson written by the
+  `lesson` skill, how long and how much plan usage a Lesson takes, and whether the scoped write rule is honoured by the
+  CLI (it was checked on the arguments only). Postings that ask for a login will not open; pasting the text is the way.
+- **Aether on Windows.** The server, the pages and 170 of the tests run there. The Agent was not started: the CLI was
+  not installed on the machine, and the write rules are built from a path with backslashes, which no run confirmed.
+  The installer is for Linux (systemd); four tests fail on Windows for that kind of reason (the installer, file
+  permissions, a path expected to start with `/`).
 
 - The history in a real Vault: the commits were checked in the automated tests, on throwaway repositories.
 - A Routine tried again at its real time, 5 and 15 minutes later (the tests call the scheduler's tick directly).

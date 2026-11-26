@@ -89,6 +89,22 @@ _Avoid_: research, brief, file
 How a Process ends: hired, rejected or withdrawn.
 _Avoid_: final status, result
 
+### Learning
+
+**Track**:
+A set of things to study, made from a job posting or a topic: `Learn/<track>/Track.md`.
+_Avoid_: course, roadmap.
+
+**Section**:
+A named group of Cards inside a Track, in the order to study them.
+
+**Card**:
+One concept to learn: its name, the problem it solves, something to practise, and whether it is learned.
+_Avoid_: topic, requirement (a requirement of a posting may become several Cards).
+
+**Lesson**:
+The page the Agent writes for a Card by following the `lesson` skill of Claude Code. One HTML file, shown sandboxed.
+
 ### Travel
 
 **Query**:
