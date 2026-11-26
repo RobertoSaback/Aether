@@ -161,7 +161,7 @@ the panel above the chat folds to its title. The choice is remembered and is the
    parts of the research you do not want. **Research now** does it on the spot for the primary companies. Click a
    company's name to read what was found about it and for everything else about that company: whether the agent
    reviews it by itself (as its tag says, always or never; a ⟳ marks the ones it does), researching it or reading its
-   board on the spot, pausing it, taking it off the list. **+ Add** puts a company on the list with its tag, also one
+   board on the spot, pausing it, taking it off the list. **Active** lists every company by name, with a switch to turn it off and a × to take it off the list. **+ Add** puts a company on the list with its tag, also one
    whose openings are on no board Aether reads, to be followed by research only. Click a tag's name to see only its
    openings
    ([ADR 0019](docs/adr/0019-tags-say-how-a-watched-company-is-followed.md)).

@@ -369,3 +369,17 @@ input[type="datetime-local"] { color-scheme: dark; }
 .cocard .acts3 .bad { color: var(--dim); border-style: dashed; } .cocard .acts3 .bad:hover { color: var(--red); border-color: var(--red) !important; }
 .iv .procs .form .ckl { display: flex; align-items: center; gap: 7px; font-family: inherit; font-size: 11px; letter-spacing: 0; line-height: 14px; color: var(--text); text-transform: none; cursor: pointer; }
 .iv .procs .form .ckl input { width: auto; height: auto; margin: 0; accent-color: var(--cream); }
+
+/* the list of every watched company, by name */
+.tags .lrows { display: flex; flex-direction: column; }
+.tags .lrow { display: flex; align-items: center; gap: 8px; height: 27px; border-bottom: 1px solid var(--line-soft); }
+.tags .lrow i { flex: none; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--dim); box-sizing: border-box; }
+.tags .lrow i.primary { background: var(--tag-1); border-color: var(--tag-1); } .tags .lrow i.secondary { background: var(--tag-2); border-color: var(--tag-2); }
+.tags .lrow .nm { flex: 1; min-width: 0; text-align: left; font-size: 12px; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tags .lrow .nm:hover { text-decoration: underline; text-underline-offset: 3px; } .tags .lrow .nm em { font-style: normal; font-size: 10px; }
+.tags .lrow small { flex: none; font-family: var(--label); font-size: 7px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.tags .lrow .sw { flex: none; width: 34px; height: 17px; border: 1px solid var(--line-soft); border-radius: 9px; font-family: var(--label); font-size: 7px; letter-spacing: .1em; color: var(--dim); }
+.tags .lrow .sw.on { background: var(--cream); border-color: var(--cream); color: #111; }
+.tags .lrow .x { flex: none; width: 17px; height: 17px; font-size: 13px; line-height: 15px; color: var(--dim); border-radius: 3px; }
+.tags .lrow .x:hover { color: var(--red); background: rgba(255, 90, 67, .12); }
+.tags .lrow.paused .nm, .tags .lrow.paused small { opacity: .5; }

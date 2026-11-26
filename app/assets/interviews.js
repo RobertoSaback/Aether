@@ -276,7 +276,8 @@ stage.addEventListener('drop', e => { if (!carries(e, 'Files')) return; e.preven
 
 /* ---------------- Openings: what the boards of the watched companies list, and how each fits the résumé ---------------- */
 const olist = $('#olist'), wForm = $('#w-form');
-let O = null, showAll = false, showWatches = false, checking = false;
+let O = null, showAll = false, checking = false;
+let listOpen = false;                                           // the list of every watched company is open, where the Tags are
 let selCo = '';                                                 // a watched company whose research is on show, instead of a Dossier
 const tagOf = company => O?.watches.find(w => w.company === company)?.tag || '';
 const fresh = o => O.viewedBefore != null && o.seen > O.viewedBefore && o.state === 'new' && (o.fit === 'high' || o.fit === 'medium');
@@ -292,19 +293,9 @@ function drawOpenings() {
   const active = O.watches.filter(w => w.state === 'active');
   const last = O.watches.map(w => w.read).sort().pop();
   const bar = el('div', 'bar', `<span>${esc(tn('op.watches', O.watches.length))}${last ? esc(t('op.read', { date: stamp(last) })) : ''}</span>
-    <button data-a="watches" class="${showWatches ? 'on' : ''}">${t('op.companies')}</button><button data-a="check"${checking || !active.length ? ' disabled' : ''}>${t(checking ? 'op.checking' : 'op.check')}</button>`);
+    <button data-a="watches" class="${listOpen ? 'on' : ''}">${t('op.companies')}</button><button data-a="check"${checking || !active.length ? ' disabled' : ''}>${t(checking ? 'op.checking' : 'op.check')}</button>`);
   olist.append(bar);
   if (!O.watches.length) { olist.append(el('div', 'note', t('op.none'))); return; }
-  if (showWatches) O.watches.forEach(w => {
-    const r = el('div', `wrow${w.state === 'paused' ? ' paused' : ''}`, `<b>${esc(w.company)}</b><small class="${w.error ? 'err' : ''}">${w.error ? t('op.w.error') : esc(tn('op.w.found', w.found))} · ${esc(w.source)}</small>
-      ${w.page ? `<a href="${esc(w.page)}" target="_blank" rel="noopener noreferrer" title="${esc(t('op.w.open'))}">↗</a>` : ''}<button data-a="pause" title="${esc(t(w.state === 'paused' ? 'op.w.resume' : 'op.w.pause'))}">${w.state === 'paused' ? '▶' : '❙❙'}</button><button data-a="remove" title="${esc(t('op.w.remove'))}">×</button>`);
-    r.addEventListener('click', async e => {
-      const a = e.target.dataset.a; if (!a) return;
-      if (a === 'remove' && !confirm(t('op.w.confirm', { company: w.company }))) return;
-      try { setOpenings(await api('openings/watches/' + encodeURIComponent(w.company), a === 'remove' ? 'DELETE' : 'PATCH', a === 'remove' ? undefined : { state: w.state === 'paused' ? 'active' : 'paused' })); } catch (err) { alert(err.message); }
-    });
-    olist.append(r);
-  });
   if (O.waiting) olist.append(el('div', 'note', esc(tn('op.towait', O.waiting))));
   const shown = O.openings.filter(o => (showAll || (o.state === 'new' && o.fit !== 'low')) && (tagFilter === null || tagOf(o.company) === tagFilter)).sort(byFit);
   if (tagFilter !== null) olist.append(el('div', 'bar', `<span>${esc(t('tg.filter.on', { tag: t('tg.' + (tagFilter || 'none')) }))}</span>`));
@@ -345,7 +336,7 @@ async function check() {
 olist.addEventListener('click', e => {
   const a = e.target.closest('.bar button')?.dataset.a; if (!a) return;
   if (a === 'all') { showAll = !showAll; drawOpenings(); }
-  if (a === 'watches') { showWatches = !showWatches; drawOpenings(); }
+  if (a === 'watches') { listOpen = !listOpen; coCard = tagEdit = ''; drawOpenings(); }
   if (a === 'check') check();
 });
 // what was new stays marked until the screen is left: "viewedBefore" is the mark from before this visit
@@ -369,9 +360,10 @@ let tagFilter = null;                                           // show only the
 const NEXT_TAG = { '': 'primary', primary: 'secondary', secondary: '' };
 function drawTags() {
   if (!O) return;
-  tagsEl.classList.toggle('edit', !!tagEdit || !!coCard);
+  tagsEl.classList.toggle('edit', !!tagEdit || !!coCard || listOpen);
   if (tagEdit) return;
-  if (coCard) return drawCoCard();                                           // its form is open: do not draw over what is being typed
+  if (coCard) return drawCoCard();
+  if (listOpen) return drawCoList();                                           // its form is open: do not draw over what is being typed
   const how = r => tn(r.per === 'week' ? 'tg.week' : 'tg.month', r.times) + (r.research ? ' · ' + t('tg.research.on') : '');
   const chip = w => `<span class="chip ${w.tag || 'untagged'}${w.state === 'paused' ? ' paused' : ''}${selCo === w.company ? ' on' : ''}${w.reviewed ? ' rev' : ''}" data-co="${esc(w.company)}" title="${esc(t(w.state === 'paused' ? 'co.s.paused' : w.reviewed ? 'co.s.reviewed' : 'co.s.notreviewed'))}"><button class="dot" data-a="tag" title="${esc(t('tg.cycle'))}"></button><button class="nm" data-a="see">${esc(w.company)}</button>${w.reviewed ? '<em>⟳</em>' : ''}</span>`;
   const group = k => {
@@ -380,7 +372,15 @@ function drawTags() {
   };
   const any = O.watches.some(w => w.tag && w.state === 'active');
   const revs = O.watches.filter(w => w.reviewed).length;
-  tagsEl.innerHTML = `<div class="tt"><b>${t('tg.title')}</b><button data-a="add">${t('co.add')}</button><button data-a="run" title="${esc(t('tg.run.tip'))}"${researching || !any ? ' disabled' : ''}>${t(researching ? 'tg.running' : 'tg.run')}</button></div>${O.watches.length ? `<div class="trev">${esc(t('co.count', { n: revs, total: O.watches.length }))}</div>` + ['primary', 'secondary', ''].map(group).join('') : `<div class="tnote">${t('tg.nowatch')}</div>`}`;
+  tagsEl.innerHTML = `<div class="tt"><b>${t('tg.title')}</b><button data-a="add">${t('co.add')}</button><button data-a="list" title="${esc(t('co.list.tip'))}">${esc(t('co.active', { n: O.watches.filter(w => w.state === 'active').length }))}</button><button data-a="run" title="${esc(t('tg.run.tip'))}"${researching || !any ? ' disabled' : ''}>${t(researching ? 'tg.running' : 'tg.run')}</button></div>${O.watches.length ? `<div class="trev">${esc(t('co.count', { n: revs, total: O.watches.length }))}</div>` + ['primary', 'secondary', ''].map(group).join('') : `<div class="tnote">${t('tg.nowatch')}</div>`}`;
+}
+// Every company on the list, by name: which are on, which are paused, and the way to take one off or add another.
+function drawCoList() {
+  const on = O.watches.filter(w => w.state === 'active').length;
+  const row = w => `<div class="lrow${w.state === 'paused' ? ' paused' : ''}" data-co="${esc(w.company)}"><i class="${w.tag || 'untagged'}"></i><button class="nm" data-a="card" title="${esc(t('co.list.open'))}">${esc(w.company)}${w.reviewed ? ' <em>⟳</em>' : ''}</button>
+    <small>${w.source ? esc(tn('op.w.found', w.found)) : t('co.list.research')}</small><button class="sw${w.state === 'active' ? ' on' : ''}" data-a="toggle" title="${esc(t(w.state === 'active' ? 'co.do.pause' : 'co.do.resume'))}">${t(w.state === 'active' ? 'co.on' : 'co.off')}</button><button class="x" data-a="drop" title="${esc(t('co.do.remove'))}">×</button></div>`;
+  tagsEl.innerHTML = `<div class="tt"><b>${esc(t('co.list.title', { n: on, total: O.watches.length }))}</b><button data-a="add">${t('co.add')}</button><button data-a="close-list">${t('common.close')}</button></div>
+    <div class="lrows">${[...O.watches].sort((a, b) => Number(a.state !== 'active') - Number(b.state !== 'active') || a.company.localeCompare(b.company)).map(row).join('') || `<div class="tnote">${t('tg.nowatch')}</div>`}</div>`;
 }
 // One company: where it stands and everything that can be done with it.
 function drawCoCard() {
@@ -425,6 +425,18 @@ tagsEl.addEventListener('click', async e => {
   if (b.dataset.a === 'cancel') { tagEdit = ''; return drawTags(); }
   if (b.dataset.a === 'run') return researchAll();
   if (b.dataset.a === 'add') { wForm.hidden = false; return wForm.company.focus(); }
+  if (b.dataset.a === 'list') { listOpen = true; return drawOpenings(); }
+  if (b.dataset.a === 'close-list') { listOpen = false; return drawOpenings(); }
+  if (listOpen && !coCard) {
+    const company = b.closest('.lrow')?.dataset.co, w = O.watches.find(x => x.company === company); if (!w) return;
+    const path = 'openings/watches/' + encodeURIComponent(company);
+    try {
+      if (b.dataset.a === 'card') { selCo = coCard = company; drawTags(); return drawDossier(); }
+      if (b.dataset.a === 'toggle') return setOpenings(await api(path, 'PATCH', { state: w.state === 'paused' ? 'active' : 'paused' }));
+      if (b.dataset.a === 'drop') { if (!confirm(t('op.w.confirm', { company }))) return; if (selCo === company) selCo = ''; setOpenings(await api(path, 'DELETE')); return drawDossier(); }
+    } catch (err) { alert(err.message); }
+    return;
+  }
   if (b.dataset.f) { const k = b.dataset.f === 'none' ? '' : b.dataset.f; tagFilter = tagFilter === k ? null : k; return drawOpenings(); }
   if (coCard) {
     const company = coCard, path = 'openings/watches/' + encodeURIComponent(company), a = b.dataset.a, seg = b.closest('.seg')?.dataset.seg;
