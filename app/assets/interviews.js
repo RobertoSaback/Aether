@@ -67,15 +67,15 @@ function drawBoard() {
   }
   if (!list.length) colsEl.append(el('div', 'hint', t('bd.empty')));
 }
-function endDrag() { stage.classList.remove('dragging'); stage.querySelectorAll('.lane.over, .bcard.drag, .ocard.drag').forEach(n => n.classList.remove('over', 'drag')); }
+function endDrag() { stage.classList.remove('dragging'); stage.querySelectorAll('.lane.aim, .bcard.drag, .ocard.drag').forEach(n => n.classList.remove('aim', 'drag')); }
 const carries = (e, type) => [...(e.dataTransfer?.types || [])].includes(type);
 colsEl.addEventListener('dragover', e => {
   const col = e.target.closest('.lane'); if (!col || !(carries(e, DRAG_P) || carries(e, DRAG_O))) return;
   e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-  colsEl.querySelectorAll('.lane.over').forEach(n => n !== col && n.classList.remove('over'));
-  col.classList.add('over');
+  colsEl.querySelectorAll('.lane.aim').forEach(n => n !== col && n.classList.remove('aim'));
+  col.classList.add('aim');
 });
-colsEl.addEventListener('dragleave', e => { const col = e.target.closest('.lane'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('over'); });
+colsEl.addEventListener('dragleave', e => { const col = e.target.closest('.lane'); if (col && !col.contains(e.relatedTarget)) col.classList.remove('aim'); });
 colsEl.addEventListener('drop', async e => {
   const col = e.target.closest('.lane'); if (!col) return;
   e.preventDefault();
@@ -251,9 +251,9 @@ async function sendResume(file) {
 cvFile.addEventListener('change', () => { sendResume(cvFile.files[0]); cvFile.value = ''; });
 cv.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cvFile.click(); } });
 // a file dragged anywhere over the screen lights the box; dropped outside it, the browser must not open the file
-stage.addEventListener('dragover', e => { if (!carries(e, 'Files')) return; e.preventDefault(); const on = !!e.target.closest?.('#cv'); cv.classList.toggle('over', on); cv.classList.add('ask'); e.dataTransfer.dropEffect = on ? 'copy' : 'none'; });
-stage.addEventListener('dragleave', e => { if (!e.relatedTarget) cv.classList.remove('over', 'ask'); });
-stage.addEventListener('drop', e => { if (!carries(e, 'Files')) return; e.preventDefault(); const on = !!e.target.closest?.('#cv'); cv.classList.remove('over', 'ask'); if (on) sendResume(e.dataTransfer.files[0]); });
+stage.addEventListener('dragover', e => { if (!carries(e, 'Files')) return; e.preventDefault(); const on = !!e.target.closest?.('#cv'); cv.classList.toggle('aim', on); cv.classList.add('ask'); e.dataTransfer.dropEffect = on ? 'copy' : 'none'; });
+stage.addEventListener('dragleave', e => { if (!e.relatedTarget) cv.classList.remove('aim', 'ask'); });
+stage.addEventListener('drop', e => { if (!carries(e, 'Files')) return; e.preventDefault(); const on = !!e.target.closest?.('#cv'); cv.classList.remove('aim', 'ask'); if (on) sendResume(e.dataTransfer.files[0]); });
 
 /* ---------------- Openings: what the boards of the watched companies list, and how each fits the résumé ---------------- */
 const olist = $('#olist'), wForm = $('#w-form');
