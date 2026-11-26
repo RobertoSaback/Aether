@@ -85,6 +85,10 @@ _Avoid_: phase, round, stage
 Primary or secondary, on a Watch: the group a watched company is in, with how often the group is looked at and whether it is researched.
 _Avoid_: label, priority, tier
 
+**Look**:
+The theme (dark or light) and the text size of the page on one device, set from `Aa` in the header and kept in the browser.
+_Avoid_: skin, appearance settings, zoom
+
 **Research**:
 What the Agent found about a watched company, kept as a note. A Dossier is for one Process; Research is for a company with or without one.
 _Avoid_: company dossier, profile

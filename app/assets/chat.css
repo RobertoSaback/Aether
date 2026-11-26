@@ -26,7 +26,7 @@
 .stage.cx-w .z-left { opacity: 0; transform: translateX(calc(-1 * var(--cx-shift))); pointer-events: none; }
 .stage.cx-w .z-mid { transform: translateX(calc(-1 * var(--cx-shift))); }
 .stage.cx-w .z-side, .stage.cx-w .chat { left: calc(var(--cx-left) - var(--cx-shift)); width: calc(var(--cx-width) + var(--cx-shift)); }
-.stage.cx-w .msg { max-width: 470px; font-size: 12px; line-height: 16px; }
+.stage.cx-w .msg { max-width: 470px; font-size: calc(12px + var(--ts)); line-height: calc(16px + var(--ts)); }
 
 /* taller: the panel above folds to its title; a click on it opens it again */
 .stage.cx-t .z-side { height: var(--cx-bar); overflow: hidden; cursor: pointer; }
@@ -40,7 +40,7 @@
 .stage.cx-f .chat { left: 12px; top: var(--cx-top); width: 1511px; height: calc(var(--cx-bottom) - var(--cx-top)); z-index: 4; }
 .stage.cx-f .chat .msgs { left: 50%; width: 940px; margin-left: -470px; }
 .stage.cx-f .chat .entry { left: 50%; width: 920px; margin-left: -460px; }
-.stage.cx-f .msg { max-width: 660px; font-size: 13.5px; line-height: 19px; padding: 8px 12px 10px; }
+.stage.cx-f .msg { max-width: 660px; font-size: calc(13.5px + var(--ts2)); line-height: calc(19px + var(--ts2)); padding: 8px 12px 10px; }
 .stage.cx-f .chat::before { display: none; }
 
 /* what sits inside the widened side panel stretches with it */
@@ -60,8 +60,8 @@
 .stage.nx-f .notes { left: 12px; top: var(--cx-top); width: 1511px; height: calc(var(--cx-bottom) - var(--cx-top)); z-index: 4; }
 .stage.nx-f .reader h3, .stage.nx-f .reader .text { left: 50%; width: 760px; margin-left: -380px; }
 .stage.nx-f .reader h3 { font-size: 21px; line-height: 26px; top: 30px; }
-.stage.nx-f .reader .text { top: 74px; height: calc(100% - 74px); font-size: 14.5px; line-height: 23px; }
-.stage.nx-f .reader .text .h { font-size: 11px; margin: 20px 0 8px; }
+.stage.nx-f .reader .text { top: 74px; height: calc(100% - 74px); font-size: calc(14.5px + var(--ts2)); line-height: calc(23px + var(--ts2)); }
+.stage.nx-f .reader .text .h { font-size: calc(11px + var(--ts)); margin: 20px 0 8px; }
 .stage.nx-f .reader .date { right: 50%; margin-right: -380px; top: 38px; }
-.stage.cx-w .reader .text, .stage.nx-t .reader .text { font-size: 12.5px; line-height: 18.5px; }
-.stage.nx-f .reader .text code { font-size: 12.5px; }
+.stage.cx-w .reader .text, .stage.nx-t .reader .text { font-size: calc(12.5px + var(--ts2)); line-height: calc(18.5px + var(--ts2)); }
+.stage.nx-f .reader .text code { font-size: calc(12.5px + var(--ts2)); }
