@@ -6,17 +6,17 @@ import { VAULT, state, createNote, split, titleOf } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply, MODELS } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
-import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
+import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed, postingAt } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
-import { processes, process_, createProcess, changeProcess, deleteProcess, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
+import { processes, process_, createProcess, changeProcess, deleteProcess, processByLink, postingPrompt, processFromPosting, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
-import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs } from './learn.ts';
+import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -92,6 +92,19 @@ async function api(req: Request, url: URL): Promise<Response> {
   // interviews
   if (path === '/api/processes' && method === 'GET') return json({ processes: await processes(), defaults: DEFAULT_STEPS, outcomes: OUTCOMES, modes: MODES });
   if (path === '/api/processes' && method === 'POST') return json(await createProcess(await body()), 201);
+  // The link of a posting becomes a Process. A posting on a known board is read from the board, at once; any other page
+  // is read by the agent, read-only, and the server makes the Process from the data it returns. "track": the Track of
+  // Learn the link came from, which then becomes the Track of this Process.
+  if (path === '/api/processes/link' && method === 'POST') {
+    const d = await body(), link = String(d.link ?? '').trim().slice(0, 300);
+    if (!/^https?:\/\/\S+$/.test(link)) throw new Fail('error.posting_link');
+    const had = await processByLink(link);
+    if (had) throw new Fail('error.posting_dup', { name: [had.company, had.role].filter(Boolean).join(' · ') });
+    const make = async (data: any) => { const p = await processFromPosting(link, data); if (d.track) await linkTrack(String(d.track), p.id); return p; };
+    const known = await postingAt(link);
+    if (known) return json({ process: await make(known) }, 201);
+    return ndjson(job(() => postingPrompt(link), req.signal, { readOnly: true, kind: 'posting', about: new URL(link).hostname.replace(/^www\./, ''), after: async r => ({ process: (await make(jsonFromReply(r))).id }) }));
+  }
   if ((m = path.match(/^\/api\/processes\/([^/]+)(\/dossier)?$/))) {
     if (!m[2] && method === 'GET') { const p = await process_(id(m[1])); return p ? json(p) : missing('error.process_missing'); }
     if (!m[2] && method === 'PATCH') return json(await changeProcess(id(m[1]), await body()));
