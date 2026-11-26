@@ -6,11 +6,11 @@ import { VAULT, state, createNote, split, titleOf } from './vault.ts';
 import { conversation, newConversation, ask, job, jsonFromReply } from './agent.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
-import { panel as openingsPanel, saveResume, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
+import { panel as openingsPanel, saveResume, release, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
 import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
-import { processes, process_, createProcess, changeProcess, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
+import { processes, process_, createProcess, changeProcess, deleteProcess, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
@@ -94,6 +94,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if ((m = path.match(/^\/api\/processes\/([^/]+)(\/dossier)?$/))) {
     if (!m[2] && method === 'GET') { const p = await process_(id(m[1])); return p ? json(p) : missing('error.process_missing'); }
     if (!m[2] && method === 'PATCH') return json(await changeProcess(id(m[1]), await body()));
+    if (!m[2] && method === 'DELETE') { await deleteProcess(id(m[1])); await release(id(m[1])); return json({ deleted: id(m[1]) }); }
     if (m[2] && method === 'POST') {
       const p = await process_(id(m[1]));
       return p ? ndjson(job(async l => dossierPrompt(p, l, (await forRoutine('dossier'))?.instructions), req.signal, { kind: 'dossier', about: p.company })) : missing('error.process_missing');

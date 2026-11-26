@@ -50,11 +50,12 @@ The agent may end a reply with a marker that the page turns into a button:
 | --- | --- |
 | `GET /api/processes` | `{ processes, defaults, outcomes, modes }`; `defaults` are the Step names of a new Process, which are also the headings of the Board |
 | `POST /api/processes` | `{ company, role, country, currency, mode, link }` → Process |
-| `GET /api/processes/:id`, `PATCH /api/processes/:id` | Patch accepts `steps`, `notes`, `outcome`, `role`, `country`, `currency`, `mode`, `link`, `response` (a text: added with today's date) and `responses` (the whole list, to take one out) |
+| `DELETE /api/processes/:id` | Moves the Process's folder, with its Dossier, to `.trash/` in the vault; the Opening it came from goes back to `new` |
+| `GET /api/processes/:id`, `PATCH /api/processes/:id` | Patch accepts `steps`, `notes`, `outcome`, `role`, `country`, `currency`, `mode`, `link`, `salary`, `response` (a text: added with today's date) and `responses` (the whole list, to take one out) |
 | `POST /api/processes/:id/dossier` | NDJSON; the agent researches and writes `Dossier.md` |
 
-**Process**: `{ id, company, role, country, currency, mode, link, outcome, steps: [{ name, done, when }], current, responses: [{ when, text }], notes, created, dossier, dossierAt }`.
-`mode`: `remote`, `hybrid`, `onsite` or `""`. `outcome`: `hired`, `rejected`, `withdrawn` or `""`. `when`: `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. `current` is the index of the first step not done, or `-1`.
+**Process**: `{ id, company, role, country, currency, mode, link, salary, salaryFound, outcome, steps: [{ name, done, when }], current, responses: [{ when, text }], notes, created, dossier, dossierAt }`.
+`salary` is one line, from the posting or typed; `salaryFound` is the typical range the Dossier gives for the role, or `""`. `mode`: `remote`, `hybrid`, `onsite` or `""`. `outcome`: `hired`, `rejected`, `withdrawn` or `""`. `when`: `YYYY-MM-DD` or `YYYY-MM-DD HH:MM`. `current` is the index of the first step not done, or `-1`.
 
 ## Openings
 
@@ -68,7 +69,7 @@ The agent may end a reply with a marker that the page turns into a button:
 | `PUT /api/openings/resume` | `{ name, text }` for a `.md` or `.txt` file, `{ name, data }` (base64) for a `.pdf` → `{ reset, …the same as the GET }`. Saves `Openings/Resume.md`; `reset` is how many Openings lost their Fit to be judged again. `400` for another kind of file, a PDF with no text or a text too short |
 | `POST /api/openings/viewed` | Records that the list was opened, which clears the menu dot |
 
-**Watch**: `{ company, source, board, state, read, found, error, page }`. **Opening**: `{ company, id, title, location, team, remote, link, posted, seen, fit, why, state, process }`; `fit` is `high`, `medium`, `low` or `""` (not judged yet).
+**Watch**: `{ company, source, board, state, read, found, error, page }`. **Opening**: `{ company, id, title, location, team, remote, link, posted, salary, seen, fit, why, state, process }`; `fit` is `high`, `medium`, `low` or `""` (not judged yet).
 Reading the boards and judging what is new is the `openings` Routine: `POST /api/routines/openings/run`.
 
 ## Preferences

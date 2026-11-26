@@ -20,29 +20,36 @@ const KEEP = 600;                           // the most Openings kept for one co
 
 /* ---------------- the boards: three services with a public, documented list of postings ---------------- */
 // Every address is built here from a fixed host and a checked slug: a note can never make the server call anything else.
-type Posting = { id: string; title: string; location: string; team: string; remote: boolean; link: string; posted: string };
+type Posting = { id: string; title: string; location: string; team: string; remote: boolean; link: string; posted: string; salary: string };
 type Source = { host: string; url: (slug: string) => string; page: (slug: string) => string; read: (data: any, slug: string) => Posting[]; name?: (data: any) => string };
 const day = (v: unknown) => { const m = one(v).match(/^\d{4}-\d\d-\d\d/); return m ? m[0] : ''; };
+// The pay a board publishes with a posting, as one short line: "USD 115K – 162K", or the board's own words.
+const amount = (n: number) => (n >= 10000 ? `${Math.round(n / 1000)}K` : String(Math.round(n)));
+const range = (currency: unknown, min: unknown, max: unknown, per = '') => {
+  const lo = Number(min), hi = Number(max);
+  if (!(lo > 0) && !(hi > 0)) return '';
+  return `${one(currency).toUpperCase().slice(0, 3)} ${lo > 0 && hi > lo ? `${amount(lo)} – ${amount(hi)}` : amount(hi > 0 ? hi : lo)}${per ? ` / ${per}` : ''}`.trim();
+};
 const text = (v: unknown, max: number) => one(v).replace(/[#`|<>\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 export const SOURCES: Record<string, Source> = {
   greenhouse: {
     host: 'job-boards.greenhouse.io',
-    url: s => `https://boards-api.greenhouse.io/v1/boards/${s}/jobs`,
+    url: s => `https://boards-api.greenhouse.io/v1/boards/${s}/jobs?pay_transparency=true`,
     page: s => `https://job-boards.greenhouse.io/${s}`,
-    read: d => (Array.isArray(d?.jobs) ? d.jobs : []).map((j: any) => ({ id: one(j?.id), title: j?.title, location: j?.location?.name, team: '', remote: /remote/i.test(one(j?.location?.name)), link: j?.absolute_url, posted: day(j?.first_published || j?.updated_at) })),
+    read: d => (Array.isArray(d?.jobs) ? d.jobs : []).map((j: any) => ({ id: one(j?.id), title: j?.title, location: j?.location?.name, team: '', remote: /remote/i.test(one(j?.location?.name)), link: j?.absolute_url, posted: day(j?.first_published || j?.updated_at), salary: range(j?.pay_input_ranges?.[0]?.currency_type, Number(j?.pay_input_ranges?.[0]?.min_cents) / 100, Number(j?.pay_input_ranges?.[0]?.max_cents) / 100) })),
     name: d => one(d?.jobs?.[0]?.company_name),
   },
   ashby: {
     host: 'jobs.ashbyhq.com',
-    url: s => `https://api.ashbyhq.com/posting-api/job-board/${s}`,
+    url: s => `https://api.ashbyhq.com/posting-api/job-board/${s}?includeCompensation=true`,
     page: s => `https://jobs.ashbyhq.com/${s}`,
-    read: d => (Array.isArray(d?.jobs) ? d.jobs : []).filter((j: any) => j?.isListed !== false).map((j: any) => ({ id: one(j?.id), title: j?.title, location: j?.location, team: j?.team || j?.department, remote: !!j?.isRemote, link: j?.jobUrl, posted: day(j?.publishedAt) })),
+    read: d => (Array.isArray(d?.jobs) ? d.jobs : []).filter((j: any) => j?.isListed !== false).map((j: any) => ({ id: one(j?.id), title: j?.title, location: j?.location, team: j?.team || j?.department, remote: !!j?.isRemote, link: j?.jobUrl, posted: day(j?.publishedAt), salary: one(j?.compensation?.scrapeableCompensationSalarySummary) || one(j?.compensation?.compensationTierSummary) })),
   },
   lever: {
     host: 'jobs.lever.co',
     url: s => `https://api.lever.co/v0/postings/${s}?mode=json`,
     page: s => `https://jobs.lever.co/${s}`,
-    read: d => (Array.isArray(d) ? d : []).map((j: any) => ({ id: one(j?.id), title: j?.text, location: j?.categories?.location, team: j?.categories?.team, remote: one(j?.workplaceType) === 'remote', link: j?.hostedUrl, posted: Number(j?.createdAt) ? new Date(Number(j.createdAt)).toISOString().slice(0, 10) : '' })),
+    read: d => (Array.isArray(d) ? d : []).map((j: any) => ({ id: one(j?.id), title: j?.text, location: j?.categories?.location, team: j?.categories?.team, remote: one(j?.workplaceType) === 'remote', link: j?.hostedUrl, posted: Number(j?.createdAt) ? new Date(Number(j.createdAt)).toISOString().slice(0, 10) : '', salary: range(j?.salaryRange?.currency, j?.salaryRange?.min, j?.salaryRange?.max, one(j?.salaryRange?.interval).replace(/^per-?/, '').replace(/-salary$/, '')) })),
   },
 };
 const validSlug = (s: string) => /^[a-z0-9][a-z0-9_.-]{0,60}$/i.test(s) && !s.includes('..');
@@ -64,7 +71,7 @@ async function ask(source: string, slug: string): Promise<{ postings: Posting[];
     const id = one(p.id).replace(/[^\w.-]/g, '').slice(0, 60), title = text(p.title, 140);
     if (!id || !title || seen.has(id) || !isLink(p.link) || !/^https:\/\//.test(one(p.link))) continue;
     seen.add(id);
-    postings.push({ id, title, location: text(p.location, 80), team: text(p.team, 60), remote: !!p.remote, link: one(p.link).slice(0, 300), posted: p.posted });
+    postings.push({ id, title, location: text(p.location, 80), team: text(p.team, 60), remote: !!p.remote, link: one(p.link).slice(0, 300), posted: p.posted, salary: text(p.salary, 70).replace(/·/g, '-') });
   }
   return { postings: postings.slice(0, KEEP), name: s.name ? s.name(data) : '' };
 }
@@ -153,7 +160,7 @@ export async function markViewed() { const { list, viewed } = await watchDoc(); 
 
 /* ---------------- Openings: one note per company ---------------- */
 export type Opening = Posting & { company: string; seen: string; fit: string; why: string; state: string; process: string };
-const O_ORDER = ['id', 'location', 'team', 'remote', 'link', 'posted', 'seen', 'fit', 'why', 'state', 'process'];
+const O_ORDER = ['id', 'location', 'team', 'remote', 'link', 'posted', 'salary', 'seen', 'fit', 'why', 'state', 'process'];
 const noteOf = (company: string) => join(FOLDER, `${company}.md`);
 
 async function read(company: string): Promise<Opening[]> {
@@ -161,7 +168,7 @@ async function read(company: string): Promise<Opening[]> {
   if (!doc) return [];
   return cards(section(doc.body, 'Openings')).map(c => {
     const f = c.fields;
-    return { company, id: f['id'] || '', title: c.title, location: f['location'] || '', team: f['team'] || '', remote: f['remote'] === 'yes', link: isLink(f['link']) ? f['link'] : '', posted: f['posted'] || '', seen: f['seen'] || '', fit: FITS.includes(f['fit']) ? f['fit'] : '', why: f['why'] || '', state: STATES.includes(f['state']) ? f['state'] : 'new', process: f['process'] || '' };
+    return { company, id: f['id'] || '', title: c.title, location: f['location'] || '', team: f['team'] || '', remote: f['remote'] === 'yes', link: isLink(f['link']) ? f['link'] : '', posted: f['posted'] || '', salary: f['salary'] || '', seen: f['seen'] || '', fit: FITS.includes(f['fit']) ? f['fit'] : '', why: f['why'] || '', state: STATES.includes(f['state']) ? f['state'] : 'new', process: f['process'] || '' };
   }).filter(o => o.id && o.link);
 }
 async function write(company: string, list: Opening[]) {
@@ -177,7 +184,7 @@ What this company's public job board listed when Aether last read it. The Fit is
 
 ## Openings
 
-${list.map(o => writeCard({ title: o.title, fields: { id: o.id, location: o.location, team: o.team, remote: o.remote ? 'yes' : 'no', link: o.link, posted: o.posted, seen: o.seen, fit: o.fit, why: o.why, state: o.state, process: o.process } }, O_ORDER)).join('\n')}`);
+${list.map(o => writeCard({ title: o.title, fields: { id: o.id, location: o.location, team: o.team, remote: o.remote ? 'yes' : 'no', link: o.link, posted: o.posted, salary: o.salary, seen: o.seen, fit: o.fit, why: o.why, state: o.state, process: o.process } }, O_ORDER)).join('\n')}`);
 }
 // The board's list replaces the note's: a posting already known keeps its Fit and state, one that left the board goes
 // (unless the user applied to it), and a new one waits to be judged. Returns how many are new.
@@ -230,11 +237,20 @@ export async function changeOpening(company: string, id: string, d: any) {
 export async function apply(company: string, id: string): Promise<Process> {
   const { company: c, list, o } = await find(company, id);
   if (o.state === 'applied' && o.process) throw new Fail('error.opening_applied');
-  const p = await createProcess({ company: c, role: o.title, link: o.link, mode: o.remote ? 'remote' : '' });
+  const p = await createProcess({ company: c, role: o.title, link: o.link, mode: o.remote ? 'remote' : '', salary: o.salary });
   if (o.location || o.why) await changeProcess(p.id, { notes: [o.location && `Location on the posting: ${o.location}.`, o.why && `Fit (${o.fit}): ${o.why}`].filter(Boolean).join('\n') });
   o.state = 'applied'; o.process = p.id;
   await write(c, list);
   return p;
+}
+
+// The Process an Opening became was deleted: the Opening is one the user has not applied to again.
+export async function release(processId: string) {
+  for (const w of (await watchDoc()).list) {
+    const list = await read(w.company);
+    if (!list.some(o => o.process === processId)) continue;
+    await write(w.company, list.map(o => (o.process === processId ? { ...o, state: 'new', process: '' } : o)));
+  }
 }
 
 /* ---------------- reading the boards ---------------- */

@@ -17,6 +17,8 @@ Updated on 2026-11-24. Wise is a cross-border money transfer and multi-currency 
 - [Wise says quarterly volumes and income climb ahead of US listing](https://www.morningstar.co.uk/uk/news/AN_1776065050911477900/wise-says-quarterly-volumes-and-income-climb-ahead-of-us-listing.aspx) (Morningstar UK, date not confirmed): shows the US listing context, which brings more scrutiny on reliability and scale.
 
 ## Salary range
+Typical: GBP 85K – 125K per year, gross, plus RSUs
+
 All figures below are for London, United Kingdom, in GBP, per year, as a gross starting salary (the postings say "starting salary"), plus RSUs. They come from past Wise postings that have expired, not from your process; I found no pay figure for your specific opening.
 - £85,000–£105,000 per year + RSUs: [Senior Frontend Engineer I - Investments Team](https://wise.jobs/job/senior-frontend-engineer-i-investments-team-in-london-jid-3126)
 - £102,000–£125,000 per year + RSUs: [Senior Frontend Engineer - Consumer Onboarding](https://wise.jobs/job/senior-frontend-engineer-consumer-onboarding-in-london-jid-1080)

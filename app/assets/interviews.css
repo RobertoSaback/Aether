@@ -286,3 +286,13 @@ input[type="datetime-local"] { color-scheme: dark; }
 .pbody h3.tabs .saved { position: static; margin-left: auto; }
 .iv .resp, .iv .proc textarea { position: static; flex: 1; min-height: 0; width: auto; height: auto; }
 .iv .rline b { width: 40px; }
+
+/* the pay on a card, and the way to take a card off the board */
+.bcard .pay, .ocard .pay { margin-top: 5px; font-family: var(--label); font-weight: 500; font-size: 7.5px; line-height: 11px; letter-spacing: .06em; color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ocard .pay { font-size: 8px; margin-top: 4px; }
+.bcard .del { position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; font-size: 12px; line-height: 14px; color: var(--dim); border-radius: 3px; opacity: 0; transition: opacity .2s, color .2s, background .2s; }
+.bcard:hover .del, .bcard .del:focus-visible { opacity: 1; }
+.bcard .del:hover { color: var(--red); background: rgba(255, 90, 67, .12); }
+.bcard .t { padding-right: 12px; }
+.iv .ends .gone { flex: 1 1 100%; margin-top: 3px; border-style: dashed; color: var(--dim); }
+.iv .ends .gone:hover { color: var(--red); border-color: var(--red); }

@@ -1,10 +1,12 @@
 // Openings: what the boards of the watched companies list is read by the server, judged by the agent and kept only when
 // it holds; nothing a board or the agent says can make the server call another address or write outside its notes.
 import { test, expect, describe, beforeEach, afterEach } from 'bun:test';
-import { vault, put, read, exists, agent, calls, flag, failure } from './helpers.ts';
-import { addWatch, saveResume, BATCH, changeWatch, removeWatch, watches, openings, panel, boardOf, readBoards, unjudged, fitPrompt, receiveFits, changeOpening, apply, news, markViewed, SOURCES } from '../server/openings.ts';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { vault, put, read, exists, agent, calls, flag, failure, VAULT } from './helpers.ts';
+import { addWatch, saveResume, release, BATCH, changeWatch, removeWatch, watches, openings, panel, boardOf, readBoards, unjudged, fitPrompt, receiveFits, changeOpening, apply, news, markViewed, SOURCES } from '../server/openings.ts';
 import { runRoutine, config, changeRoutine, notices, log, tick, panel as routines } from '../server/routines.ts';
-import { process_, changeProcess, createProcess, dossierPrompt } from '../server/career.ts';
+import { process_, changeProcess, createProcess, deleteProcess, typical, dossierPrompt } from '../server/career.ts';
 import { skills, changeSkill } from '../server/skills.ts';
 
 const real = globalThis.fetch;
@@ -153,6 +155,34 @@ describe('the fit', () => {
     const pdf = `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length ${stream.length}>>stream\n${stream}\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%EOF\n`;
     await saveResume({ name: 'cv.pdf', data: btoa(pdf) });
     expect(read('Openings/Resume.md')).toContain(line);
+  });
+  test('the pay a board publishes comes with the posting, goes to the process, and a deleted process frees the opening', async () => {
+    serve({ 'job-board/acme?includeCompensation=true': { jobs: [
+      { id: 'p-1', title: 'Support Engineer', jobUrl: 'https://jobs.ashbyhq.com/acme/p-1', isListed: true, compensation: { compensationTierSummary: '$90K – $120K • Offers Equity', scrapeableCompensationSalarySummary: '$90K - $120K' } },
+      { id: 'p-2', title: 'Writer', jobUrl: 'https://jobs.ashbyhq.com/acme/p-2', isListed: true, compensation: { compensationTierSummary: '## <b>a lot</b> · [x](y)' } },
+      { id: 'p-3', title: 'Designer', jobUrl: 'https://jobs.ashbyhq.com/acme/p-3', isListed: true, compensation: null } ] },
+      'boards/globex/jobs?pay_transparency=true': { jobs: [{ id: 7, title: 'Engineer', absolute_url: 'https://job-boards.greenhouse.io/globex/jobs/7', company_name: 'Globex', pay_input_ranges: [{ min_cents: 11520000, max_cents: 16200000, currency_type: 'usd' }] }] } });
+    await changeWatch('Acme', { state: 'paused' }); await changeWatch('Acme', { state: 'active' });
+    put('Openings/Watches.md', read('Openings/Watches.md').replace(/- read: .*/, '- read: 2020-01-01T00:00:00.000Z'));
+    await readBoards();
+    await addWatch({ company: 'Globex', board: 'greenhouse:globex' });
+    const pay = Object.fromEntries((await openings()).map(o => [o.id, o.salary]));
+    expect(pay).toEqual({ 'p-1': '$90K - $120K', 'p-2': 'b a lot /b - x (y)', 'p-3': '', '7': 'USD 115K – 162K' });
+    const p = await apply('Acme', 'p-1');
+    expect(p.salary).toBe('$90K - $120K');
+    expect(read(`Interviews/${p.id}/Process.md`)).toContain('\nsalary: $90K - $120K\n');
+    put(`Interviews/${p.id}/Dossier.md`, '# Dossier\n\n## Salary range\n\n**Typical:** USD 95K – 125K per year, gross ([source](https://example.com))\n\n- more\n');
+    expect((await process_(p.id))!.salaryFound).toBe('USD 95K – 125K per year, gross (source)');
+    expect(typical('## Salary range\nTypical: not found\n')).toBe('');
+    expect(typical('## Other\nTypical: USD 1\n')).toBe('');
+    await deleteProcess(p.id);
+    await release(p.id);
+    expect(await process_(p.id)).toBeNull();
+    expect(exists(`Interviews/${p.id}/Process.md`)).toBe(false);
+    expect(readdirSync(join(VAULT, '.trash')).some(n => n.startsWith(`Interviews - ${p.id} - `))).toBe(true);   // moved, not destroyed
+    expect((await openings()).find(o => o.id === 'p-1')).toMatchObject({ state: 'new', process: '' });
+    expect(await failure(() => deleteProcess(p.id))).toBe('error.process_missing');
+    expect(await failure(() => deleteProcess('../Openings'))).toBe('error.process_missing');
   });
   test('an opening applied to becomes a Process with its link, and cannot be applied to twice', async () => {
     await receiveFits(await unjudged(), { fits: [{ n: 3, fit: 'medium', why: 'Support background; region unclear.' }] });

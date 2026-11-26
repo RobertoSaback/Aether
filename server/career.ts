@@ -1,6 +1,6 @@
 // Career: processes, steps and dossiers. Each process is a folder in Interviews/ with Process.md and, later, Dossier.md.
 // The server owns the format of Process.md: it reads the fields and rewrites the whole file on every change.
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat, rename, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VAULT, split } from './vault.ts';
 import { one, fileName, writeDoc, yaml, section } from './cards.ts';
@@ -17,6 +17,8 @@ export type Response = { when: string; text: string };               // what the
 export type Step = { name: string; done: boolean; when: string };       // when: "YYYY-MM-DD", "YYYY-MM-DD HH:MM" or ""
 export type Process = {
   id: string; company: string; role: string; country: string; currency: string; mode: string; link: string;
+  salary: string;                                                     // what the posting says, or what the user wrote: one line
+  salaryFound: string;                                                // what the Dossier found as typical for the role, when it has one
   outcome: string; steps: Step[]; current: number; responses: Response[]; notes: string; created: string;
   dossier: string | null; dossierAt: string | null;
 };
@@ -61,7 +63,7 @@ async function read(id: string): Promise<Process | null> {
   const outcome = one(meta.outcome).toLowerCase(), mode = one(meta.mode).toLowerCase();
   return {
     id, company: one(meta.company) || id, role: one(meta.role), country: one(meta.country), currency: one(meta.currency).toUpperCase(),
-    mode: MODES.includes(mode) ? mode : '', link: one(meta.link), outcome: OUTCOMES.includes(outcome) ? outcome : '',
+    mode: MODES.includes(mode) ? mode : '', link: one(meta.link), salary: one(meta.salary), salaryFound: typical(dossier), outcome: OUTCOMES.includes(outcome) ? outcome : '',
     steps, current: steps.findIndex(s => !s.done), responses: responsesOf(body), notes: notes ? notes[1].trim() : '', created: one(meta.created), dossier, dossierAt,
   };
 }
@@ -76,6 +78,7 @@ country: ${p.country}
 currency: ${p.currency}
 mode: ${p.mode}
 link: ${p.link}
+salary: ${yaml(p.salary)}
 outcome: ${p.outcome}
 created: ${p.created}
 tags: [career]
@@ -114,6 +117,20 @@ function cleanSteps(v: unknown): Step[] {
   if (out.length > 20) throw new Fail('error.steps_many');
   return out;
 }
+const pay = (v: unknown) => one(v).replace(/[#`|<>\[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 70);
+// The Dossier's "Salary range" section opens with "Typical: USD 120K – 150K per year, gross" (or "Typical: not found").
+export function typical(dossier: string | null): string {
+  const m = dossier ? section(dossier, 'Salary range').match(/^\s*(?:[-*]\s*)?\**Typical\**\s*:\**\s*(.+?)\s*$/im) : null;
+  const v = m ? pay(m[1].replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*/g, '')) : '';
+  return /^(not found|none|unknown|n\/a)\b/i.test(v) ? '' : v;
+}
+// A deleted Process goes to the vault's trash folder (the one Obsidian uses), with its Dossier: nothing is destroyed.
+export async function deleteProcess(id: string) {
+  if (!(await process_(id))) throw new Fail('error.process_missing');
+  const trash = join(VAULT, '.trash');
+  await mkdir(trash, { recursive: true });
+  await rename(join(FOLDER, id), join(trash, `Interviews - ${id} - ${new Date().toISOString().replace(/[:.]/g, '-')}`));
+}
 const link = (v: unknown) => (/^https?:\/\//.test(one(v)) ? one(v).slice(0, 300) : '');
 const mode = (v: unknown) => { const m = one(v).toLowerCase(); return MODES.includes(m) ? m : ''; };
 
@@ -126,6 +143,7 @@ export async function createProcess(d: any): Promise<Process> {
   for (let k = 2; await read(id); k++) id = `${base} ${k}`;
   await write({
     id, company, role, country: one(d?.country).slice(0, 40), currency: one(d?.currency).toUpperCase().slice(0, 6), mode: mode(d?.mode), link: link(d?.link),
+    salary: pay(d?.salary), salaryFound: '',
     outcome: '', steps: DEFAULT_STEPS.map(name => ({ name, done: false, when: '' })), current: 0, responses: [],
     notes: '', created: new Date().toISOString(), dossier: null, dossierAt: null,
   });
@@ -145,6 +163,7 @@ export async function changeProcess(id: string, d: any): Promise<Process> {
   if ('currency' in d) p.currency = one(d.currency).toUpperCase().slice(0, 6);
   if ('mode' in d) p.mode = mode(d.mode);
   if ('link' in d) p.link = link(d.link);
+  if ('salary' in d) p.salary = pay(d.salary);
   await write(p);
   return (await read(id))!;
 }
@@ -197,7 +216,7 @@ What it does, size, product, where it stands now. 3 to 6 lines or items.
 What people who went through this company's hiring say in public: the stages, how long it took, the kind of exercise, questions they were asked. Each item with the link to where you read it and its date. Sites of interview reports and salaries often refuse to be opened: use what the search result itself shows and say that you could not open the page. Never present one person's report as the company's process.
 
 ## Salary range
-The range for this role${p.country ? ` in ${p.country}` : ''}${p.currency ? `, in ${p.currency}` : ''}, always stating the country, the currency, whether it is per month or per year and whether it is gross. Every number with the link to its source. If sources disagree, show both. If you find no reliable data for this company, say so and give the market range for the role, making clear that it is the market's. Never invent a number.
+The first line is exactly "Typical: " followed by the typical range for this role in one short line with currency and period (for example "Typical: USD 120K – 150K per year, gross"), or "Typical: not found". Then the range for this role${p.country ? ` in ${p.country}` : ''}${p.currency ? `, in ${p.currency}` : ''}, always stating the country, the currency, whether it is per month or per year and whether it is gross. Every number with the link to its source. If sources disagree, show both. If you find no reliable data for this company, say so and give the market range for the role, making clear that it is the market's. Never invent a number.
 
 ## Likely questions
 5 to 8 questions for the current step (${cur ? cur.name : 'general'}), each with a hint for the answer that uses what is in the user's notes when there is something.

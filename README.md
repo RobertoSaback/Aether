@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (187 tests, about three seconds); 18 decision records |
+| **Size** | About 3,050 lines of server code and 3,500 lines of page code; 2,050 lines of tests (188 tests, about three seconds); 18 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -150,7 +150,9 @@ the panel above the chat folds to its title. The choice is remembered and is the
 3. **I applied**, or dragging the opening onto the board, turns it into a process in the first column, **Applied**.
    **+ Process** adds one by hand.
 4. **The board** has one column per step. Drag a card to the right as you are called for each interview; drag it back
-   if you moved it too far. A click selects it.
+   if you moved it too far. A click selects it, and the × on a card deletes the process (it goes to the vault's trash
+   folder). A card shows the salary when the posting publishes one or you wrote it, and otherwise the typical range
+   the dossier found for the role.
 5. **The selected process** (right): give a step a date and it appears on the home calendar and on the Planner; write
    what the company answered under **Responses**, one dated line each; close it with an outcome.
 6. **The dossier** (under the board) is what the agent found about that company and role, one column per part: what the
@@ -436,7 +438,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-187 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+188 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:

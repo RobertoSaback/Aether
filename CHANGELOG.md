@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **The salary on the card.** A posting that publishes its pay brings it along; otherwise the card shows the typical
+  range the dossier found, and the field can be written by hand.
+- **A process can be deleted** from its card or its panel. It goes to the vault's trash folder, and the opening it came
+  from can be applied to again.
 - **The Interviews screen is a board.** Processes sit in columns, one per step, from a first step called "Applied";
   drag a card as it moves on, or an opening onto the board to apply. The dossier of the selected process is under the
   board, a column per section ([ADR 0018](docs/adr/0018-processes-on-a-board-and-a-resume-dropped-on-the-screen.md)).

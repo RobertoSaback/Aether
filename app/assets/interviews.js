@@ -55,9 +55,13 @@ function drawBoard() {
       const tag = p.outcome ? label('outcome', p.outcome) : p.current < 0 ? t('bd.done') : '';
       const c = el('div', `bcard${p.outcome ? ' ended' + (p.outcome === 'hired' ? ' win' : '') : ''}${cur && p.id === cur.id ? ' on' : ''}`,
         `<div class="t">${esc(p.company)}</div><div class="d">${esc(p.role || t('int.norole'))}</div>
+         ${p.salary || p.salaryFound ? `<div class="pay" title="${esc(t(p.salary ? 'bd.pay.posted' : 'bd.pay.found'))}">${esc(p.salary || p.salaryFound)}</div>` : ''}
          ${own ? `<div class="own">${esc(own)}</div>` : ''}${tag ? `<div class="tag">${esc(tag.toUpperCase())}</div>` : ''}
          ${when ? `<div class="w">${showDate(when)}<em>${near(when)}</em></div>` : p.responses.length ? `<div class="r"><b>${showDate(p.responses[0].when)}</b>${esc(p.responses[0].text)}</div>` : ''}`);
       c.draggable = true; c.dataset.id = p.id; c.title = t('bd.drag.tip');
+      const del = el('button', 'del', '×'); del.title = t('bd.del'); del.draggable = false;
+      del.addEventListener('click', e => { e.stopPropagation(); remove(p); });
+      c.append(del);
       c.addEventListener('click', () => open(p.id));
       c.addEventListener('dragstart', e => { e.dataTransfer.setData(DRAG_P, p.id); e.dataTransfer.setData('text/plain', p.company); e.dataTransfer.effectAllowed = 'move'; c.classList.add('drag'); stage.classList.add('dragging'); });
       c.addEventListener('dragend', endDrag);
@@ -91,6 +95,17 @@ colsEl.addEventListener('drop', async e => {
     drawBoard();
   } catch (err) { alert(err.message); drawBoard(); }
 });
+
+// A Process put there by mistake, or one not worth keeping: it leaves the board and goes to the vault's trash folder.
+async function remove(p) {
+  if (!confirm(t('bd.del.confirm', { company: p.company, role: p.role || t('int.norole') }))) return;
+  try {
+    await api(url(p.id), 'DELETE');
+    if (cur?.id === p.id) { cur = null; history.replaceState(null, '', location.pathname); }
+    await refresh();
+    await loadOpenings();                                        // the Opening it came from can be applied to again
+  } catch (err) { alert(err.message); }
+}
 
 /* ---------------- a new application, typed by hand ---------------- */
 const form = $('#form');
@@ -134,6 +149,9 @@ function drawProcess() {
   mode.addEventListener('change', () => save({ mode: mode.value }).then(drawProcess));
   meta.append(field('country', t('int.m.country'), 96, 'countries'), field('currency', t('int.m.currency'), 54, 'currencies'), mode, field('link', t('int.m.link'), 190, null, 'wide'));
   if (p.link) { const a = el('a', 'go', t('int.m.open')); a.href = p.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.append(a); }
+  // the salary: what the posting says, or what you were told; while it is empty, what the Dossier found shows as a hint
+  const sal = field('salary', p.salaryFound ? t('int.m.salary.found', { range: p.salaryFound }) : t('int.m.salary'), 190, null, 'wide'); sal.maxLength = 70;
+  meta.append(sal);
 
   // the Steps, the first on top: a click on a name makes it the current one
   stepsEl.innerHTML = '';
@@ -184,6 +202,7 @@ function drawProcess() {
     b.addEventListener('click', () => save({ outcome: p.outcome === o ? '' : o }).then(drawProcess));   // clicking it again reopens the process
     ends.append(b);
   });
+  const del = el('button', 'gone', t('bd.del.caps')); del.addEventListener('click', () => remove(p)); ends.append(del);
 
   if (document.activeElement !== notesEl) notesEl.value = p.notes;
   drawResponses();
@@ -289,7 +308,7 @@ function drawOpenings() {
     const where = [o.location, o.remote && !/remote/i.test(o.location) ? t('mode.remote') : '', o.team].filter(Boolean).join(' · ');
     const c = el('div', `pcard ocard${fresh(o) ? ' fresh' : ''}${o.state !== 'new' ? ' off' : ''}`,
       `<div class="c">${esc(o.company)}${o.posted ? ' · ' + showDay(o.posted) : ''}</div><span class="fit ${o.fit || 'wait'}">${t('op.fit.' + (o.state === 'new' ? o.fit || 'wait' : o.state))}</span>
-       <div class="t">${esc(o.title)}</div>${where ? `<div class="d">${esc(where)}</div>` : ''}${o.why ? `<div class="why">${esc(o.why)}</div>` : ''}
+       <div class="t">${esc(o.title)}</div>${where ? `<div class="d">${esc(where)}</div>` : ''}${o.salary ? `<div class="pay">${esc(o.salary)}</div>` : ''}${o.why ? `<div class="why">${esc(o.why)}</div>` : ''}
        <div class="acts2"><a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer" draggable="false">${t('op.open')}</a>${o.state === 'applied' ? `<button data-a="process">${t('op.process')}</button>`
          : `<button data-a="apply" class="go" title="${esc(t('op.apply.tip'))}">${t('op.apply')}</button><button data-a="${o.state === 'dismissed' ? 'restore' : 'dismiss'}">${t(o.state === 'dismissed' ? 'op.restore' : 'op.dismiss')}</button>`}</div>`);
     if (o.state !== 'applied') {                                 // dragged onto the board, an Opening becomes an application
@@ -397,6 +416,7 @@ async function refresh(id) {
     const want = id || cur?.id || decodeURIComponent(location.hash.slice(1));
     const editing = document.activeElement?.closest?.('#steps, #p-meta, #p-acts, #p-resp');   // do not redraw over something being typed
     cur = list.find(p => p.id === want) || list[0] || null;
+    if (!cur) editing?.blur?.();
     if (!stage.classList.contains('dragging')) drawBoard();
     if (!editing) drawProcess();
   } catch { conn(false); }
