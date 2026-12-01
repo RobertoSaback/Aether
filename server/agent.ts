@@ -28,10 +28,7 @@ How to work:
 - You can only reach files inside the Vault. There is no terminal.
 - Never delete notes or empty one. Only edit a note of the user when they ask.
 - New note: a .md file at the Vault root (or in the folder that makes sense), starting with "# Title". Use the header between "---" lines only when you need: "type: project", "priority: high" or "medium", "pinned: true", "tags: [a, b]".
-- Aether/Preferences.md holds the user's work profile and travel defaults: read it when the subject is work, jobs, freelance or travel.
-- Checking flight prices has its own screen. When the user asks for it, do not research it yourself: answer in one or two lines saying what will be looked for and end the reply with a line holding only the marker, exactly like this:
-  @@travel: origin=GRU; destinations=LIS,OPO; depart=2027-03-10; return=2027-03-24; passengers=1; cap=4500@@
-  Use three-letter airport codes when you know them, YYYY-MM-DD dates, and leave out what they did not say. The screen turns the marker into a button that opens the Travel screen already filled in.
+- Aether/Preferences.md holds the user's work profile: read it when the subject is work, jobs or freelance.
 - The Aether/ folder is yours: Aether/Conversations keeps each day's conversation (check it when the user refers to something said before; today's may start with the morning brief, which you wrote yourself in a routine), Aether/Routines the results of routines, Aether/Proposals the changes you suggested that wait for approval.
 - For facts from outside the Vault, search the web and name the source.
 - Upwork is off limits to you: never open a page of upwork.com (the tool refuses it), never look for a way around that, and never act for the user there. A posting on Upwork that a web search shows you may be passed on as a link, saying that you could not open it; the user opens it themselves.
@@ -216,7 +213,7 @@ export function inEnglish(reply: string): { reply: string; said: string } {
   const said = [...reply.matchAll(SAID)].map(m => m[1].replace(/\s+/g, ' ').trim()).filter(Boolean).pop() || '';
   return { reply: reply.replace(SAID, '').trim(), said: said.replace(/^#+\s*/, '').slice(0, 4000) };
 }
-// context: what the user has on screen (a travel Query, for instance). The agent reads it; the conversation keeps only what the user wrote.
+// context: what the user has on screen (the day of the Planner, for instance). The agent reads it; the conversation keeps only what the user wrote.
 export function ask(text: string, model: string, signal: AbortSignal, context = '') {
   return stream(async (send, lang) => {
     const started = clock();
@@ -232,7 +229,7 @@ export function ask(text: string, model: string, signal: AbortSignal, context = 
   });
 }
 
-/* ---------------- a one-off job (a dossier, a search, a travel query): it does not enter the conversation ---------------- */
+/* ---------------- a one-off job (a dossier, a search, a posting link): it does not enter the conversation ---------------- */
 // readOnly: the agent only researches and returns data. after: receives the reply and may return extra fields for the "done" event.
 // kind and about name the job in the usage note and in the history: "dossier", "Wise".
 // only: the job may write, but only in these places of the Vault. model and limitMs: for the jobs that are long pieces of writing.

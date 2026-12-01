@@ -11,7 +11,6 @@ Aether reads this folder. Every recently modified note becomes a layer of the pr
 
 - `Aether/` belongs to the agent: `Skills/`, `Conversations/`, `Routines/` and `Proposals/`.
 - `Interviews/` holds one hiring process per folder.
-- `Travel/` holds flight queries and tracked routes.
 - `Projects/` holds project notes.
 - Everything else is yours: create notes wherever you like.
 

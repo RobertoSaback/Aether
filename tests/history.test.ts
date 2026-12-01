@@ -49,8 +49,8 @@ describe('a vault that is a repository', () => {
     await events(job('research', never, { kind: 'dossier', about: 'Wise' }));
     expect(subjects()[0]).toBe('Dossier: Wise');
     agent({ fail: 'boom' });
-    await events(job('research', never, { readOnly: true, kind: 'travel', about: 'GRU to LIS' }));
-    expect(subjects()[0]).toBe('Travel: GRU to LIS');
+    await events(job('research', never, { readOnly: true, kind: 'posting', about: 'acme.com' }));
+    expect(subjects()[0]).toBe('Posting: acme.com');
     expect(git('log', '-1', '--format=%b')).toContain('Aether-Mode: read-only');
     expect(git('log', '-1', '--format=%b')).toContain('Aether-Result: error');
   });

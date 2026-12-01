@@ -2,7 +2,6 @@
    folds to its title) or over the whole screen. Loaded last on the screens with a chat. chat.js tags the panels:
    .z-left steps out, .z-mid slides, .z-side is the panel that shares the chat's column. */
 .stage { --cx-shift: 352px; --cx-left: 1181px; --cx-width: 342px; --cx-top: 51px; --cx-bottom: 842px; --cx-bar: 42px; --cx-foot: 101px; }
-.stage.travel { --cx-shift: 366px; --cx-left: 1166px; --cx-width: 358px; --cx-bottom: 826px; --cx-bar: 46px; --cx-foot: 117px; }
 .stage.planner { --cx-shift: 353px; --cx-left: 1171px; --cx-width: 353px; --cx-top: 52px; --cx-bottom: 828px; --cx-foot: 105px; }
 
 /* the three buttons, next to the model and "new conversation" */
@@ -16,8 +15,7 @@
 /* inside the panel everything hangs from its edges, so it follows any size */
 .stage .chat .msgs { width: calc(100% - 12px); height: calc(100% - var(--cx-foot)); box-sizing: border-box; }
 .stage .chat .entry { top: auto; bottom: 12px; width: calc(100% - 30px); box-sizing: border-box; }
-.stage:not(.travel) .chat .entry input { width: calc(100% - 64px); }
-.stage.travel .chat::before { right: 14px; }
+.stage .chat .entry input { width: calc(100% - 64px); }
 
 .z-left, .z-mid, .z-side, .stage .chat { transition: transform .42s cubic-bezier(.2, .7, .2, 1), opacity .3s, left .42s cubic-bezier(.2, .7, .2, 1), top .42s cubic-bezier(.2, .7, .2, 1), width .42s cubic-bezier(.2, .7, .2, 1), height .42s cubic-bezier(.2, .7, .2, 1); }
 .cx-still .z-left, .cx-still .z-mid, .cx-still .z-side, .cx-still .chat { transition: none; }

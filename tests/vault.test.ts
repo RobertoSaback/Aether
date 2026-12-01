@@ -129,13 +129,15 @@ describe('interview processes', () => {
 
 describe('preferences, skills and settings', () => {
   test('preferences are one note with a section per area', async () => {
-    expect((await preferences()).travel.passengers).toBe('1');
+    put('Aether/Preferences.md', '# Preferences\n\n## Work\n\n- skills: Go\n\n## Travel\n\n- origin: GRU\n');
+    expect(Object.keys(await preferences())).toEqual(['work', 'planner']);
     await savePreferences({ planner: { day_start: '07:30', city: 'Lisbon\nPorto', hack: 'ignored' }, work: { skills: 'x'.repeat(400) } });
     const p = await preferences();
     expect(p.planner).toMatchObject({ day_start: '07:30', city: 'Lisbon Porto', day_end: '' });
     expect(p.work.skills).toHaveLength(300);
     expect(read('Aether/Preferences.md')).toContain('## Planner\n\n- day_start: 07:30\n');
     expect(read('Aether/Preferences.md')).not.toContain('hack');
+    expect(read('Aether/Preferences.md')).toContain('## Travel\n\n- origin: GRU\n');      // a section Aether no longer reads is kept
   });
   test('a skill is a file; its id cannot leave the folder and only known connections are kept', async () => {
     const id = await createSkill({ name: 'Career', description: 'Jobs: prep & follow-up' });
@@ -149,7 +151,7 @@ describe('preferences, skills and settings', () => {
   });
   // Regression guard for the decision in docs/adr/0010: Upwork is not something Aether can be connected to.
   test('Upwork is not among the connections', () => {
-    expect(CONNECTIONS.map(c => c.id)).toEqual(['google-calendar', 'gmail', 'serpapi', 'numbeo', 'firecrawl']);
+    expect(CONNECTIONS.map(c => c.id)).toEqual(['google-calendar', 'gmail', 'firecrawl']);
     expect(CONNECTIONS.every(c => c.state === 'off')).toBe(true);
   });
   test('each use of a skill is recorded with the notes of that job, and the agent gets the list', async () => {

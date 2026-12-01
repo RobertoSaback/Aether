@@ -60,7 +60,7 @@ describe('who may talk to the server', () => {
     expect((await get('/planner')).status).toBe(200);
     // every screen is the same page; the router in it shows the one the address asks for
     const home = await (await get('/')).text();
-    for (const path of ['/interviews', '/travel', '/planner', '/skills']) expect(await (await get(path)).text()).toBe(home);
+    for (const path of ['/interviews', '/planner', '/skills']) expect(await (await get(path)).text()).toBe(home);
     expect(home).toContain('/assets/router.js');
     expect((await get('/screens/planner.html')).status).toBe(200);
     expect((await get('/planner.html')).status).toBe(404);
@@ -75,10 +75,12 @@ describe('who may talk to the server', () => {
     expect((await get('/api/settings')).status).toBe(200);
   });
   test('screens that were removed lead to where their work went', async () => {
-    const a = await get('/routines'), b = await get('/opportunities');
+    const a = await get('/routines'), b = await get('/opportunities'), c = await get('/travel');
     expect([a.status, a.headers.get('location')]).toEqual([302, '/planner?routines=1']);
     expect([b.status, b.headers.get('location')]).toEqual([302, '/interviews']);
+    expect([c.status, c.headers.get('location')]).toEqual([302, '/']);
     expect((await get('/api/searches')).status).toBe(404);
+    expect((await get('/api/travel')).status).toBe(404);
   });
 });
 

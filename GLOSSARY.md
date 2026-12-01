@@ -68,7 +68,7 @@ Something new that Aether shows inside itself (in the menu, on the screen and in
 _Avoid_: notification, alert, push
 
 **Preferences**:
-The Vault note holding the user's work profile, travel defaults and planning defaults, which every Query and Plan starts from.
+The Vault note holding the user's work profile and planning defaults, which every Plan starts from.
 _Avoid_: profile, settings, config
 
 ### Career
@@ -136,32 +136,6 @@ _Avoid_: topic, requirement (a requirement of a posting may become several Cards
 
 **Lesson**:
 The page the Agent writes for a Card by following the `lesson` skill of Claude Code. One HTML file, shown sandboxed.
-
-### Travel
-
-**Query**:
-A one-off question about flights: origin, destinations, dates, passengers and limits, answered on the spot.
-_Avoid_: search, quote, lookup
-
-**Route**:
-A trip the user asked to keep watching over time, with a Cap.
-_Avoid_: alert, tracker, leg
-
-**Cap**:
-The highest flight price the user accepts on a Route or Query; a price at or below it raises a Notice. It never applies to a Trip cost.
-_Avoid_: limit, target, budget
-
-**Reference**:
-A flight price read on a public page, with its source and date, which is not the current price.
-_Avoid_: price, quote, estimate
-
-**Flight**:
-One bookable option for a Query at its current price, with airline, times, duration and stops; it only exists once a live price Connection is on.
-_Avoid_: reference (that is a price read on a public page), ticket, fare
-
-**Trip cost**:
-An estimate of what the whole trip costs for a given number of days at one destination: the flight, the stay and day-to-day spending, each part with its source.
-_Avoid_: budget, average cost, quote
 
 ### Planning
 

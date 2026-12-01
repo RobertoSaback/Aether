@@ -85,7 +85,7 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Changed
 
-- The menu order is Home, Interviews, Learn, Planner, Skills, Travel.
+- The menu order is Home, Interviews, Learn, Planner, Skills.
 - A new process has six steps, starting with "Applied". The steps of the open process are a list; the prism of steps
   left this screen.
 - One run of the openings routine judges everything that waits, a batch of 250 at a time.
@@ -97,6 +97,14 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
   ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)).
 - **A scheduled routine that fails is tried again**, after 5 and then 15 minutes, before giving up for the day. The
   routines after it do not wait.
+
+### Removed
+
+- **The Travel screen.** Flight queries, tracked routes and the trip cost are gone, with their routes in the API, the
+  airport search and the map; the morning brief no longer lists routes, and SerpApi and Numbeo leave the Connections.
+  `Travel/` notes and the Travel section of the Preferences stay in the vault untouched, and `/travel` opens Home. The
+  agent still looks up flights when asked in the chat
+  ([ADR 0025](docs/adr/0025-travel-screen-removed.md)).
 
 ### Fixed
 

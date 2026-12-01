@@ -6,19 +6,9 @@ import { $, el, esc, clock, api, readStream, md as mdBase } from './common.js';
 import { t, label, applyStatic } from './i18n.js';
 
 /* ---------------- pure pieces (tested in tests/pages.test.ts) ---------------- */
-// The agent ends a reply with "@@travel: origin=GRU; destinations=LIS@@" when the request belongs to the Travel screen.
-// Returns the reply without the markers and the fields of each one.
-export function markers(text) {
-  const found = [];
-  // "@@said: …@@" is the user's message put into English, for the saved conversation; it is never shown.
-  const rest = String(text).replace(/@@\s*said\s*:[^@]*@@/g, '').replace(/@@\s*travel\s*:\s*([^@]+)@@/g, (_, body) => {
-    const q = new URLSearchParams();
-    body.split(';').forEach(kv => { const [k, ...v] = kv.split('='); if (k.trim() && v.length) q.set(k.trim().toLowerCase(), v.join('=').trim()); });
-    found.push(q.toString());
-    return '';
-  });
-  return [rest, found];
-}
+// A reply without its markers, which are never shown: "@@said: …@@" is the user's message put into English, for the
+// saved conversation; "@@travel: …@@" is what older conversations kept from the removed Travel screen.
+export const unmarked = text => String(text).replace(/@@\s*(said|travel)\s*:[^@]*@@/g, '');
 // The size of the panel is two switches (wide, tall) or the whole screen. Stored as '', 'w', 't', 'wt' or 'f'.
 export const MODES = ['', 'w', 't', 'wt', 'f'];
 export function nextMode(mode, press) {
@@ -48,10 +38,7 @@ function build() {
   const chat = { panel, busy: false, model: 'sonnet', models: ['sonnet'], abort: null, count: -1, mode: '' };
 
   const describe = ev => (opt().describe || (e => { const a = label('step', e.action) || e.action || ''; return e.target ? `${a}: ${e.target}` : a; }))(ev);
-  const md = text => {
-    const [rest, found] = markers(text);
-    return mdBase(rest, opt().link) + found.map(q => `<a class="jump" href="travel?${esc(q)}">${t(opt().fills ? 'trv.chat.fill' : 'chat.jump.travel')}</a>`).join('');
-  };
+  const md = text => mdBase(unmarked(text), opt().link);
   function fill(m, html, time) {
     m.innerHTML = `${html}${time ? `<time>${time}</time>` : ''}`;
     m.querySelectorAll('mark[data-go]').forEach(k => { k.onclick = () => opt().onGo?.(k.dataset.go); });
@@ -181,9 +168,8 @@ function build() {
 
 // o.stage: the stage of the screen
 // o.greet: i18n key of the first line of an empty conversation
-// o.context(): what the screen adds to the request ({ planner: { day } }, { travel: { query } })
+// o.context(): what the screen adds to the request ({ planner: { day } })
 // o.link(title): the id of the note with that title, or null; o.onGo(id): the user clicked a note in a reply
-// o.fills: a travel marker fills a form on this very screen (it changes the words on the button)
 // o.onBusy(on), o.onStep(ev), o.describe(ev): the agent at work
 // o.beforeEnd(): awaited before the final reply is drawn (reload the notes, so new ones become links)
 // o.onEnd(bubble): the exchange is over
@@ -206,7 +192,5 @@ export function createChat(o = {}) {
     get busy() { return core.busy; }, get mode() { return core.mode; },
     // how far the middle of the screen has moved to the left, in stage pixels: canvases that read the pointer add it back
     shift: () => (here() && core.mode.includes('w') ? parseFloat(getComputedStyle(stage).getPropertyValue('--cx-shift')) || 0 : 0),
-    // a screen that needs its left panels back (a form opening there) asks for the normal width
-    narrow() { if (here() && (core.mode.includes('w') || core.mode === 'f')) core.setMode(core.mode === 'f' ? '' : core.mode.replace('w', '')); },
   };
 }

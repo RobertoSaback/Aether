@@ -28,14 +28,15 @@ with sync_playwright() as p:
     out['bubbles_planner'] = page.evaluate("document.querySelectorAll('#msgs .msg').length")
     nav('INTERVIEWS'); ready('interviews'); shot('3-interviews')
     out['chat_on_interviews'] = page.evaluate("!!document.querySelector('.panel.chat')")
-    nav('TRAVEL'); ready('travel'); page.wait_for_timeout(4500); shot('4-travel-done')
+    nav('LEARN'); ready('learn'); page.wait_for_timeout(4500); shot('4-learn')
+    nav('PLANNER'); ready('planner'); shot('4-planner-done')
     out['busy_after'] = page.evaluate("window.aether.chat.busy")
     out['last'] = page.evaluate("[...document.querySelectorAll('#msgs .msg.ai')].at(-1).textContent.slice(0, 60)")
     nav('SKILLS'); ready('skills'); shot('5-skills')
     nav('HOME'); ready('home'); shot('6-home-again')
     out['home_marks'] = page.evaluate("document.querySelectorAll('#msgs mark[data-go]').length")
     out['speaking'] = page.evaluate("document.querySelector('#stage').classList.contains('speaking')")
-    page.go_back(); ready('skills'); page.go_back(); ready('travel'); page.go_forward(); ready('skills')
+    page.go_back(); ready('skills'); page.go_back(); ready('planner'); page.go_forward(); ready('skills')
     out['url'] = page.url
     # chat size follows the screens
     nav('PLANNER'); ready('planner'); page.click('.chat .xp >> nth=0'); page.wait_for_timeout(700); shot('7-planner-wide')

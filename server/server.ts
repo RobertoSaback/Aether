@@ -10,7 +10,6 @@ import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts'
 import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed, postingAt } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
-import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
 import { processes, process_, createProcess, changeProcess, deleteProcess, processByLink, postingPrompt, processFromPosting, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
@@ -86,7 +85,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/chat' && method === 'POST') {
     const d = await body();
     if (!String(d.text ?? '').trim()) throw new Fail('error.empty_message');
-    const context = d.travel?.query ? await queryContext(String(d.travel.query), String(d.travel.destination ?? '').slice(0, 40)) : d.planner ? await plannerContext(d.planner.day) : '';
+    const context = d.planner ? await plannerContext(d.planner.day) : '';
     return ndjson(ask(String(d.text).slice(0, 8000), String(d.model ?? ''), req.signal, context));
   }
 
@@ -190,23 +189,6 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/preferences' && method === 'GET') return json({ values: await preferences(), fields: FIELDS });
   if (path === '/api/preferences' && method === 'PUT') return json({ values: await savePreferences(await body()), fields: FIELDS });
 
-  // travel
-  if (path === '/api/travel' && method === 'GET') return json({ queries: await queries(lang), routes: await routes(lang), priceSource: PRICE_SOURCE });
-  if (path === '/api/travel/queries' && method === 'POST') return json(await createQuery(await body(), lang), 201);
-  if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/run$/)) && method === 'POST') {
-    const qid = id(m[1]), q = await query(qid, lang);
-    return q ? ndjson(job(l => queryPrompt(q, l), req.signal, { readOnly: true, kind: 'travel', about: `${q.origin} to ${q.destinations.join(', ')}`, after: async r => receiveQuery(qid, jsonFromReply(r)) })) : missing('error.query_missing');
-  }
-  if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/cost$/)) && method === 'POST') {
-    const qid = id(m[1]), q = await query(qid, lang), d = await body();
-    const destination = q?.destinations.find(x => x === String(d.destination ?? ''));
-    if (!q) return missing('error.query_missing');
-    if (!destination) throw new Fail('error.destination_missing');
-    return ndjson(job(l => costPrompt(q, destination, l), req.signal, { readOnly: true, kind: 'cost', about: destination, after: async r => receiveCost(qid, destination, jsonFromReply(r)) }));
-  }
-  if (path === '/api/travel/routes' && method === 'POST') return json(await createRoute(await body(), lang), 201);
-  if ((m = path.match(/^\/api\/travel\/routes\/([^/]+)$/)) && method === 'PATCH') return json(await changeRoute(id(m[1]), await body(), lang));
-
   // planner
   if (path === '/api/planner' && method === 'GET') return json(await planner(url.searchParams.get('day')));
   if (path === '/api/planner/weather' && method === 'GET') return json(await weather({ lat: url.searchParams.get('lat'), lon: url.searchParams.get('lon'), city: url.searchParams.get('city') }));
@@ -246,7 +228,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   return missing('error.not_found');
 }
 
-const SCREENS = new Set(['/', '/interviews', '/travel', '/planner', '/skills', '/learn']);
+const SCREENS = new Set(['/', '/interviews', '/planner', '/skills', '/learn']);
 Bun.serve({
   hostname: '127.0.0.1',
   port: PORT,
@@ -258,8 +240,9 @@ Bun.serve({
       try { return await watching(() => api(req, url)); }
       catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Changed ? 409 : e instanceof Fail && e.key === 'error.json' && !isJson(req) ? 415 : 400); }
     }
-    // Routines now live inside the Planner; the Opportunities screen is gone (docs/adr/0011)
+    // Routines now live inside the Planner; the Opportunities and Travel screens are gone (docs/adr/0011, 0025)
     if (/^\/opportunities(\.html)?$/.test(url.pathname)) return Response.redirect('/interviews', 302);
+    if (/^\/travel(\.html)?$/.test(url.pathname)) return Response.redirect('/', 302);
     if (/^\/routines(\.html)?$/.test(url.pathname)) return Response.redirect('/planner?routines=1', 302);
     // one page for every screen: the router in the page (app/assets/router.js) shows the one the address asks for
     if (SCREENS.has(url.pathname)) return new Response(Bun.file(join(APP, 'index.html')), { headers: { 'cache-control': 'no-cache' } });

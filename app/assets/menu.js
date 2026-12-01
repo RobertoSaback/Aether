@@ -4,7 +4,7 @@ import { onVaultChange } from './common.js';
 import { getLook, setLook, THEMES, SIZES } from './look.js';
 
 // [href, i18n key, key in /api/notices that lights the dot]
-const ITEMS = [['./', 'nav.home', null], ['interviews', 'nav.interviews', 'openings'], ['learn', 'nav.learn', null], ['planner', 'nav.planner', 'routines'], ['skills', 'nav.skills', null], ['travel', 'nav.travel', 'travel']];
+const ITEMS = [['./', 'nav.home', null], ['interviews', 'nav.interviews', 'openings'], ['learn', 'nav.learn', null], ['planner', 'nav.planner', 'routines'], ['skills', 'nav.skills', null]];
 export const header = document.querySelector('.top');
 const nav = header.querySelector('.nav');
 let here = './', last = {};
