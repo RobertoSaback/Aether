@@ -3,7 +3,8 @@ import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { VAULT, state, createNote, split, titleOf } from './vault.ts';
-import { conversation, newConversation, ask, job, turns, jsonFromReply, MODELS } from './agent.ts';
+import { conversation, newConversation, ask, job, turns, series, judge, jsonFromReply, MODELS } from './agent.ts';
+import { recall, nextBatch, buildPrompt, checkPrompt, readDrafts, applyChecks, keepDrafts, question, judgePrompt, keepAttempt, contestable, keepContest, keepBlank, changeQuestion, forPage, WHO } from './recall.ts';
 import { makeVideo, cardFile } from './video.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
@@ -14,6 +15,7 @@ import { processes, process_, createProcess, changeProcess, deleteProcess, proce
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
+import { one } from './cards.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
 import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
@@ -182,6 +184,44 @@ async function api(req: Request, url: URL): Promise<Response> {
       const d = await body();
       // the Lesson is the one job that writes a file that is not a note: only inside the folder of this Card
       return ndjson(job(l => lessonPrompt(tr, card, l), req.signal, { only: lessonScope(tr.id, card.id), model: String(d.model ?? ''), limitMs: 20 * 60 * 1000, kind: 'lesson', about: card.title }));
+    }
+  }
+
+  // Recall (docs/adr/0026): the Questions are written in batches by two read-only runs, one writing and one checking;
+  // each Attempt is judged by a run with no tool, in a lane of its own, and the server computes the Score and the schedule.
+  if (path === '/api/learn/recall' && method === 'GET') return json(await recall(url.searchParams.get('track') || ''));
+  if (path === '/api/learn/recall/build' && method === 'POST') {
+    const only = String((await body()).track ?? ''), batch = await nextBatch(only);
+    if (!batch.length) throw new Fail('error.recall_nothing');
+    return ndjson(series(req.signal, { kind: 'questions', about: batch[0].t.title }, async (ask, send) => {
+      send({ type: 'phase', key: 'write', n: 1, of: 2, cards: batch.length });
+      const drafts = readDrafts(jsonFromReply(await ask(buildPrompt(batch), WHO.write)), new Set(batch.map(b => b.c.id)));
+      if (!drafts.length) throw new Fail('error.recall_none');
+      send({ type: 'phase', key: 'check', n: 2, of: 2, cards: batch.length });
+      const checked = applyChecks(drafts, jsonFromReply(await ask(checkPrompt(drafts), WHO.check)));
+      const added = await keepDrafts(checked, new Map(batch.map(b => [b.c.id, b.t.id])));
+      return { added, left: (await recall(only)).pending.length };
+    }));
+  }
+  if ((m = path.match(/^\/api\/learn\/recall\/([^/]+)\/(q-[a-z0-9]+)(?:\/(attempt|contest))?$/))) {
+    const tid = id(m[1]), qid = m[2];
+    if (!m[3] && method === 'GET') { const q = await question(tid, qid); return q ? json(forPage(q)) : missing('error.question_missing'); }
+    if (!m[3] && method === 'PATCH') return json(forPage(await changeQuestion(tid, qid, await body())));
+    if (m[3] === 'attempt' && method === 'POST') {
+      const d = await body();
+      if (d.blank) return json(await keepBlank(tid, qid));
+      const answer = String(d.answer ?? '').replace(/\r/g, '').trim().slice(0, 4000);
+      if (!answer) throw new Fail('error.empty_answer');
+      const q = await question(tid, qid);
+      if (!q) return missing('error.question_missing');
+      if (q.state === 'reported') throw new Fail('error.question_reported');
+      return ndjson(judge(judgePrompt(q, answer), req.signal, { kind: 'grade', model: WHO.judge, after: async r => keepAttempt(tid, qid, answer, jsonFromReply(r)) }));
+    }
+    if (m[3] === 'contest' && method === 'POST') {
+      const reason = one((await body()).reason).slice(0, 600);
+      if (!reason) throw new Fail('error.contest_reason');
+      const { q, answer, previous } = await contestable(tid, qid);
+      return ndjson(judge(judgePrompt(q, answer, { previous, reason }), req.signal, { kind: 'grade', model: WHO.judge, after: async r => keepContest(tid, qid, jsonFromReply(r)) }));
     }
   }
 

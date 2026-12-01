@@ -14,7 +14,7 @@ const SCREENS = {
   interviews: { href: 'interviews', cls: '', css: ['interviews', 'flows'], load: () => import('./interviews.js') },
   planner: { href: 'planner', cls: 'planner', css: ['flows', 'planner', 'chat'], load: () => import('./planner.js') },
   skills: { href: 'skills', cls: '', css: ['interviews', 'flows'], load: () => import('./skills.js') },
-  learn: { href: 'learn', cls: 'learn', css: ['interviews', 'flows', 'learn'], load: () => import('./learn.js') },
+  learn: { href: 'learn', cls: 'learn', css: ['interviews', 'flows', 'learn', 'recall'], load: () => import('./learn.js') },
 };
 // "/planner" → "planner"; null when the address is not a screen
 export function screenOf(pathname) {
@@ -25,7 +25,7 @@ export function screenOf(pathname) {
 /* ---------------- stylesheets: all loaded once, only those of the screen on show switched on ---------------- */
 const SHEETS = {};
 let wanted = new Set();
-for (const name of ['interviews', 'flows', 'planner', 'learn', 'chat']) {
+for (const name of ['interviews', 'flows', 'planner', 'learn', 'recall', 'chat']) {
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/assets/${name}.css` });
   const ready = new Promise(done => { link.onload = link.onerror = () => { if (link.sheet) link.sheet.disabled = !wanted.has(name); done(); }; });
   document.head.append(link);

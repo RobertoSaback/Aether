@@ -6,6 +6,13 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Recall, in Learn.** RECALL on the board turns the screen into questions about the cards you learned: two per card
+  (explain, apply), written by the agent and checked by a second model, each with a model answer and weighted key
+  points. You answer in your own words and get a score from 0 to 100, what was good, missing and wrong, what to
+  change, your answer improved and the model answer; the question comes back after an interval that grows with each
+  right answer. "I do not know", contesting a score once and reporting a wrong model answer are there too. The judge
+  runs with no tool beside whatever else the agent is doing
+  ([ADR 0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md)).
 - **The VIDEO tab of a Card makes the video.** With the `video-lesson` skill installed and set up, MAKE THE VIDEO
   has the Agent write the script, the scene and the page while this machine records the narration and renders the
   film; the window shows the step it is on and then the video page, with chapters, concepts and questions. A making

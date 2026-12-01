@@ -119,8 +119,9 @@ Claude Code itself. There is no shell tool in any mode
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Morning brief, the Plan of the day, reading a posting link, the Fit of new Openings, the Research on a company, the breakdown of a Track | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Morning brief, the Plan of the day, reading a posting link, the Fit of new Openings, the Research on a company, the breakdown of a Track, writing and checking Recall Questions | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 | **Scoped** | The Lesson of a Card | Same as chat | `Learn/<track>/lessons/<card>/**` only ([ADR 0020](adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)) |
+| **Judge** | The Score of a Recall Attempt | None (`--tools ""`), no MCP server, rules of its own | Nothing; it runs in a lane of its own, one at a time, beside the other jobs, and leaves no commit ([ADR 0026](adr/0026-recall-agents-build-and-judge-the-server-schedules.md)) |
 
 ```mermaid
 flowchart TD
@@ -219,6 +220,8 @@ erDiagram
     TASK ||--o{ BLOCK : "gets time through"
     GOAL ||--o{ TASK : "is advanced by"
     PLAN ||--o{ BLOCK : "becomes, item by item, when accepted"
+    CARD ||--o{ QUESTION : "is recalled through"
+    QUESTION ||--o{ ATTEMPT : "is answered in"
 
     NOTE {
         string id "path relative to the vault"
@@ -262,11 +265,12 @@ erDiagram
 | `server/history.ts` | The commits that record each job when the vault is a Git repository |
 | `server/usage.ts` | The line every run of the agent leaves in the month's usage note, and its summary |
 | `server/search.ts` | The keyword index in memory, the search, and the hint a chat message carries |
-| `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
+| `server/agent.ts` | Spawns Claude Code, the permission modes, stream translation, the job lock and the judge's lane, conversations |
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
 | `server/career.ts` | Processes, Steps, Responses, the dossier prompt |
 | `server/openings.ts` | Watches, the three job-board services and the reading of a board, Openings, the Fit prompt and the check of what the agent returns |
 | `server/learn.ts` | Tracks, Sections and Cards, the breakdown prompt and the check of what the agent returns, the Lesson prompt built from the installed skill |
+| `server/recall.ts` | Recall: the Question notes, the prompts that write, check and judge them, the Score added up from the rubric, the schedule (SM-2 on four bands of the Score), the queue of a session and the scoreboard |
 | `server/connections.ts` | Which connectors the account has, which are in use, and the tools the agent gets for them |
 | `server/calendar.ts` | The calendar sync: the prompt, the check of what the agent returns, the note the Planner reads |
 | `server/preferences.ts` | The Preferences note |
@@ -280,6 +284,7 @@ erDiagram
 | `app/assets/app.js` | The home screen |
 | `app/assets/planner.js` | The Planner screen: Schedule (day and week), Tasks, Goals, Progress, the Timer (kept in the browser) and the Routines sheet |
 | `app/assets/learn.js` | The Learn screen: the bar that starts a Track, the board of Cards (edited, dragged, ticked) and the window of a Card with its Lesson |
+| `app/assets/recall.js`, `recall.css` | Recall, a mode of Learn that takes the place of its panels: the queue of the session, one Question, the Score with its rubric, the Feedback and the Model answer, the scoreboard |
 | `app/assets/weather.js` | The weather strip: a Canvas 2D mesh whose height follows temperature, rain or wind and whose motion follows the sky |
 | `app/assets/cities.js` | The cities of the busiest airports, which name the place the browser detected for the weather |
 | `app/assets/*.js` | One module per screen, plus the shared menu, i18n, Markdown renderer and stream reader |
@@ -389,7 +394,7 @@ three custom properties per screen say where its columns are.
 
 ## 9. Tests
 
-`bun test` runs 208 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 229 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -401,7 +406,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | File | What it pins down |
 | --- | --- |
 | `planner.test.ts` | One-line rewrites byte for byte, line endings, path checks, Blocks, Goals, ISO weeks, and every way a Plan item is dropped |
-| `agent.test.ts` | The three permission modes, no MCP and no settings in any mode, the Upwork deny rule, the conversation note, the job lock, Routines and Proposals |
+| `agent.test.ts` | The permission modes, no MCP and no settings in any mode, the Upwork deny rule, the conversation note, the job lock, Routines and Proposals |
 | `vault.test.ts` | Front matter, layers, cards, Processes, Preferences, Skills, the language |
 | `weather.test.ts` | The forecast, with a mocked service, including the rounding of coordinates |
 | `server.test.ts` | The real server as a child process: origin and host checks, path traversal, the API, a chat and a Plan end to end, the event stream |
@@ -412,6 +417,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
+| `recall.test.ts` | The schedule on each band of the Score, the Score added up from the rubric, weights that add up to 100, what is kept of the written and checked Questions, an Attempt and a contest, the queue and the scoreboard, the judge's lane with no tool and no commit |
 | `search.test.ts` | Accents, capitals, word starts, ranking, the index following the files, queries that cannot break it, the hint in the chat |
 | `openings.test.ts` | With a mocked board: which addresses the server may call, what is kept of a posting, a second reading, every way a Fit is dropped, the Routine and its three days, Responses, a Skill guiding a Routine |
 | `repo.test.ts` | Links in the documentation, the decision records listed, the test count the documents give; the installer run twice into an empty home |

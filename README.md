@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 3,600 lines of server code and 3,900 lines of page code; 2,600 lines of tests (208 tests, about three seconds); 25 decision records |
+| **Size** | About 4,200 lines of server code and 4,200 lines of page code; 2,900 lines of tests (229 tests, about five seconds); 26 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -233,6 +233,16 @@ skill's own programs, which record the narration and render a film of about four
 more and needs the skill's one-time setup. This screen was run with the stand-in agent only; see the "Not confirmed" list in the
 [roadmap](ROADMAP.md).
 
+**Recall** (on the board) keeps what you learned in memory. Each card ticked as learned gets two questions, one to
+explain the concept and one to apply it, written by Opus and checked by Sonnet with a web search, each with a model
+answer and the key points a good answer must hold, weighted to 100. You answer in your own words, in English or
+Portuguese; a judge with no tools scores the answer from 0 to 100 against those points, and you see what was good,
+what was missing or wrong, what to change, your answer improved and the model answer. Below 50 the question comes back
+in the same session; above, it comes back after an interval that grows with each right answer. **I do not know** shows
+the model answer without spending plan usage, a score can be contested once, and a model answer you find wrong takes
+the question out of the queue until you fix it. The questions are notes in `Learn/<track>/recall/`
+([ADR 0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md)). Run with the stand-in agent only.
+
 ### History of the vault
 
 Turn the vault into a Git repository (`git init` in it, or `scripts/install.sh --history`) and Aether keeps its history.
@@ -394,7 +404,8 @@ Claude Code itself.
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Morning brief, the plan of the day, the fit of new openings, reading a posting link | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Morning brief, the plan of the day, the fit of new openings, reading a posting link, writing Recall questions | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Judge** | Scoring a Recall answer, beside any other job | None | Nothing |
 
 Read-only jobs end with a JSON block. The server checks every item (a link must be a link, a fit one of three levels, a plan item
 a free slot inside the day), drops what does not pass, and only then writes the note. An unattended job that wants to
@@ -431,13 +442,13 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | Path | Responsibility |
 | --- | --- |
 | `server/server.ts` | HTTP routing, the origin check, the file watcher and the event stream |
-| `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
+| `server/agent.ts` | Spawns Claude Code, the permission modes, stream translation, the job lock and the judge's own lane, conversations |
 | `server/vault.ts`, `server/cards.ts` | Scanning notes, front matter, and the "card" format that keeps structured data readable |
 | `server/files.ts` | Every read and write of a note: one-step writes, and the refusal to overwrite a note that changed |
 | `server/history.ts`, `server/usage.ts` | The commits that record each job in a vault under Git; the line each run leaves in the month's usage note |
 | `server/search.ts` | The keyword index, the search and the hint a chat message carries |
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
-| `server/career.ts`, `learn.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
+| `server/career.ts`, `learn.ts`, `recall.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
 | `server/openings.ts` | The watched companies, the reading of their job boards, the openings and the check of the fit the agent returns |
 | `server/routines.ts` | The scheduler, the five routines, the log, proposals, menu notices |
 | `server/skills.ts`, `preferences.ts`, `i18n.ts` | Skill files and their use log, the preferences note, server-side strings |
@@ -457,7 +468,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-208 tests in about three seconds, with no network and no plan usage. The type check and the tests also run on every push
+229 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -483,6 +494,7 @@ in the same stream format. That makes the important claims of this README checka
 | The documentation's links lead to files that exist; the installer can be run twice | `tests/repo.test.ts` |
 | Only coordinates rounded to two decimals are sent to the weather service | `tests/weather.test.ts` |
 | English and Portuguese have the same keys; agent text cannot inject markup into the page | `tests/pages.test.ts` |
+| A Recall score is added up by the server from the rubric; a judge has no tool and leaves no commit; the same answers give the same schedule | `tests/recall.test.ts` |
 
 Writing them found five bugs, each fixed and kept as a test marked `Regression`. The worst: with the vault given as a
 relative path, which is how the quick start above gives it, task edits failed and the agent's write permission pointed
@@ -519,6 +531,7 @@ Each one records the alternatives that were turned down and why.
 | [0023](docs/adr/0023-a-posting-link-becomes-a-process.md) | The link of a posting becomes a Process: read from its board when it is on one the server knows, by the Agent otherwise, and never fetched blindly; Learn asks before passing a posting on |
 | [0024](docs/adr/0024-a-video-is-made-in-turns-with-the-server-running-the-programs.md) | A video is made in turns of the Agent, which writes only in the Card's folder, with the server running the skill's programs between them; the Agent gets no terminal |
 | [0025](docs/adr/0025-travel-screen-removed.md) | The Travel screen is removed: it shared nothing with the rest of Aether, which is about work |
+| [0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md) | In Recall the agent writes the questions (one model writes, another checks) and judges each answer with no tool, in a lane of its own; the server adds up the score and decides when a question comes back |
 
 ## What was measured
 

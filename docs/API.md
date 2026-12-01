@@ -77,15 +77,33 @@ Reading the boards and judging what is new is the `openings` Routine: `POST /api
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/learn` | `{ tracks, jobs, skills: { lesson, video, videoSetup }, models }`; a job is an open Process, `{ id, company, role, link, track }` with the id of its track or `null`; a track is `{ id, title, source, kind, summary, created, process, shown, sections: [{ name, cards }], done, total }`, a card `{ id, title, about, practice, link, done, stored, lesson, video }` where `lesson` is when its file was written, or `null` |
+| `GET /api/learn` | `{ tracks, jobs, skills: { lesson, video, videoSetup }, models }`; a job is an open Process, `{ id, company, role, link, track }` with the id of its track or `null`; a track is `{ id, title, source, kind, summary, created, process, shown, recall, sections: [{ name, cards }], done, total }`, a card `{ id, title, about, practice, link, done, stored, lesson, video }` where `lesson` is when its file was written, or `null` |
 | `POST /api/learn/tracks` | `{ source }`: a link, a topic or the pasted text of a posting → the new track, with no cards. `{ process }`: the track of that Process, made when there is none and switched on |
-| `PATCH /api/learn/tracks/:id` | One change, `{ op, … }` → the track. `track` (`title`, `summary`, `shown`), `section.add` (`name`, `to`), `section.change` (`section`, `name`), `section.move` (`section`, `to`), `section.remove` (`section`), `card.add` (`section`, `title`, `about`, `practice`, `link`, `to`), `card.change` (`card`, any field, `done`), `card.move` (`card`, `section`, `to`), `card.remove` (`card`) `card.change` also takes `stored`; `card.send` (`card`, `track`, `section?`, `to?`) moves a Card to another Track with its Lesson |
+| `PATCH /api/learn/tracks/:id` | One change, `{ op, … }` → the track. `track` (`title`, `summary`, `shown`, `recall`), `section.add` (`name`, `to`), `section.change` (`section`, `name`), `section.move` (`section`, `to`), `section.remove` (`section`), `card.add` (`section`, `title`, `about`, `practice`, `link`, `to`), `card.change` (`card`, any field, `done`), `card.move` (`card`, `section`, `to`), `card.remove` (`card`) `card.change` also takes `stored`; `card.send` (`card`, `track`, `section?`, `to?`) moves a Card to another Track with its Lesson |
 | `DELETE /api/learn/tracks/:id` | Moves the track to `Learn/.trash` → `{ tracks }` |
 | `POST /api/learn/tracks/:id/breakdown` | `{ source? }` → the agent's stream; read-only. `done` carries `added`. With `source`, that material is added to the track |
 | `POST /api/learn/tracks/:id/cards/:card/lesson` | `{ model? }` → the agent's stream; the agent writes `Learn/<id>/lessons/<card>/lesson.html` and nothing else |
 | `GET /api/learn/tracks/:id/cards/:card/lesson` | The lesson as `text/html`, with `Content-Security-Policy: sandbox …`; 404 while there is none |
 | `POST /api/learn/tracks/:id/cards/:card/video` | `{ model?, fresh? }` → the agent's stream, with `{ type: "phase", key, n, of }` at each of six steps (`script`, `voice`, `scene`, `review`, `render`, `page`); `fresh` starts over, otherwise it goes on from the files already made |
 | `GET /api/learn/tracks/:id/cards/:card/<file>` | `lesson.html`, `video.html`, `video.mp4` or `poster.jpg` of the Card's folder; the pages with the `sandbox` policy, the film by `Range`; 404 for any other name |
+
+### Recall
+
+A mode of Learn ([ADR 0026](adr/0026-recall-agents-build-and-judge-the-server-schedules.md)). A Card is in Recall when it
+is ticked as learned, or when its track has `recall` on.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/learn/recall?track=` | One track, or every track switched on: `{ today, queue, weak, reported, pending, stats, tracks }`. `queue` is the session of today, in order: the due Questions, the longest overdue first, then up to 5 new, at most 20. A line is `{ id, track, trackTitle, card, cardTitle, kind, question, state, due, reps, lapses }`, without the Model answer. `pending` lists the Cards in Recall with no Question yet, `{ track, card, title }`. `stats` is `{ streak, retention, reviewed, mastered, total, tracks: [{ id, title, average, count }] }`; `retention` is `null` before any spaced answer |
+| `POST /api/learn/recall/build` | `{ track? }` → the agent's stream, read-only, for up to 6 Cards of one track: `{ type: "phase", key: "write" \| "check", n, of, cards }`, then `done` with `{ added, left }` |
+| `GET /api/learn/recall/:track/:id` | The Question with its Model answer, Key points, last Feedback and the Scores of its Attempts |
+| `PATCH /api/learn/recall/:track/:id` | `{ report: true }` takes it out of the queue; `{ model }` replaces the Model answer and brings a reported Question back; `{ restore: true }` brings it back as it is |
+| `POST /api/learn/recall/:track/:id/attempt` | `{ answer }` → the judge's stream (no tool; refused while another judge runs). `done` carries the outcome: `{ question, score, feedback, model, points, mistakes, plan: { state, interval, due, lapses }, contested }`. `{ blank: true }` answers at once, with no judge, a Score of 0 |
+| `POST /api/learn/recall/:track/:id/contest` | `{ reason }` → the judge's stream once more for the last Attempt; the outcome replaces it. A second contest is refused |
+
+**Feedback**: `{ score, points: [{ got, note }], wrong, good, missing, change, better, about }`; `points` follows the
+Key points of the Question in order, `got` from 0 to the point's weight. The server adds the Score up: the sum of
+`got`, minus 5 to 15 for each wrong statement (40 at most), between 0 and 100.
 
 ## Preferences
 

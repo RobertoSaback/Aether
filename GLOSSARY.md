@@ -131,11 +131,53 @@ _Avoid_: course, roadmap.
 A named group of Cards inside a Track, in the order to study them.
 
 **Card**:
-One concept to learn: its name, the problem it solves, something to practise, and whether it is learned.
+One concept to learn: its name, the problem it solves, something to practise (build or try), and whether it is learned.
 _Avoid_: topic, requirement (a requirement of a posting may become several Cards).
 
 **Lesson**:
 The page the Agent writes for a Card by following the `lesson` skill of Claude Code. One HTML file, shown sandboxed.
+
+### Recall
+
+**Recall**:
+The mode of Learn in which the user answers Questions about the Cards they studied, to keep them in memory.
+_Avoid_: practice (that is building what a Card asks), game, quiz, flashcards, review
+
+**Question**:
+One thing to explain in one's own words about a Card, kept with its Model answer. A Card has several.
+_Avoid_: card (that is the concept), prompt, flashcard
+
+**Model answer**:
+The best short explanation of a Question, as a senior engineer would give it: correct, with its trade-offs, a concrete example and when not to use it. Written once and kept, so it is a stable thing to learn.
+_Avoid_: correct answer, solution, key
+
+**Attempt**:
+One answer of the user to one Question, typed or spoken, with its Score and the feedback on it.
+_Avoid_: review, try, submission
+
+**Score**:
+How right an Attempt is, from 0 to 100, judged against the Model answer.
+_Avoid_: grade, points, XP
+
+**Feedback**:
+What the user sees right after an Attempt: what was good, what was missing, what was wrong, what to change, a better version of their own answer, and a short explanation of what the Question is about.
+_Avoid_: correction (that is the page), review, comments
+
+**Correction**:
+A teaching page about the user's mistake on a Question, written in the manner of a Lesson, with examples and the answers that fit each situation. Suggested after a missed Attempt and written only when the user asks for it.
+_Avoid_: lesson (that is about a Card), explanation, fix
+
+**Variant**:
+A Question that asks about the same idea from another angle, added after the user gets right a Question they had missed.
+_Avoid_: retry, follow-up
+
+**Weak point**:
+A Question missed again and again, taken out of the queue and sent back to the Card's Lesson.
+_Avoid_: leech, failure
+
+**Mastered**:
+A Question the user keeps getting right at long intervals, so it comes back only rarely.
+_Avoid_: learned (that is a Card's mark), done
 
 ### Planning
 

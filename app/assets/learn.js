@@ -3,6 +3,7 @@ import { el, esc, pad2, stamp, fitStage, api, md, readStream, onVaultChange } fr
 import { t, tn, label, cost } from './i18n.js';
 import { mount } from './router.js';
 import { conn } from './menu.js';
+import { initRecall, openRecall, recalling } from './recall.js';
 
 const stage = mount('learn');
 const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
@@ -401,6 +402,7 @@ function rename() {
 $('#b-title').addEventListener('click', rename);
 $('#b-section').addEventListener('click', () => { lanes.scrollTop = lanes.scrollHeight; addSection(); });
 $('#b-again').addEventListener('click', () => { if (cur && !work) breakdown(cur.id); });
+$('#b-recall').addEventListener('click', () => openRecall(cur?.id || null));
 $('#b-toint').addEventListener('click', () => { if (cur && !work && confirm(t('ln.toint.ask'))) toInterviews(cur.id, cur.source); });
 $('#b-del').addEventListener('click', async () => {
   if (!cur || busyWith('breakdown', cur.id) || !confirm(t('ln.confirm.track', { name: cur.title }))) return;
@@ -535,11 +537,13 @@ async function refresh(id) {
     draw();
   } catch { conn(false); }
 }
+// Recall takes the place of the board; it hands back the Card of a Weak point, to open its Lesson
+initRecall(stage, { onClose: () => refresh(), onChange: () => refresh(), openCard: (track, card) => { open(track); if (byId(track)) openWin(track, card); } });
 await refresh();
-onVaultChange(() => { if (!editing()) refresh(); }, 600, stage);
+onVaultChange(() => { if (!editing() && !recalling()) refresh(); }, 600, stage);
 // called by the router each time this screen is put on the stage; "learn#id" opens that Track
 export function show({ hash }) {
   if (hash && hash !== cur?.id && data.tracks.some(x => x.id === hash)) open(hash);
   else history.replaceState(null, '', location.pathname + (cur ? '#' + enc(cur.id) : ''));
 }
-export const aether = { refresh, get data() { return data; }, get cur() { return cur; }, get work() { return work; }, get win() { return win; } };
+export const aether = { refresh, recall: openRecall, get data() { return data; }, get cur() { return cur; }, get work() { return work; }, get win() { return win; } };

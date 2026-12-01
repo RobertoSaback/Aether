@@ -1,0 +1,98 @@
+/* Recall, a mode of the Learn screen: it takes the place of the panels of Learn. Same colours, fonts and panels. */
+.recalling .ask, .recalling .tracks, .recalling .board, .recalling .blank { display: none !important; }
+.recall { left: 12px; top: 51px; width: 1511px; height: 791px; }
+.recall h2 { left: 18px; top: 16px; font-size: calc(15px + var(--ts2)); letter-spacing: .2em; }
+.recall .sub { left: 18px; top: 39px; max-width: 700px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--label); font-size: calc(8px + var(--ts2)); letter-spacing: .16em; text-transform: uppercase; color: var(--text); }
+.rtools { right: 18px; top: 16px; display: flex; align-items: center; gap: 18px; }
+.rtools .box { display: inline-block; width: 10px; height: 10px; margin-right: 2px; border: 1px solid currentColor; border-radius: 2px; }
+.rtools .box.on { background: var(--cream); border-color: var(--cream); }
+.board .more.rgo { color: var(--cream); border: 1px solid var(--line); border-radius: 3px; padding: 3px 8px; }
+.board .more.rgo:hover { border-color: var(--cream); }
+
+.recall .lab { display: flex; justify-content: space-between; margin: 18px 0 8px; padding-bottom: 5px; border-bottom: 1px solid var(--line-soft); font-family: var(--label); font-size: calc(9px + var(--ts)); letter-spacing: .14em; text-transform: uppercase; color: var(--cream); }
+.recall .lab:first-child { margin-top: 0; }
+.recall .lab span { color: var(--dim); }
+.recall .lab .more { position: static; }
+.recall .small { font-family: var(--label); font-size: calc(7.5px + var(--ts)); line-height: calc(12px + var(--ts)); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.recall .err { color: var(--red); font-size: calc(11.5px + var(--ts)); }
+.recall .ok { color: var(--cream); font-family: var(--label); font-size: calc(8.5px + var(--ts)); letter-spacing: .14em; }
+.recall .ghost, .recall .solid { flex: none; height: 30px; padding: 0 22px; }
+.rqueue .ghost { padding: 0 10px; }
+.recall button:disabled { opacity: .45; cursor: default; }
+.recall .solid.busy { opacity: 1; border-color: var(--red); color: var(--red); background: none; animation: blink 1.4s infinite; }
+.recall .blink { animation: blink 1.4s infinite; }
+
+/* ---- left: the queue of the session ---- */
+.rqueue { left: 18px; top: 66px; width: 286px; height: 707px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: 4px; }
+.rqueue .ghost { width: 100%; margin-top: 8px; }
+.rlist { list-style: none; margin: 0; padding: 0; }
+.rlist li { position: relative; display: flex; align-items: center; gap: 8px; min-height: 26px; padding: 4px 6px; border-radius: 3px; font-size: calc(11px + var(--ts)); line-height: calc(14px + var(--ts)); color: var(--text); }
+.rlist li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rlist li i { flex: none; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--dim); }
+.rlist li b { font-family: var(--label); font-weight: 500; font-size: calc(9px + var(--ts)); color: var(--cream); }
+.rlist li.on { background: rgb(var(--cream-c) / .07); color: var(--cream); }
+.rlist li.on i { border-color: var(--red); background: var(--red); }
+.rlist li.good i, .rlist li.easy i { background: var(--cream); border-color: var(--cream); }
+.rlist li.again b, .rlist li.hard b { color: var(--red); }
+.rlist li.again i { border-color: var(--red); }
+.rlist li.none { color: var(--dim); }
+.rlist.weak li, .rlist.rep li { cursor: pointer; }
+.rlist.weak li:hover, .rlist.rep li:hover { background: rgb(var(--cream-c) / .05); color: var(--cream); }
+.rlist.weak li i { border-color: var(--red); }
+
+/* ---- centre: the Question, then the Score and the Feedback ---- */
+.rcard { left: 322px; top: 66px; width: 866px; height: 707px; border: 1px solid var(--line-soft); border-radius: 6px; padding: 18px 22px; box-sizing: border-box; display: flex; flex-direction: column; }
+.rhead { display: flex; align-items: center; gap: 12px; font-family: var(--label); font-size: calc(8px + var(--ts)); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.rhead .kind { color: var(--red); }
+.rhead .where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rq { margin: 14px 0 0; font-size: calc(14px + var(--ts2)); line-height: calc(20px + var(--ts2)); color: var(--cream); }
+.rq.big { margin-top: 26px; font-size: calc(21px + var(--ts2)); line-height: calc(29px + var(--ts2)); }
+#r-answer, #r-model { flex: 1; margin-top: 22px; padding: 14px 16px; border: 1px solid var(--line-soft); border-radius: 5px; font-family: var(--body); font-size: calc(13.5px + var(--ts2)); line-height: calc(20px + var(--ts2)); color: var(--cream); caret-color: var(--red); resize: none; transition: border-color .2s; }
+#r-answer:focus, #r-model:focus { border-color: var(--cream); }
+#r-answer::placeholder { color: var(--dim); }
+#r-answer:disabled { opacity: .6; }
+.ract { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 14px; }
+.ract .small { margin-right: auto; }
+.ract .more { position: static; }
+.rmid { margin: auto; max-width: 540px; text-align: center; font-size: calc(12.5px + var(--ts2)); line-height: calc(19px + var(--ts2)); color: var(--text); }
+.rmid b { display: block; margin-bottom: 10px; font-family: var(--label); font-weight: 400; font-size: calc(12px + var(--ts)); letter-spacing: .16em; color: var(--cream); }
+.rmid .solid, .rmid .ghost { margin-top: 14px; }
+.rsum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0; }
+.rsum div { padding: 12px 0; border: 1px solid var(--line-soft); border-radius: 5px; }
+.rsum em, .rscore .stat em { display: block; font-style: normal; font-family: var(--label); font-size: calc(26px + var(--ts2)); line-height: 1.1; color: var(--cream); }
+.rsum span { font-family: var(--label); font-size: calc(7.5px + var(--ts)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+
+.rres { display: grid; grid-template-columns: 92px 150px 1fr; gap: 16px; align-items: start; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: 5px; }
+.rres .big { font-family: var(--label); font-size: calc(44px + var(--ts2)); line-height: 1; color: var(--cream); }
+.rres.again .big, .rres.hard .big { color: var(--red); }
+.rres .band b { display: block; font-family: var(--label); font-weight: 400; font-size: calc(10px + var(--ts)); letter-spacing: .16em; color: var(--cream); }
+.rres .band span { display: block; margin-top: 4px; font-size: calc(10.5px + var(--ts)); line-height: calc(14px + var(--ts)); color: var(--text); }
+.rub { list-style: none; margin: 0; padding: 0; max-height: 120px; overflow-y: auto; scrollbar-width: thin; }
+.rub li { display: grid; grid-template-columns: 54px 44px 1fr; gap: 8px; align-items: start; padding: 2px 0; font-size: calc(10.5px + var(--ts)); line-height: calc(14px + var(--ts)); color: var(--text); }
+.rub li i { margin-top: 5px; height: 4px; background: var(--line-soft); border-radius: 2px; overflow: hidden; }
+.rub li i em { display: block; height: 100%; background: var(--cream); }
+.rub li.none i em { background: var(--red); }
+.rub li b { font-family: var(--label); font-weight: 500; font-size: calc(9px + var(--ts)); color: var(--cream); }
+.rub li.none b { color: var(--red); }
+.rub li small { display: block; color: var(--dim); }
+.rcols { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
+.rfb, .rmodel { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: 6px; font-size: calc(12px + var(--ts)); line-height: calc(17.5px + var(--ts2)); color: var(--soft); }
+.rfb p, .rmodel p { margin: 0 0 6px; }
+.rfb ul, .rmodel ul { margin: 0 0 6px; padding-left: 16px; }
+.rmodel p { color: var(--cream); }
+.rcontest { display: flex; gap: 10px; margin-top: 14px; }
+.rcontest input { flex: 1; height: 30px; padding: 0 10px; border: 1px solid var(--cream); border-radius: 4px; font-size: calc(12.5px + var(--ts2)); color: var(--cream); caret-color: var(--red); }
+.rfix { flex: 1; display: flex; flex-direction: column; }
+
+/* ---- right: the scoreboard ---- */
+.rscore { left: 1206px; top: 66px; width: 287px; height: 707px; overflow-y: auto; scrollbar-width: none; }
+.rscore .stat { padding: 12px 14px; margin-bottom: 10px; border: 1px solid var(--line-soft); border-radius: 5px; }
+.rscore .stat em i { font-style: normal; font-size: calc(14px + var(--ts)); color: var(--dim); }
+.rscore .stat span { display: block; margin-top: 4px; font-family: var(--label); font-size: calc(8.5px + var(--ts)); letter-spacing: .14em; text-transform: uppercase; color: var(--cream); }
+.rscore .stat small { display: block; margin-top: 3px; font-size: calc(10px + var(--ts)); line-height: calc(13px + var(--ts)); color: var(--dim); }
+.ravg { list-style: none; margin: 0; padding: 0; }
+.ravg li { display: grid; grid-template-columns: 1fr 30px; gap: 4px 8px; margin-bottom: 9px; font-size: calc(11px + var(--ts)); color: var(--text); }
+.ravg li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ravg li b { text-align: right; font-family: var(--label); font-weight: 500; color: var(--cream); }
+.ravg li i { grid-column: 1 / -1; height: 3px; background: var(--line-soft); border-radius: 2px; overflow: hidden; }
+.ravg li i em { display: block; height: 100%; background: var(--cream); }

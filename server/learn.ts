@@ -1,7 +1,7 @@
 // Learn: study Tracks. A Track is a folder in Learn/ with Track.md, a note of Sections ("## Name") holding Cards in the
 // card format, one concept each. A Card may have a Lesson: one HTML file the agent writes by following the "lesson"
 // skill installed for Claude Code (docs/adr/0020). The server owns the format of Track.md and rewrites it on every change.
-import { readdir, stat, rename, mkdir } from 'node:fs/promises';
+import { readdir, stat, rename, mkdir, unlink } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { VAULT, split } from './vault.ts';
@@ -22,7 +22,8 @@ export type Card = { id: string; title: string; about: string; practice: string;
 export type Section = { name: string; cards: Card[] };
 // process: the Process of the Interviews board this Track prepares for, when it was started from one.
 // shown: the switch of the Track on the screen; off keeps the note and takes its Cards off the board.
-export type Track = { id: string; title: string; source: string; kind: 'link' | 'topic' | 'text'; summary: string; created: string; process: string; shown: boolean; sections: Section[]; done: number; total: number };
+// recall: every Card of the Track goes into Recall, not only the ones ticked as learned (docs/adr/0026).
+export type Track = { id: string; title: string; source: string; kind: 'link' | 'topic' | 'text'; summary: string; created: string; process: string; shown: boolean; recall?: boolean; sections: Section[]; done: number; total: number };
 export type Job = { id: string; company: string; role: string; link: string; track: string | null };
 
 // A Track id is the name of a direct subfolder of Learn/. It also goes into the agent's write permission, so it holds
@@ -65,7 +66,7 @@ async function read(id: string): Promise<Track | null> {
   let posted = false; try { posted = (await stat(join(FOLDER, id, 'Posting.md'))).isFile(); } catch {}
   return {
     id, title: h1 ? h1[1].trim() : id, source, kind: isLink(source) ? 'link' : posted ? 'text' : 'topic', summary, created: one(meta.created),
-    process: one(meta.process), shown: !/^(no|false|off)$/i.test(one(meta.shown)),
+    process: one(meta.process), shown: !/^(no|false|off)$/i.test(one(meta.shown)), recall: /^all$/i.test(one(meta.recall)),
     sections, done: all.filter(c => c.done).length, total: all.length,
   };
 }
@@ -76,7 +77,7 @@ async function write(t: Track) {
 type: track
 source: ${yaml(t.source)}
 created: ${t.created}
-${t.process ? `process: ${yaml(t.process)}\n` : ''}${t.shown ? '' : 'shown: no\n'}tags: [learn]
+${t.process ? `process: ${yaml(t.process)}\n` : ''}${t.shown ? '' : 'shown: no\n'}${t.recall ? 'recall: all\n' : ''}tags: [learn]
 ---
 
 # ${t.title}
@@ -155,6 +156,27 @@ export async function removeTrack(id: string) {
   await trash(id, id);
 }
 
+// The Questions of Recall about a Card live in Learn/<track>/recall/, one note each, naming their Card in the header.
+// They follow the Card to another Track and go to the trash with it.
+const QUESTIONS = 'recall';
+async function questionsOf(id: string, card: string): Promise<string[]> {
+  let names: string[] = [];
+  try { names = (await readdir(join(FOLDER, id, QUESTIONS))).filter(n => /^q-[a-z0-9]+\.md$/.test(n)); } catch { return []; }
+  const out: string[] = [];
+  for (const n of names) { const raw = await load(join(FOLDER, id, QUESTIONS, n)); if (raw && one(split(raw).meta.card) === card) out.push(n); }
+  return out;
+}
+async function dropQuestions(id: string, card: string) {
+  for (const n of await questionsOf(id, card)) await trash(join(id, QUESTIONS, n), `${id} ${n}`);
+}
+async function moveQuestions(from: string, card: string, to: string, nid: string) {
+  for (const n of await questionsOf(from, card)) {
+    const raw = (await load(join(FOLDER, from, QUESTIONS, n)))!;
+    await writeDoc(join(FOLDER, to, QUESTIONS, n), raw.replace(/^card: .*$/m, `card: ${nid}`));
+    await unlink(join(FOLDER, from, QUESTIONS, n));
+  }
+}
+
 const uniqueName = (t: Track, wanted: string, except = -1) => {
   let name = wanted;
   for (let k = 2; t.sections.some((s, i) => i !== except && s.name.toLowerCase() === name.toLowerCase()); k++) name = `${wanted} ${k}`;
@@ -175,6 +197,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     if ('summary' in d) t.summary = text(d.summary, 300);
     if ('source' in d) t.source = one(d.source).slice(0, 300);
     if ('shown' in d) t.shown = !!d.shown;
+    if ('recall' in d) t.recall = !!d.recall;
   } else if (op === 'section.add') {
     const name = text(d.name, 60);
     if (!name) throw new Fail('error.learn_title');
@@ -189,7 +212,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     t.sections.splice(place(d.to, t.sections.length), 0, s);
   } else if (op === 'section.remove') {
     const [s] = t.sections.splice(sectionAt(d.section), 1);
-    for (const c of s.cards) if (c.lesson || c.video) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
+    for (const c of s.cards) { if (c.lesson || c.video) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`); await dropQuestions(id, c.id); }
   } else if (op === 'card.add') {
     const title = text(d.title, 90);
     if (!title) throw new Fail('error.learn_title');
@@ -229,10 +252,12 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     s.cards.splice(i, 1);
     target.cards.splice(place(d.to, target.cards.length), 0, { ...c, id: nid });
     await write(u);
+    await moveQuestions(t.id, c.id, u.id, nid);
   } else if (op === 'card.remove') {
     const { s, i, c } = find(d.card);
     s.cards.splice(i, 1);
     if (c.lesson || c.video) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
+    await dropQuestions(id, c.id);
   } else throw new Fail('error.action');
   await write(t);
   return (await read(id))!;
