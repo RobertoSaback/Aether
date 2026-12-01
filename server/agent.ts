@@ -356,12 +356,13 @@ export async function alone(text: string, o: { readOnly?: boolean; kind?: string
 // A scoped job nobody waits on, asked for by the user and run when the agent is free (a Recall Correction, docs/adr/0026).
 // It takes the same lock as every other job and writes only where `only` says. Returns null when the agent is busy, for
 // the caller to try again later; it records its usage and leaves no commit (what it writes is not a note).
-export async function background(text: string, o: { only: string[]; kind: string; model?: string; limitMs?: number }): Promise<{ reply: string; error: string; cost: number } | null> {
+// readOnly in place of only: a job that returns data for the server to check, like the Variant of a Question.
+export async function background(text: string, o: { only?: string[]; readOnly?: boolean; kind: string; model?: string; limitMs?: number }): Promise<{ reply: string; error: string; cost: number } | null> {
   if (busy) return null;
   busy = true;
   const lang = await language();
   try {
-    const r = await run({ text, kind: o.kind, model: o.model && MODELS.includes(o.model) ? o.model : MODELS[0], signal: new AbortController().signal, send: () => {}, limitMs: o.limitMs || 20 * 60 * 1000, only: o.only, quiet: true, lang });
+    const r = await run({ text, kind: o.kind, model: o.model && MODELS.includes(o.model) ? o.model : MODELS[0], signal: new AbortController().signal, send: () => {}, limitMs: o.limitMs || 20 * 60 * 1000, only: o.readOnly ? undefined : o.only, readOnly: !!o.readOnly || !o.only, quiet: true, lang });
     return { reply: r.reply, error: r.error, cost: r.cost };
   } catch (e: any) { return { reply: '', error: say(lang, e), cost: 0 }; }
   finally { busy = false; }

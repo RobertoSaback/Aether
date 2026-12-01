@@ -42,3 +42,8 @@ the web only when the Card has no Lesson.
   the agent is busy the queue tries again half a minute later. There is no daily limit, since each one is asked for;
   the button shows what one usually costs, from the Usage notes. A Question keeps one Correction, the one of its last
   mistake, and asking again rewrites it.
+- A miss recovered (a right answer after a wrong one) asks for one Variant: a Question about the same idea from another
+  angle, aimed at what was wrong before. It is written by a queue like the Corrections', with the same two read-only
+  runs as any Question, and first comes back three days later. A Question gets one Variant; a Variant gets none.
+- Three misses make a Weak point: out of the queue, next to its Lesson, its video when the skill is set up, and a way
+  back into the queue, starting over.

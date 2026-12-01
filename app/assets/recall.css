@@ -117,3 +117,9 @@
 .rhead .more { position: static; }
 .rview { flex: 1; margin-top: 12px; border: 1px solid var(--line-soft); border-radius: 5px; overflow: hidden; }
 .rview iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+
+/* ---- Weak points and Variants ---- */
+.rlist.weak li { cursor: default; flex-wrap: wrap; }
+.rlist.weak li a { font-family: var(--label); font-size: calc(7.5px + var(--ts)); letter-spacing: .12em; color: var(--text); cursor: pointer; }
+.rlist.weak li a:hover { color: var(--cream); }
+.rres .band .var { color: var(--cream); }

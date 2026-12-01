@@ -233,6 +233,16 @@ async function saveFix() {
   } catch (e) { R.err = e.message; draw(); }
 }
 
+// a Weak point put back in the queue: it starts over, due today, at the end of this session
+async function revive(track, id) {
+  try {
+    await api(`learn/recall/${enc(track)}/${enc(id)}`, 'PATCH', { revive: true });
+    const q = R.data.weak.find(x => x.id === id);
+    await load(true);
+    if (q && R.phase !== 'loading') { R.lines.set(q.id, { ...q, state: 'learning' }); R.order.push(q.id); if (R.phase === 'empty' || R.phase === 'done') R.phase = 'ask'; }
+    draw();
+  } catch (e) { R.err = e.message; draw(); }
+}
 async function toggleAll() {
   const tr = R?.data?.tracks.find(x => x.id === R.track);
   if (!tr) return;
@@ -261,7 +271,8 @@ function onClick(e) {
   else if (at('[data-read]')) { const [track, id] = at('[data-read]').dataset.read.split('\n'); read(track, id, R.phase); }
   else if (at('[data-retry]')) { const [track, id] = at('[data-retry]').dataset.retry.split('\n'); askCorrection(track, id); }
   else if (at('[data-fix]')) { const [track, id] = at('[data-fix]').dataset.fix.split('\n'); openFix(track, id); }
-  else if (at('[data-card]')) { const [track, card] = at('[data-card]').dataset.card.split('\n'); close(); hooks.openCard?.(track, card); }
+  else if (at('[data-card]')) { const n = at('[data-card]'), [track, card] = n.dataset.card.split('\n'); close(); hooks.openCard?.(track, card, n.dataset.tab || 'lesson'); }
+  else if (at('[data-revive]')) revive(...at('[data-revive]').dataset.revive.split('\n'));
 }
 
 /* ---------------- drawing ---------------- */
@@ -293,7 +304,10 @@ function drawQueue() {
     <ol class="rlist">${items || `<li class="none">${t('rc.q.none')}</li>`}</ol>
     <div class="lab">${t('rc.q.pending')}<span>${d.pending.length}</span></div>
     ${d.pending.length ? `<p class="small">${tn('rc.q.pending.text', d.pending.length)}</p><button type="button" class="ghost" id="r-build"${R.phase === 'building' ? ' disabled' : ''}>${t(R.phase === 'building' ? 'rc.building' : 'rc.build')}</button>` : `<p class="small">${t('rc.q.pending.none')}</p>`}
-    ${d.weak.length ? `<div class="lab">${t('rc.q.weak')}<span>${d.weak.length}</span></div><ul class="rlist weak">${d.weak.map(q => `<li data-card="${esc(q.track)}\n${esc(q.card)}" title="${esc(t('rc.q.weak.tip'))}"><i></i><span>${esc(q.cardTitle || q.question)}</span><b>→</b></li>`).join('')}</ul>` : ''}
+    ${d.weak.length ? `<div class="lab">${t('rc.q.weak')}<span>${d.weak.length}</span></div><p class="small">${t('rc.q.weak.tip')}</p><ul class="rlist weak">${d.weak.map(q => {
+      const card = `${esc(q.track)}\n${esc(q.card)}`;
+      return `<li title="${esc(q.question)}"><i></i><span>${esc(q.cardTitle || q.question)}</span><a data-card="${card}" data-tab="lesson">${t('rc.weak.lesson')}</a>${d.video ? `<a data-card="${card}" data-tab="video">${t('rc.weak.video')}</a>` : ''}<a data-revive="${esc(q.track)}\n${esc(q.id)}">${t('rc.weak.back')}</a></li>`;
+    }).join('')}</ul>` : ''}
     ${d.corrections?.length ? `<div class="lab">${t('rc.q.corr')}<span>${d.corrections.length}</span></div><ul class="rlist corr">${d.corrections.map(c => {
       const s = c.correction.state, key = `${esc(c.track)}\n${esc(c.id)}`;
       const attr = s === 'ready' ? `data-read="${key}"` : s === 'error' ? `data-retry="${key}" title="${esc(c.correction.error)} · ${esc(t('rc.corr.retry'))}"` : '';
@@ -363,7 +377,7 @@ function drawCard() {
   const rubric = o.points.map((p, i) => { const g = f?.points[i] || { got: 0, note: '' }, share = p.weight ? g.got / p.weight : 0; return `<li class="${share >= .99 ? 'full' : share > 0 ? 'part' : 'none'}"><i><em style="width:${Math.round(share * 100)}%"></em></i><b>${g.got}/${p.weight}</b><span>${esc(p.text)}${g.note ? `<small>${esc(g.note)}</small>` : ''}</span></li>`; }).join('');
   const part = (key, v) => (v ? `<div class="lab">${t(key)}</div><p>${esc(v)}</p>` : '');
   box.innerHTML = `${head(line)}<p class="rq">${esc(line.question)}</p>
-    <div class="rres ${b}"><div class="big">${o.score}</div><div class="band"><b>${t(BANDS[b])}</b><span>${when(o.plan)}${o.contested && !blankOne ? ' · ' + t('rc.contested') : ''}</span></div><ul class="rub">${rubric}</ul></div>
+    <div class="rres ${b}"><div class="big">${o.score}</div><div class="band"><b>${t(BANDS[b])}</b><span>${when(o.plan)}${o.contested && !blankOne ? ' · ' + t('rc.contested') : ''}</span>${o.variant === 'wanted' ? `<span class="var">${t('rc.variant.wanted')}</span>` : ''}${o.plan.state === 'weak' ? `<span class="var">${t('rc.weak.now')}</span>` : ''}</div><ul class="rub">${rubric}</ul></div>
     <div class="rcols">
       <div class="rfb">${blankOne ? `<div class="lab">${t('rc.fb.title')}</div><p class="small">${t('rc.fb.blank')}</p>` : `${part('rc.fb.good', f.good)}${part('rc.fb.missing', f.missing)}${f.wrong.length ? `<div class="lab">${t('rc.fb.wrong')}</div><ul>${f.wrong.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}${part('rc.fb.change', f.change)}${part('rc.fb.about', f.about)}${part('rc.fb.better', f.better)}`}</div>
       <div class="rmodel"><div class="lab">${t('rc.model')}<a class="more" id="r-edit">${t('rc.model.edit')}</a></div><p>${esc(o.model).replace(/\n/g, '<br>')}</p>
