@@ -270,6 +270,7 @@ erDiagram
 | `server/career.ts` | Processes, Steps, Responses, the dossier prompt |
 | `server/openings.ts` | Watches, the three job-board services and the reading of a board, Openings, the Fit prompt and the check of what the agent returns |
 | `server/learn.ts` | Tracks, Sections and Cards, the breakdown prompt and the check of what the agent returns, the Lesson prompt built from the installed skill |
+| `server/voice.ts`, `scripts/transcribe.py` | A spoken Recall answer: the recording written outside the Vault, faster-whisper run offline with the video-lesson skill's Python, the folder deleted ([ADR 0027](adr/0027-a-spoken-answer-is-transcribed-on-this-machine.md)) |
 | `server/recall.ts` | Recall: the Question notes, the prompts that write, check and judge them, the Score added up from the rubric, the schedule (SM-2 on four bands of the Score), the queue of a session and the scoreboard |
 | `server/connections.ts` | Which connectors the account has, which are in use, and the tools the agent gets for them |
 | `server/calendar.ts` | The calendar sync: the prompt, the check of what the agent returns, the note the Planner reads |
@@ -394,7 +395,7 @@ three custom properties per screen say where its columns are.
 
 ## 9. Tests
 
-`bun test` runs 229 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 235 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -417,6 +418,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
+| `voice.test.ts` | A spoken answer with a stand-in transcriber: offline, outside the Vault, the recording deleted on success and failure, one at a time, the microphone offered only when a transcriber is there |
 | `recall.test.ts` | The schedule on each band of the Score, the Score added up from the rubric, weights that add up to 100, what is kept of the written and checked Questions, an Attempt and a contest, the queue and the scoreboard, the judge's lane with no tool and no commit |
 | `search.test.ts` | Accents, capitals, word starts, ranking, the index following the files, queries that cannot break it, the hint in the chat |
 | `openings.test.ts` | With a mocked board: which addresses the server may call, what is kept of a posting, a second reading, every way a Fit is dropped, the Routine and its three days, Responses, a Skill guiding a Routine |

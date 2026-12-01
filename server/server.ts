@@ -16,6 +16,7 @@ import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFo
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
 import { one } from './cards.ts';
+import { voiceReady, transcribe, MAX_BYTES } from './voice.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
 import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
@@ -189,7 +190,15 @@ async function api(req: Request, url: URL): Promise<Response> {
 
   // Recall (docs/adr/0026): the Questions are written in batches by two read-only runs, one writing and one checking;
   // each Attempt is judged by a run with no tool, in a lane of its own, and the server computes the Score and the schedule.
-  if (path === '/api/learn/recall' && method === 'GET') return json(await recall(url.searchParams.get('track') || ''));
+  if (path === '/api/learn/recall' && method === 'GET') return json({ ...(await recall(url.searchParams.get('track') || '')), voice: await voiceReady() });
+  // A spoken answer, as the browser recorded it: turned into text on this machine and handed back for the user to read
+  // before it is judged; the recording is not kept (docs/adr/0027). The Question is the hint for its technical words.
+  if ((m = path.match(/^\/api\/learn\/recall\/([^/]+)\/(q-[a-z0-9]+)\/transcribe$/)) && method === 'POST') {
+    if (Number(req.headers.get('content-length') || 0) > MAX_BYTES) throw new Fail('error.voice_big');
+    const q = await question(id(m[1]), m[2]);
+    if (!q) return missing('error.question_missing');
+    return json(await transcribe(await req.arrayBuffer(), req.headers.get('content-type') || '', q.question));
+  }
   if (path === '/api/learn/recall/build' && method === 'POST') {
     const only = String((await body()).track ?? ''), batch = await nextBatch(only);
     if (!batch.length) throw new Fail('error.recall_nothing');
