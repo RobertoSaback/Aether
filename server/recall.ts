@@ -12,6 +12,7 @@ import { cards as readCards, section, fields, writeCard, one, writeDoc, yaml } f
 import { load } from './files.ts';
 import { Fail } from './i18n.ts';
 import { tracks, track, type Track, type Card } from './learn.ts';
+import { processes } from './career.ts';
 
 const FOLDER = join(VAULT, 'Learn'), SUB = 'recall';
 export const PASS = 70;               // an Attempt at or above it is right: it counts for the Variant and the Weak point
@@ -19,7 +20,8 @@ export const AGAIN = 50;              // below it the Question comes back in the
 export const WEAK = 3;                // missed this many times, a Question becomes a Weak point
 export const MASTERED = 21;           // an interval longer than this many days
 export const NEW_PER_DAY = 5, SESSION = 20, BATCH = 6;
-export const VARIANT_DAYS = 3;          // a Variant first comes back this many days after the miss was recovered
+export const VARIANT_DAYS = 3;
+export const INTERVIEW_DAYS = 7;        // a dated Step this close puts the Track of its Process in front          // a Variant first comes back this many days after the miss was recovered
 export const WHO = { write: 'opus', check: 'sonnet', judge: 'sonnet' };   // the model of each part
 
 export type State = 'new' | 'learning' | 'review' | 'weak' | 'reported';
@@ -185,15 +187,38 @@ async function scope(only = ''): Promise<Track[]> {
 const inRecall = (t: Track, c: Card) => !c.stored && (c.done || !!t.recall);
 
 export type Pending = { track: string; card: string; title: string };
-export type Line = { id: string; track: string; trackTitle: string; card: string; cardTitle: string; kind: Kind; question: string; state: State; due: string; reps: number; lapses: number };
+export type Line = { id: string; track: string; trackTitle: string; card: string; cardTitle: string; kind: Kind; question: string; state: State; due: string; reps: number; lapses: number; interview: boolean };
 
 // The queue of today: the Questions that are due, the longest overdue first, then up to NEW_PER_DAY new ones (fewer if
 // some were already started today), at most SESSION in all. Weak points and reported Questions are left out.
-export function queue(qs: Question[], today = day()): Question[] {
-  const due = qs.filter(q => (q.state === 'learning' || q.state === 'review') && q.due && q.due <= today).sort((a, b) => a.due.localeCompare(b.due) || b.lapses - a.lapses);
-  const startedToday = qs.filter(q => q.attempts[0]?.when.startsWith(today)).length;
-  const fresh = qs.filter(q => q.state === 'new').sort((a, b) => a.created.localeCompare(b.created) || (a.kind === 'explain' ? -1 : 1)).slice(0, Math.max(0, NEW_PER_DAY - startedToday));
-  return [...due, ...fresh].slice(0, SESSION);
+//
+// Before an interview (docs/adr/0026): `before` maps a Track to the day of the interview its Process has coming. Its
+// Questions go first, the nearest interview first; one that would come back by that day is due today, so it is
+// practised before the interview and not after; and its new ones are not held to NEW_PER_DAY.
+export function queue(qs: Question[], today = day(), before: Map<string, string> = new Map()): Question[] {
+  const by = (q: Question) => before.get(q.track) || '';
+  const live = (q: Question) => q.state === 'learning' || q.state === 'review';
+  const first = qs.filter(q => by(q) && ((live(q) && q.due && q.due <= by(q)) || q.state === 'new'))
+    .sort((a, b) => by(a).localeCompare(by(b)) || Number(a.state === 'new') - Number(b.state === 'new') || (a.due || a.created).localeCompare(b.due || b.created) || b.lapses - a.lapses);
+  const rest = qs.filter(q => !first.includes(q));
+  const due = rest.filter(q => live(q) && q.due && q.due <= today).sort((a, b) => a.due.localeCompare(b.due) || b.lapses - a.lapses);
+  const startedToday = qs.filter(q => !by(q) && q.attempts[0]?.when.startsWith(today)).length;
+  const fresh = rest.filter(q => q.state === 'new').sort((a, b) => a.created.localeCompare(b.created) || (a.kind === 'explain' ? -1 : 1)).slice(0, Math.max(0, NEW_PER_DAY - startedToday));
+  return [...first, ...due, ...fresh].slice(0, SESSION);
+}
+
+// The interviews coming: the current Step of each open Process, dated from today to INTERVIEW_DAYS ahead, with the
+// Track that prepares for it. The nearest first.
+export type Interview = { track: string; process: string; company: string; role: string; step: string; when: string };
+export async function interviews(ts: Track[], today = day()): Promise<Interview[]> {
+  const until = addDays(today, INTERVIEW_DAYS), out: Interview[] = [];
+  for (const p of await processes()) {
+    const s = p.current >= 0 && !p.outcome ? p.steps[p.current] : null, when = s?.when.slice(0, 10) || '';
+    const t = ts.find(x => x.process === p.id);
+    if (!s || !t || !/^\d{4}-\d\d-\d\d$/.test(when) || when < today || when > until) continue;
+    if (!out.some(i => i.track === t.id)) out.push({ track: t.id, process: p.id, company: p.company, role: p.role, step: s.name, when: s.when });
+  }
+  return out.sort((a, b) => a.when.localeCompare(b.when));
 }
 
 // Streak: days in a row with an Attempt, up to today (or yesterday, before today's first). Retention: the share of
@@ -223,11 +248,15 @@ export async function recall(only = '', today = day()) {
   const qs = (await Promise.all(ts.map(t => questionsIn(t.id)))).flat();
   const cardsOf = new Map(ts.flatMap(t => t.sections.flatMap(s => s.cards.map(c => [`${t.id}/${c.id}`, c] as const))));
   const asked = new Set(qs.map(q => `${q.track}/${q.card}`));
-  const pending: Pending[] = ts.flatMap(t => t.sections.flatMap(s => s.cards.filter(c => inRecall(t, c) && !asked.has(`${t.id}/${c.id}`)).map(c => ({ track: t.id, card: c.id, title: c.title }))));
-  const line = (q: Question): Line => ({ id: q.id, track: q.track, trackTitle: titles[q.track] || q.track, card: q.card, cardTitle: cardsOf.get(`${q.track}/${q.card}`)?.title || '', kind: q.kind, question: q.question, state: q.state, due: q.due, reps: q.reps, lapses: q.lapses });
+  const coming = await interviews(ts, today), before = new Map(coming.map(i => [i.track, i.when.slice(0, 10)]));
+  const order = (id: string) => { const i = coming.findIndex(x => x.track === id); return i < 0 ? coming.length : i; };
+  // the Cards of a Track with an interview coming get their Questions written first
+  const pending: Pending[] = [...ts].sort((a, b) => order(a.id) - order(b.id)).flatMap(t => t.sections.flatMap(s => s.cards.filter(c => inRecall(t, c) && !asked.has(`${t.id}/${c.id}`)).map(c => ({ track: t.id, card: c.id, title: c.title }))));
+  const line = (q: Question): Line => ({ id: q.id, track: q.track, trackTitle: titles[q.track] || q.track, card: q.card, cardTitle: cardsOf.get(`${q.track}/${q.card}`)?.title || '', kind: q.kind, question: q.question, state: q.state, due: q.due, reps: q.reps, lapses: q.lapses, interview: before.has(q.track) });
   return {
     today,
-    queue: queue(qs, today).map(line),
+    interviews: coming,
+    queue: queue(qs, today, before).map(line),
     weak: qs.filter(q => q.state === 'weak').map(line),
     reported: qs.filter(q => q.state === 'reported').map(line),
     // ready ones not opened yet first, then the ones on their way, then the rest, the newest first

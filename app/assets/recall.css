@@ -123,3 +123,12 @@
 .rlist.weak li a { font-family: var(--label); font-size: calc(7.5px + var(--ts)); letter-spacing: .12em; color: var(--text); cursor: pointer; }
 .rlist.weak li a:hover { color: var(--cream); }
 .rres .band .var { color: var(--cream); }
+
+/* ---- before an interview ---- */
+.rinterview { margin-bottom: 18px; padding: 10px 12px; border: 1px solid rgb(var(--red-c) / .6); border-radius: 5px; }
+.rinterview .lab { margin-top: 0; color: var(--red); border-bottom-color: rgb(var(--red-c) / .3); }
+.rinterview p { margin: 0 0 4px; font-size: calc(11.5px + var(--ts)); color: var(--text); }
+.rinterview b { font-weight: 500; color: var(--cream); }
+.rinterview em { font-style: normal; color: var(--red); }
+.rlist li.iv i { border-color: var(--red); }
+.rhead .iv { color: var(--red); white-space: nowrap; }

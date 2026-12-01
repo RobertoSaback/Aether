@@ -5,9 +5,10 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { vault, read, exists, agent, calls, flag, events, failure, VAULT } from './helpers.ts';
 import { createTrack, receiveBreakdown, changeTrack, track } from '../server/learn.ts';
+import { createProcess, changeProcess } from '../server/career.ts';
 import { job, judge, series, JUDGE_RULES } from '../server/agent.ts';
 import {
-  next, scoreOf, weights, queue, stats, recall, nextBatch, buildPrompt, readDrafts, applyChecks, keepDrafts, question,
+  next, scoreOf, weights, queue, stats, recall, nextBatch, interviews, INTERVIEW_DAYS, buildPrompt, readDrafts, applyChecks, keepDrafts, question,
   judgePrompt, keepAttempt, contestable, keepContest, keepBlank, changeQuestion, addDays, day, type Question, type Plan,
 } from '../server/recall.ts';
 
@@ -262,5 +263,41 @@ describe('the judge', () => {
     const ev = await events(judge(judgePrompt(q, 'answer'), never, { kind: 'grade', after: async r => keepAttempt(tr.id, explain.id, 'answer', JSON.parse(r.replace(/```(json)?/g, ''))) }));
     expect(ev.at(-1)).toMatchObject({ type: 'done', score: 100 });
     expect(git('rev-list', '--all', '--count') || '0').toBe('0');
+  });
+});
+
+describe('before an interview', () => {
+  const q = (id: string, o: Partial<Question>): Question => ({ ...FRESH, id, track: 't', card: 'c', kind: 'explain', question: id, model: '', points: [], mistakes: [], created: '2026-11-01', last: null, attempts: [], feedback: null, correction: null, from: '', variant: '', ...o } as Question);
+  test('the Questions of its Track go first, what would come back by that day is due now, and its new ones are not held back', () => {
+    const qs = [
+      q('other-due', { track: 'o', state: 'review', due: '2026-11-30' }),
+      ...Array.from({ length: 6 }, (_, i) => q(`other-new${i}`, { track: 'o', created: `2026-11-0${i + 1}` })),
+      q('job-soon', { track: 'job', state: 'review', due: '2026-12-03' }),             // before the interview: now
+      q('job-after', { track: 'job', state: 'review', due: '2026-12-20' }),            // known well: left alone
+      q('job-today', { track: 'job', state: 'learning', due: T }),
+      q('job-weak', { track: 'job', state: 'weak', due: T }),
+      ...Array.from({ length: 6 }, (_, i) => q(`job-new${i}`, { track: 'job', created: `2026-11-0${i + 1}` })),
+    ];
+    const ids = queue(qs, T, new Map([['job', '2026-12-04']])).map(x => x.id);
+    expect(ids.slice(0, 8)).toEqual(['job-today', 'job-soon', 'job-new0', 'job-new1', 'job-new2', 'job-new3', 'job-new4', 'job-new5']);
+    expect(ids).not.toContain('job-after');
+    expect(ids).not.toContain('job-weak');
+    expect(ids.slice(8)).toEqual(['other-due', 'other-new0', 'other-new1', 'other-new2', 'other-new3', 'other-new4']);
+    expect(queue(qs, T).map(x => x.id)).not.toContain('job-soon');                        // with no interview, it waits its day
+  });
+  test('an interview is the dated current step of an open process with a track, in the days ahead', async () => {
+    const { tr: t, explain } = await asked(), tr = t.id;
+    const p = await createProcess({ company: 'Acme', role: 'Engineer' });
+    const other = await createProcess({ company: 'Initech', role: 'Engineer' });
+    await changeProcess(p.id, { steps: [{ name: 'Applied', done: true, when: '' }, { name: 'Technical', done: false, when: `${addDays(day(), 2)} 10:00` }] });
+    await changeProcess(other.id, { steps: [{ name: 'Technical', done: false, when: addDays(day(), INTERVIEW_DAYS + 1) }] });
+    expect(await interviews([(await track(tr))!])).toEqual([]);                               // no track of that process yet
+    const { linkTrack } = await import('../server/learn.ts');
+    await linkTrack(tr, p.id);
+    const r = await recall(tr);
+    expect(r.interviews).toEqual([{ track: tr, process: p.id, company: 'Acme', role: 'Engineer', step: 'Technical', when: `${addDays(day(), 2)} 10:00` }]);
+    expect(r.queue.find(x => x.id === explain.id)?.interview).toBe(true);
+    await changeProcess(p.id, { outcome: 'withdrawn' });
+    expect((await recall(tr)).interviews).toEqual([]);
   });
 });
