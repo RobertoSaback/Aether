@@ -99,3 +99,21 @@
 
 /* ---- the microphone ---- */
 .recall .ghost.mic.rec { border-color: var(--red); color: var(--red); animation: blink 1.4s infinite; }
+
+/* ---- the Correction ---- */
+.recall .ghost.hot { border-color: var(--red); color: var(--red); }
+.recall .ghost.hot:hover { background: var(--red); color: var(--bg); }
+.recall .ghost.busy { border-color: var(--line); color: var(--text); animation: blink 1.4s infinite; }
+.rlist.corr li { cursor: default; }
+.rlist.corr li.ready, .rlist.corr li.error { cursor: pointer; }
+.rlist.corr li.ready:hover, .rlist.corr li.error:hover { background: rgb(var(--cream-c) / .05); color: var(--cream); }
+.rlist.corr li b { font-size: calc(7.5px + var(--ts)); letter-spacing: .12em; color: var(--dim); }
+.rlist.corr li.ready i { background: var(--cream); border-color: var(--cream); }
+.rlist.corr li.new { color: var(--cream); }
+.rlist.corr li.new b { color: var(--red); }
+.rlist.corr li.writing i, .rlist.corr li.queued i { border-color: var(--red); animation: blink 1.4s infinite; }
+.rlist.corr li.error i { border-color: var(--red); }
+.rlist.corr li.error b { color: var(--red); }
+.rhead .more { position: static; }
+.rview { flex: 1; margin-top: 12px; border: 1px solid var(--line-soft); border-radius: 5px; overflow: hidden; }
+.rview iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }

@@ -17,6 +17,7 @@ import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
 import { one } from './cards.ts';
 import { voiceReady, transcribe, MAX_BYTES } from './voice.ts';
+import { requestCorrection, correctionFile, typicalCost, lessonSkill, resumeCorrections } from './correction.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
 import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
@@ -190,7 +191,16 @@ async function api(req: Request, url: URL): Promise<Response> {
 
   // Recall (docs/adr/0026): the Questions are written in batches by two read-only runs, one writing and one checking;
   // each Attempt is judged by a run with no tool, in a lane of its own, and the server computes the Score and the schedule.
-  if (path === '/api/learn/recall' && method === 'GET') return json({ ...(await recall(url.searchParams.get('track') || '')), voice: await voiceReady() });
+  if (path === '/api/learn/recall' && method === 'GET') return json({ ...(await recall(url.searchParams.get('track') || '')), voice: await voiceReady(), correcting: { skill: await lessonSkill(), typical: await typicalCost() } });
+  // The Correction of a Question: asked for here, written by the queue when the agent is free, shown sandboxed like a Lesson.
+  if ((m = path.match(/^\/api\/learn\/recall\/([^/]+)\/(q-[a-z0-9]+)\/correction$/))) {
+    const tid = id(m[1]), qid = m[2];
+    if (method === 'POST') return json(await requestCorrection(tid, qid));
+    if (method === 'GET') {
+      const file = await correctionFile(tid, qid);
+      return file ? new Response(Bun.file(file), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': 'sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-modals', 'x-content-type-options': 'nosniff' } }) : missing('error.correction_missing');
+    }
+  }
   // A spoken answer, as the browser recorded it: turned into text on this machine and handed back for the user to read
   // before it is judged; the recording is not kept (docs/adr/0027). The Question is the hint for its technical words.
   if ((m = path.match(/^\/api\/learn\/recall\/([^/]+)\/(q-[a-z0-9]+)\/transcribe$/)) && method === 'POST') {
@@ -308,4 +318,6 @@ Bun.serve({
 });
 refreshConnections();                                  // ask the CLI which connectors the account has, in the background
 schedule();
+// a Correction asked for before a restart is written now
+resumeCorrections().catch(e => console.error('corrections:', e));
 console.log(`Aether at http://localhost:${PORT}  ·  vault: ${VAULT}`);

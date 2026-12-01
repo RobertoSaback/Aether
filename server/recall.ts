@@ -8,7 +8,7 @@
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { VAULT, split } from './vault.ts';
-import { cards as readCards, section, fields, writeCard, one, writeDoc } from './cards.ts';
+import { cards as readCards, section, fields, writeCard, one, writeDoc, yaml } from './cards.ts';
 import { load } from './files.ts';
 import { Fail } from './i18n.ts';
 import { tracks, track, type Track, type Card } from './learn.ts';
@@ -27,10 +27,13 @@ export type Point = { text: string; weight: number };
 export type Plan = { state: State; interval: number; ease: number; reps: number; lapses: number; due: string };
 export type Attempt = { when: string; score: number; answer: string; prior: Plan; contested: boolean };
 export type Got = { got: number; note: string };
+// The Correction of a Question: the teaching page about the user's mistake, written only when asked for (docs/adr/0026).
+export type CorrectionState = 'queued' | 'writing' | 'ready' | 'error';
+export type Correction = { state: CorrectionState; at: string; seen: boolean; error: string };
 export type Feedback = { score: number; points: Got[]; wrong: string[]; good: string; missing: string; change: string; better: string; about: string };
 export type Question = Plan & {
   id: string; track: string; card: string; kind: Kind; question: string; model: string; points: Point[]; mistakes: string[];
-  created: string; last: number | null; attempts: Attempt[]; feedback: Feedback | null;
+  created: string; last: number | null; attempts: Attempt[]; feedback: Feedback | null; correction: Correction | null;
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -105,6 +108,8 @@ function parse(trackId: string, id: string, raw: string): Question | null {
     score: clamp(Number(f['score']) || 0, 0, 100), wrong: (f['wrong'] || '').split(' | ').filter(Boolean), good: f['good'] || '', missing: f['missing'] || '', change: f['change'] || '', better: f['better'] || '', about: f['about'] || '',
     points: points.map((_, i) => { const m = (f[`point ${i + 1}`] || '').match(/^(\d+)\/\d+\s*·?\s*(.*)$/); return { got: m ? Number(m[1]) : 0, note: m ? m[2] : '' }; }),
   } : null;
+  const cs = one(meta.correction) as CorrectionState;
+  const correction: Correction | null = ['queued', 'writing', 'ready', 'error'].includes(cs) ? { state: cs, at: one(meta.correction_at), seen: !/^no$/i.test(one(meta.correction_seen)), error: one(meta.correction_error) } : null;
   const n = (k: string, d: number) => (meta[k] != null && meta[k] !== '' && Number.isFinite(Number(meta[k])) ? Number(meta[k]) : d);
   const state = one(meta.state) as State;
   return {
@@ -112,7 +117,7 @@ function parse(trackId: string, id: string, raw: string): Question | null {
     question: h1[1].trim(), model: section(body, 'Model answer').trim(), points, mistakes, created: one(meta.created),
     state: STATES.includes(state) ? state : 'new', interval: n('interval', 0), ease: n('ease', 2.5), reps: n('reps', 0), lapses: n('lapses', 0),
     due: /^\d{4}-\d\d-\d\d$/.test(one(meta.due)) ? one(meta.due) : '', last: meta.last != null && meta.last !== '' ? n('last', 0) : null,
-    attempts, feedback,
+    attempts, feedback, correction,
   };
 }
 
@@ -128,7 +133,7 @@ interval: ${q.interval}
 ease: ${q.ease}
 reps: ${q.reps}
 lapses: ${q.lapses}
-${q.last != null ? `last: ${q.last}\n` : ''}created: ${q.created}
+${q.last != null ? `last: ${q.last}\n` : ''}${q.correction ? `correction: ${q.correction.state}\ncorrection_at: ${yaml(q.correction.at)}\n${q.correction.state === 'ready' && !q.correction.seen ? 'correction_seen: no\n' : ''}${q.correction.error ? `correction_error: ${yaml(one(q.correction.error).slice(0, 300))}\n` : ''}` : ''}created: ${q.created}
 tags: [learn]
 ---
 
@@ -160,7 +165,11 @@ export async function question(trackId: string, id: string): Promise<Question | 
   const raw = await load(pathOf(trackId, id));
   return raw ? parse(trackId, id, raw) : null;
 }
-const save = (q: Question) => writeDoc(pathOf(q.track, q.id), render(q));
+export const save = (q: Question) => writeDoc(pathOf(q.track, q.id), render(q));
+// Every Question of every Track, whatever the switch of its Track: the queue of Corrections looks at them all.
+export async function allQuestions(): Promise<Question[]> {
+  return (await Promise.all((await tracks()).map(t => questionsIn(t.id)))).flat();
+}
 
 /* ---------------- which Cards are in Recall, and the queue of a session ---------------- */
 // The Tracks Recall looks at: one, or every Track switched on.
@@ -203,6 +212,7 @@ export function stats(qs: Question[], titles: Record<string, string>, today = da
   };
 }
 
+const rank = (q: Question) => (q.correction!.state === 'ready' && !q.correction!.seen ? 0 : q.correction!.state === 'writing' || q.correction!.state === 'queued' ? 1 : 2);
 export async function recall(only = '', today = day()) {
   const ts = await scope(only), titles = Object.fromEntries(ts.map(t => [t.id, t.title]));
   const qs = (await Promise.all(ts.map(t => questionsIn(t.id)))).flat();
@@ -215,6 +225,8 @@ export async function recall(only = '', today = day()) {
     queue: queue(qs, today).map(line),
     weak: qs.filter(q => q.state === 'weak').map(line),
     reported: qs.filter(q => q.state === 'reported').map(line),
+    // ready ones not opened yet first, then the ones on their way, then the rest, the newest first
+    corrections: qs.filter(q => q.correction).sort((a, b) => rank(a) - rank(b) || b.correction!.at.localeCompare(a.correction!.at)).map(q => ({ ...line(q), correction: q.correction! })),
     pending,
     stats: stats(qs, titles, today),
     tracks: ts.map(t => ({ id: t.id, title: t.title, recall: !!t.recall })),
@@ -301,7 +313,7 @@ export async function keepDrafts(drafts: Draft[], trackOf: Map<string, string>):
   for (const d of drafts) {
     const t = trackOf.get(d.card);
     if (!t) continue;
-    await save({ ...FRESH, id: newId(), track: t, card: d.card, kind: d.kind, question: d.question, model: d.model, points: d.points, mistakes: d.mistakes, created, last: null, attempts: [], feedback: null });
+    await save({ ...FRESH, id: newId(), track: t, card: d.card, kind: d.kind, question: d.question, model: d.model, points: d.points, mistakes: d.mistakes, created, last: null, attempts: [], feedback: null, correction: null });
   }
   return drafts.length;
 }
@@ -362,7 +374,7 @@ export function readJudgement(q: Question, data: any): { feedback: Feedback; eng
 }
 
 // What the page needs after an Attempt: the Score with each point, the Feedback, the Model answer and what comes next.
-const outcome = (q: Question) => ({ question: q.id, score: q.feedback?.score ?? 0, feedback: q.feedback, model: q.model, points: q.points, mistakes: q.mistakes, plan: { state: q.state, interval: q.interval, due: q.due, lapses: q.lapses }, contested: !!q.attempts.at(-1)?.contested });
+const outcome = (q: Question) => ({ question: q.id, score: q.feedback?.score ?? 0, feedback: q.feedback, model: q.model, points: q.points, mistakes: q.mistakes, plan: { state: q.state, interval: q.interval, due: q.due, lapses: q.lapses }, contested: !!q.attempts.at(-1)?.contested, correction: q.correction });
 
 export async function keepAttempt(trackId: string, id: string, answer: string, data: any) {
   const q = await question(trackId, id);
@@ -424,7 +436,8 @@ export async function changeQuestion(trackId: string, id: string, d: any): Promi
     if (q.state === 'reported') { q.state = q.reps ? 'review' : 'new'; q.due = day(); }
   }
   if (d?.restore && q.state === 'reported') { q.state = q.reps ? 'review' : 'new'; q.due = day(); }
+  if (d?.seen && q.correction?.state === 'ready') q.correction.seen = true;
   await save(q);
   return q;
 }
-export const forPage = (q: Question) => ({ id: q.id, track: q.track, card: q.card, kind: q.kind, question: q.question, model: q.model, points: q.points, mistakes: q.mistakes, state: q.state, feedback: q.feedback, attempts: q.attempts.map(a => ({ when: a.when, score: a.score, contested: a.contested })) });
+export const forPage = (q: Question) => ({ id: q.id, track: q.track, card: q.card, kind: q.kind, question: q.question, model: q.model, points: q.points, mistakes: q.mistakes, state: q.state, feedback: q.feedback, correction: q.correction, attempts: q.attempts.map(a => ({ when: a.when, score: a.score, contested: a.contested })) });

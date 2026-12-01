@@ -7,11 +7,9 @@ import { join } from 'node:path';
 import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } from './helpers.ts';
 
 // the skills folder of Claude Code, replaced by a throwaway one before the module reads where it is
-const SKILLS = mkdtempSync(join(tmpdir(), 'aether-skills-'));
-process.env.AETHER_SKILLS_DIR = SKILLS;
+const SKILLS = process.env.AETHER_SKILLS_DIR!;          // a throwaway folder, made by tests/setup.ts
 // the Python environment the video skill's setup makes, replaced the same way
-const VENV = mkdtempSync(join(tmpdir(), 'aether-venv-'));
-process.env.VIDEO_LESSON_VENV = VENV;
+const VENV = process.env.VIDEO_LESSON_VENV!;            // a throwaway folder, made by tests/setup.ts
 const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
 const { job, turns } = await import('../server/agent.ts');
