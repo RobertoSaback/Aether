@@ -10,15 +10,15 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | 1. Server and Vault | A local server that reads and writes the Vault. The Prism, note list, important notes, Projects and calendar show real Notes; outside edits reach the page through a file watcher |
 | 2. Real chat | The Agent answers through the local Claude Code, reads and creates Notes, streams its reply, and the Prism lights the Layers it reads. One Conversation per day, saved in the Vault |
 | 3. Interviews | Processes, editable Steps with dates, Outcomes, and a Dossier researched and written by the Agent |
-| Travel | Preferences, flight Queries in Reference mode, Routes with a Cap, startable from the chat. An Opportunities screen was built in the same phase and later removed ([ADR 0011](docs/adr/0011-opportunities-screen-removed.md)) |
+| Travel | Preferences, flight Queries in Reference mode, Routes with a Cap, startable from the chat. An Opportunities screen was built in the same phase and later removed ([ADR 0011](docs/adr/0011-opportunities-screen-removed.md)); Travel was removed later too ([ADR 0025](docs/adr/0025-travel-screen-removed.md)) |
 | 4. Routines | A scheduler in the server, Routines, the run log, Proposals, Notices in the menu, and a systemd unit to start at login |
 | 5. Skills | Skills as files in the Vault, read by the Agent when a request matches, with every use recorded; a screen to edit them and to list Connections |
 | Planner | Tasks read from checkbox lines in any Note, Blocks, weekly Goals, a Timer, a weather strip, the Agent's Plan of the day, and the Routines moved onto a sheet of this screen ([ADR 0009](docs/adr/0009-planning-lives-in-notes-in-the-obsidian-tasks-format.md)) |
-| Chat panel | One chat module for Home, Travel and the Planner, which can grow wider, taller or to the whole screen while the other panels make room |
+| Chat panel | One chat module for Home and the Planner (and Travel, while it existed), which can grow wider, taller or to the whole screen while the other panels make room |
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
 | Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
 | Calendar on the Planner | A Routine copies the next 14 days of events into a note; the schedule shows them and the Plan works around them |
-| Tests | 214 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
+| Tests | 230 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
 | Careful writes | Every write replaces the file in one step and is refused when the note changed since it was read ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)) |
 | History | In a vault under Git, one commit per job of the Agent, apart from the user's own changes ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)) |
 | Search | A keyword index that ignores accents and capitals: a search row on the home screen, and the matching Notes handed to the Agent with each chat message ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)) |
@@ -48,7 +48,6 @@ All of this was run for real against a test Vault during development.
 - **The server sees what the Agent reads.** Every file the Agent reads or writes arrives in the stream, which is how Layers light up and how Skill uses are recorded.
 - **The scheduler fires on its own and does not repeat.** A Routine whose time was moved into the past started within a minute, ran once, and showed "tomorrow" as its next run.
 - **A Skill is used when it matches and only then.** "What should my three priorities be today?" made the Agent open the Agenda skill and follow it; "What time is it?" opened none. With a softer rule the Agent answered without opening the file; the rule had to say that reading the skill is the first action.
-- **The generated Google Flights link opens the right search**, with origin, destination, dates and currency.
 - **A Proposal can be accepted once.** Accepting appended the text to the end of the target Note; accepting again was refused.
 - **A Task is changed in place.** Completing, dating and linking a Task to a Goal rewrote one line of its Note and left the rest untouched; a Block moved between days moved one line between two day notes.
 - **The Plan is checked before it is written.** A real draft came back in 6 seconds with four items in free slots; accepting one made a Block, declining removed it, and the Task lines were untouched until then.
@@ -61,6 +60,8 @@ All of this was run for real against a test Vault during development.
 
 ## Not confirmed
 
+- **Recall with the real agent.** The prompts that write, check and judge Questions, the `--tools ""` mode of the judge, and the judge running beside another job were run with the stand-in agent only; whether Opus and Sonnet return the JSON asked for, how long a batch and a judgement take and what they use is not measured.
+- **How fair the Score is.** Whether the judge gives credit for a right answer in other words, and in Portuguese, the way the rubric means it, was not checked on real answers.
 - A whole video made with the real Agent. The turns and the order of the programs were tested with stand-ins; the skill's real programs (narration, review, render) were run on the skill's own example on Linux; a film was played in the Card's window in a headless browser.
 - The "Project idea" section written by the real Agent: the request was tested, a Dossier with it was not built.
 - Dragging a Card to another Track with a real mouse: the drop was fired by a script in a headless browser; storing, bringing back and the sheet were clicked.
@@ -70,7 +71,6 @@ All of this was run for real against a test Vault during development.
 - The contrast of the light theme measured with a tool: the colours were chosen and checked by eye on screenshots.
 - Research on a company written by the real Agent: the request and the keeping of its answer were tested with the stand-in.
 - The "research" Routine running by itself over several days, at the pace a Tag sets.
-- The airport suggestions with a real keyboard and mouse: they were typed and picked by a script in a headless browser.
 - The typical salary on a card taken from a Dossier written by the real Agent: the line it must start the section with is in the prompt, and reading it was tested on a hand-written Dossier. The pay published by postings was read for real on two boards.
 - Dragging a card, an Opening or a file with a real mouse: the drags were scripted in a headless browser, and the résumé went in through the file picker.
 - A real résumé in PDF through the screen (the tests use a small PDF made for them).
@@ -111,9 +111,7 @@ built to work without them and to gain each one later without redoing a screen.
 
 | Connection | What it adds | What it needs | Until then |
 | --- | --- | --- | --- |
-| Gmail | Interview invitations; LinkedIn and Google Flights alert e-mails | Connecting it at claude.ai and turning on the alerts in each service | Processes are entered by hand; the user reads the alerts |
-| SerpApi | Current flight prices, typical range, price history, a calendar for flexible dates, Routes watched automatically; hotel prices for the stay part of a Trip cost (Google Hotels, same key) | An API key; free up to 250 searches a month | Queries run in Reference mode; Routes wait for a price source; the stay is a web reference |
-| Numbeo | Day-to-day prices by city for the Trip cost | A paid API key | Day-to-day spending is a web reference |
+| Gmail | Interview invitations; LinkedIn alert e-mails | Connecting it at claude.ai and turning on the alerts in each service | Processes are entered by hand; the user reads the alerts |
 | Firecrawl | Reading pages the built-in fetch cannot open | An API key | Built-in search only |
 
 **Upwork is deliberately not on this list** ([ADR 0010](docs/adr/0010-no-automated-access-to-upwork.md)). Its official MCP
@@ -123,21 +121,18 @@ page of upwork.com. Postings there reach the user only as links found by a web s
 
 LinkedIn has no job-search API for individuals, so its path is reading alert e-mails. The same goes for sites of
 interview reports and salaries: there is no official way for one person to read them, so what is public there reaches
-a Dossier through a web search, as a link ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)). Skyscanner's MCP and Booking.com's
-official MCP are for approved partners only and are out of reach ([ADR 0008](docs/adr/0008-trip-cost-in-parts-each-with-its-own-source.md)).
+a Dossier through a web search, as a link ([ADR 0016](docs/adr/0016-openings-come-from-public-job-boards-read-by-the-server.md)).
 
 ## Next
 
 1. **Use it for a week** and fix what a real person in a real browser finds.
-2. **SerpApi**, the simplest Connection: live prices, the "is this a good price?" verdict from typical range and history,
-   and Routes that raise a Notice at the Cap or after a 10% drop since the last Notice.
-3. **Gmail**, read only, once the risk of a planted request in an e-mail has a better answer than a rule in the prompt.
-4. **Two more Routines**, once a month of the usage note shows what the first three use: links between Notes (as
+2. **Gmail**, read only, once the risk of a planted request in an e-mail has a better answer than a rule in the prompt.
+3. **Two more Routines**, once a month of the usage note shows what the first three use: links between Notes (as
    Proposals) and a weekly review.
-5. **An undo button** for the last job, on top of the history: today it is `git revert` in the Vault.
-6. **More hiring services** for the Watches (Workable, Personio, a company's own careers page), as the companies a user
+4. **An undo button** for the last job, on top of the history: today it is `git revert` in the Vault.
+5. **More hiring services** for the Watches (Workable, Personio, a company's own careers page), as the companies a user
    names call for them.
-7. **Search by meaning**, when searches start missing Notes that say the same thing in other words
+6. **Search by meaning**, when searches start missing Notes that say the same thing in other words
    ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
 
 Out of scope for now: synthesized voice, Windows, syncing the Vault between machines, more than one user.

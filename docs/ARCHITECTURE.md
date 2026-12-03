@@ -20,7 +20,7 @@ flowchart LR
 
     subgraph machine["The user's computer"]
         subgraph browser["Browser"]
-            pages["One page, six screens: HTML, CSS, ES modules, Three.js"]
+            pages["One page, five screens: HTML, CSS, ES modules, Three.js"]
         end
         server["Bun server on 127.0.0.1:8731"]
         claude["Claude Code CLI, one child process per job"]
@@ -45,7 +45,7 @@ flowchart LR
 Four decisions shape everything else:
 
 - **The vault is the only source of truth** ([ADR 0001](adr/0001-vault-as-the-source-of-truth.md)). Every request re-reads
-  the files. Structured data (interview processes, flight queries, tasks, the routine log) is stored as readable
+  the files. Structured data (interview processes, learning tracks, tasks, the routine log) is stored as readable
   notes in a small format the server owns, described in [VAULT.md](VAULT.md). Whatever Aether writes appears in Obsidian,
   and an edit made in Obsidian reaches the open page through a file watcher and a server-sent event.
 - **The agent is the locally installed Claude Code** ([ADR 0002](adr/0002-claude-code-as-the-engine.md)). The server runs
@@ -119,15 +119,16 @@ Claude Code itself. There is no shell tool in any mode
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Travel queries, morning brief, the Plan of the day, the Fit of new Openings, the Research on a company, the breakdown of a Track | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Morning brief, the Plan of the day, reading a posting link, the Fit of new Openings, the Research on a company, the breakdown of a Track, writing and checking Recall Questions | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 | **Scoped** | The Lesson of a Card | Same as chat | `Learn/<track>/lessons/<card>/**` only ([ADR 0020](adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)) |
+| **Judge** | The Score of a Recall Attempt | None (`--tools ""`), no MCP server, rules of its own | Nothing; it runs in a lane of its own, one at a time, beside the other jobs, and leaves no commit ([ADR 0026](adr/0026-recall-agents-build-and-judge-the-server-schedules.md)) |
 
 ```mermaid
 flowchart TD
     job["A job for the agent"] --> present{"Is the user present and asking for it?"}
     present -- "yes: chat, dossier on demand" --> chat["Chat mode: may write anywhere in the vault"]
     present -- "no: a routine" --> needs{"Does the job have to write a note itself?"}
-    present -- "yes, but the result is data: travel query, plan" --> ro
+    present -- "yes, but the result is data: plan, posting" --> ro
     needs -- "yes: dossier routine" --> unattended["Unattended mode: may write only Aether/ and Dossier.md"]
     needs -- "no: brief" --> ro["Read-only mode: no Edit, no Write"]
 
@@ -139,8 +140,8 @@ flowchart TD
     change -- "cannot: denied by the allow-list" --> proposal["Becomes a Proposal the user accepts or rejects"]
 ```
 
-- **Read-only jobs return data, and the server writes.** A travel query or a plan ends with a JSON block. The server
-  checks every item (a link must be a link, a price must be a number, a fit must be one of three values), removes
+- **Read-only jobs return data, and the server writes.** A plan or the fit of an opening ends with a JSON block. The server
+  checks every item (a link must be a link, a plan item a free slot, a fit must be one of three values), removes
   duplicates and anything the user already discarded, and only then writes the note. The agent never holds the pen.
 - **Proposals are the only way an unattended agent reaches the user's notes.** A proposal is a note of its own. Accepting
   it appends text to the end of the target note; it never deletes or rewrites.
@@ -208,10 +209,6 @@ erDiagram
     WATCH ||--o{ OPENING : "lists, as its board does"
     OPENING ||--o| PROCESS : "becomes, when applied to"
     SKILL ||--o| ROUTINE : "may guide"
-    QUERY ||--o{ REFERENCE : collects
-    QUERY ||--o{ COST_PART : "estimates, per destination"
-    ROUTE }o--|| PREFERENCES : "defaults from"
-    QUERY }o--|| PREFERENCES : "defaults from"
     ROUTINE ||--o{ RUN : logs
     ROUTINE ||--o{ PROPOSAL : "may create"
     PROPOSAL }o--|| NOTE : "appends to, once accepted"
@@ -223,6 +220,8 @@ erDiagram
     TASK ||--o{ BLOCK : "gets time through"
     GOAL ||--o{ TASK : "is advanced by"
     PLAN ||--o{ BLOCK : "becomes, item by item, when accepted"
+    CARD ||--o{ QUESTION : "is recalled through"
+    QUESTION ||--o{ ATTEMPT : "is answered in"
 
     NOTE {
         string id "path relative to the vault"
@@ -243,18 +242,6 @@ erDiagram
         bool done
         datetime when
     }
-    REFERENCE {
-        number price
-        string currency
-        string source
-        string seenOn "date of the page, not of the query"
-    }
-    ROUTE {
-        string origin
-        string destination
-        string cap
-        string state "active or paused"
-    }
     SKILL {
         string description "when to use"
         string instructions
@@ -264,9 +251,6 @@ erDiagram
 - **A layer is a view, not a thing.** The 30 most recently modified notes are layers; the rest are the base of the prism.
   Notes that are the agent's bookkeeping (conversations, search results, the log) are never layers, or the prism would
   fill with machine output instead of ideas.
-- **A Reference carries its own date.** A flight price read on a public page is stored with the page it came from and the
-  date that page showed, because it is not a current price and must never look like one
-  ([ADR 0006](adr/0006-opportunities-and-travel-without-connections.md)).
 - **A skill is a file** ([ADR 0004](adr/0004-a-skill-is-a-file-not-an-agent.md)). The server lists the skills in the
   system prompt; the agent reads the file when a request matches. A use is recorded when the server sees that read in
   the tool stream, along with the notes touched in the same job. Clicking a skill on the home screen lights those notes.
@@ -281,12 +265,12 @@ erDiagram
 | `server/history.ts` | The commits that record each job when the vault is a Git repository |
 | `server/usage.ts` | The line every run of the agent leaves in the month's usage note, and its summary |
 | `server/search.ts` | The keyword index in memory, the search, and the hint a chat message carries |
-| `server/agent.ts` | Spawns Claude Code, the three permission modes, stream translation, the job lock, conversations |
+| `server/agent.ts` | Spawns Claude Code, the permission modes, stream translation, the job lock and the judge's lane, conversations |
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
 | `server/career.ts` | Processes, Steps, Responses, the dossier prompt |
 | `server/openings.ts` | Watches, the three job-board services and the reading of a board, Openings, the Fit prompt and the check of what the agent returns |
-| `server/travel.ts` | Queries, References, the researched parts of a Trip cost, Routes, the Google Flights link builder |
 | `server/learn.ts` | Tracks, Sections and Cards, the breakdown prompt and the check of what the agent returns, the Lesson prompt built from the installed skill |
+| `server/recall.ts` | Recall: the Question notes, the prompts that write, check and judge them, the Score added up from the rubric, the schedule (SM-2 on four bands of the Score), the queue of a session and the scoreboard |
 | `server/connections.ts` | Which connectors the account has, which are in use, and the tools the agent gets for them |
 | `server/calendar.ts` | The calendar sync: the prompt, the check of what the agent returns, the note the Planner reads |
 | `server/preferences.ts` | The Preferences note |
@@ -295,14 +279,14 @@ erDiagram
 | `server/routines.ts` | The scheduler, the five routines, the log, Proposals, Notices |
 | `server/skills.ts` | Skill files, the use log, the list of Connections, the Routine a Skill guides |
 | `server/i18n.ts` | Server-side strings in English and Portuguese |
-| `app/assets/airports.js`, `airport-search.js`, `airports.txt` | The airports: the well-known ones with the city they serve, the table of every airport with a code ([OurAirports](https://ourairports.com/data/), public domain), the search over it and the suggestions under a field |
 | `app/assets/interviews.js`, `board.js` | The Interviews screen: the Board of Processes, with its plain functions apart so they can be tested |
 | `app/assets/prism.js` | The prism: Three.js, orthographic isometric camera, wave shader, glow on a second canvas |
 | `app/assets/app.js` | The home screen |
 | `app/assets/planner.js` | The Planner screen: Schedule (day and week), Tasks, Goals, Progress, the Timer (kept in the browser) and the Routines sheet |
 | `app/assets/learn.js` | The Learn screen: the bar that starts a Track, the board of Cards (edited, dragged, ticked) and the window of a Card with its Lesson |
+| `app/assets/recall.js`, `recall.css` | Recall, a mode of Learn that takes the place of its panels: the queue of the session, one Question, the Score with its rubric, the Feedback and the Model answer, the scoreboard |
 | `app/assets/weather.js` | The weather strip: a Canvas 2D mesh whose height follows temperature, rain or wind and whose motion follows the sky |
-| `app/assets/map.js` | The Travel map: Canvas 2D land mesh (d3-geo projection of Natural Earth), SVG route, plane and labels of the selected Reference |
+| `app/assets/cities.js` | The cities of the busiest airports, which name the place the browser detected for the weather |
 | `app/assets/*.js` | One module per screen, plus the shared menu, i18n, Markdown renderer and stream reader |
 | `scripts/install.sh` | Writes the systemd unit and the launcher for this copy of the repository; can be run again |
 | `scripts/usage.ts`, `scripts/search-eval.ts` | The summary of the usage notes by kind of job; the search measured against questions with a known answer |
@@ -372,7 +356,7 @@ flowchart LR
 - **Off the page means quiet.** The 3D canvases skip their frames, and a change in the vault is only remembered: the
   screen reloads when it is shown again. There is one event stream for the whole page.
 - **The chat panel is a single element.** It moves to the stage of the screen on show. Each screen registers what is
-  specific to it: the context it adds to a message (the Query or the day on screen), what a note link does, and what to
+  specific to it: the context it adds to a message (the day on screen, on the Planner), what a note link does, and what to
   reload when the agent finishes. Every registered screen hears that the agent started, read a note or finished, so the
   prism on Home stops pulsing even when the reply ends on the Planner.
 
@@ -401,17 +385,16 @@ stateDiagram-v2
 
 - **Wide**: the left column steps out, the middle of the screen slides over at full size, and the chat's column takes
   the freed width. Nothing is scaled, so the canvases stay sharp; the screens that read the pointer on a canvas (the
-  prism, the map) add the shift back.
+  prism) add the shift back.
 - **Tall**: the panel above the chat folds to its title bar, and a click on it opens it again.
 - **Full**: only the header and the conversation, in a column narrow enough to read.
 
 The layout is CSS only (`chat.css`): the module tags each panel as `left`, `mid` or `side` and sets a class on the stage;
-three custom properties per screen say where its columns are. A screen that needs its left column back (the Travel form
-opened from a chat marker) asks the panel to go narrow.
+three custom properties per screen say where its columns are.
 
 ## 9. Tests
 
-`bun test` runs 214 tests in about three seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 230 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -423,9 +406,9 @@ first, and both run on every push and pull request. Two things make that possibl
 | File | What it pins down |
 | --- | --- |
 | `planner.test.ts` | One-line rewrites byte for byte, line endings, path checks, Blocks, Goals, ISO weeks, and every way a Plan item is dropped |
-| `agent.test.ts` | The three permission modes, no MCP and no settings in any mode, the Upwork deny rule, the conversation note, the job lock, Routines and Proposals |
+| `agent.test.ts` | The permission modes, no MCP and no settings in any mode, the Upwork deny rule, the conversation note, the job lock, Routines and Proposals |
 | `vault.test.ts` | Front matter, layers, cards, Processes, Preferences, Skills, the language |
-| `travel.test.ts` | What is kept of the agent's research; the forecast, with a mocked service, including the rounding of coordinates |
+| `weather.test.ts` | The forecast, with a mocked service, including the rounding of coordinates |
 | `server.test.ts` | The real server as a child process: origin and host checks, path traversal, the API, a chat and a Plan end to end, the event stream |
 | `connections.test.ts` | A Connection is in use only when connected and listed by a Skill; the agent then gets its reading tools and no other connector |
 | `calendar.test.ts` | Which events are kept, that a title cannot inject anything into the vault, that the Plan cannot overlap an event, the sync Routine |
@@ -434,6 +417,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
+| `recall.test.ts` | The schedule on each band of the Score, the Score added up from the rubric, weights that add up to 100, what is kept of the written and checked Questions, an Attempt and a contest, the queue and the scoreboard, the judge's lane with no tool and no commit |
 | `search.test.ts` | Accents, capitals, word starts, ranking, the index following the files, queries that cannot break it, the hint in the chat |
 | `openings.test.ts` | With a mocked board: which addresses the server may call, what is kept of a posting, a second reading, every way a Fit is dropped, the Routine and its three days, Responses, a Skill guiding a Routine |
 | `repo.test.ts` | Links in the documentation, the decision records listed, the test count the documents give; the installer run twice into an empty home |

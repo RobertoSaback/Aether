@@ -68,7 +68,7 @@ Something new that Aether shows inside itself (in the menu, on the screen and in
 _Avoid_: notification, alert, push
 
 **Preferences**:
-The Vault note holding the user's work profile, travel defaults and planning defaults, which every Query and Plan starts from.
+The Vault note holding the user's work profile and planning defaults, which every Plan starts from.
 _Avoid_: profile, settings, config
 
 ### Career
@@ -131,37 +131,53 @@ _Avoid_: course, roadmap.
 A named group of Cards inside a Track, in the order to study them.
 
 **Card**:
-One concept to learn: its name, the problem it solves, something to practise, and whether it is learned.
+One concept to learn: its name, the problem it solves, something to practise (build or try), and whether it is learned.
 _Avoid_: topic, requirement (a requirement of a posting may become several Cards).
 
 **Lesson**:
 The page the Agent writes for a Card by following the `lesson` skill of Claude Code. One HTML file, shown sandboxed.
 
-### Travel
+### Recall
 
-**Query**:
-A one-off question about flights: origin, destinations, dates, passengers and limits, answered on the spot.
-_Avoid_: search, quote, lookup
+**Recall**:
+The mode of Learn in which the user answers Questions about the Cards they studied, to keep them in memory.
+_Avoid_: practice (that is building what a Card asks), game, quiz, flashcards, review
 
-**Route**:
-A trip the user asked to keep watching over time, with a Cap.
-_Avoid_: alert, tracker, leg
+**Question**:
+One thing to explain in one's own words about a Card, kept with its Model answer. A Card has several.
+_Avoid_: card (that is the concept), prompt, flashcard
 
-**Cap**:
-The highest flight price the user accepts on a Route or Query; a price at or below it raises a Notice. It never applies to a Trip cost.
-_Avoid_: limit, target, budget
+**Model answer**:
+The best short explanation of a Question, as a senior engineer would give it: correct, with its trade-offs, a concrete example and when not to use it. Written once and kept, so it is a stable thing to learn.
+_Avoid_: correct answer, solution, key
 
-**Reference**:
-A flight price read on a public page, with its source and date, which is not the current price.
-_Avoid_: price, quote, estimate
+**Attempt**:
+One answer of the user to one Question, typed or spoken, with its Score and the feedback on it.
+_Avoid_: review, try, submission
 
-**Flight**:
-One bookable option for a Query at its current price, with airline, times, duration and stops; it only exists once a live price Connection is on.
-_Avoid_: reference (that is a price read on a public page), ticket, fare
+**Score**:
+How right an Attempt is, from 0 to 100, judged against the Model answer.
+_Avoid_: grade, points, XP
 
-**Trip cost**:
-An estimate of what the whole trip costs for a given number of days at one destination: the flight, the stay and day-to-day spending, each part with its source.
-_Avoid_: budget, average cost, quote
+**Feedback**:
+What the user sees right after an Attempt: what was good, what was missing, what was wrong, what to change, a better version of their own answer, and a short explanation of what the Question is about.
+_Avoid_: correction (that is the page), review, comments
+
+**Correction**:
+A teaching page about the user's mistake on a Question, written in the manner of a Lesson, with examples and the answers that fit each situation. Suggested after a missed Attempt and written only when the user asks for it.
+_Avoid_: lesson (that is about a Card), explanation, fix
+
+**Variant**:
+A Question that asks about the same idea from another angle, added after the user gets right a Question they had missed.
+_Avoid_: retry, follow-up
+
+**Weak point**:
+A Question missed again and again, taken out of the queue and sent back to the Card's Lesson.
+_Avoid_: leech, failure
+
+**Mastered**:
+A Question the user keeps getting right at long intervals, so it comes back only rarely.
+_Avoid_: learned (that is a Card's mark), done
 
 ### Planning
 

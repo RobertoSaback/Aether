@@ -5,7 +5,7 @@ import { ink, onLook } from './look.js';
 import { createChat } from './chat.js';
 import { mount } from './router.js';
 import { createWeather, skyOf } from './weather.js';
-import { nearestCity } from './airports.js';
+import { nearestCity } from './cities.js';
 import { openPrefs } from './prefs.js';
 import { drawProposals } from './proposals.js';
 import { refreshMenu, conn } from './menu.js';

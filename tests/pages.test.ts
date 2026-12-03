@@ -44,10 +44,10 @@ describe('two languages', () => {
 describe('the pages hang together', () => {
   test('every menu item leads to a page, and no page is left out of the menu', () => {
     const items = [...src('assets/menu.js').matchAll(/\['([a-z./]+)', 'nav\.[a-z]+'/g)].map(m => m[1]);
-    expect(items).toEqual(['./', 'interviews', 'learn', 'planner', 'skills', 'travel']);
+    expect(items).toEqual(['./', 'interviews', 'learn', 'planner', 'skills']);
     for (const href of items) expect(existsSync(join(APP, 'screens', (href === './' ? 'home' : href) + '.html'))).toBe(true);
-    expect(screens.sort()).toEqual(['screens/home.html', 'screens/interviews.html', 'screens/learn.html', 'screens/planner.html', 'screens/skills.html', 'screens/travel.html']);
-    expect(readdirSync(APP).filter(n => n.endsWith('.html'))).toEqual(['index.html']);                // one page, not six
+    expect(screens.sort()).toEqual(['screens/home.html', 'screens/interviews.html', 'screens/learn.html', 'screens/planner.html', 'screens/skills.html']);
+    expect(readdirSync(APP).filter(n => n.endsWith('.html'))).toEqual(['index.html']);                // one page, not five
   });
   test('every file a page loads exists, and outside code comes pinned to a version', () => {
     for (const p of pages) {
@@ -59,11 +59,11 @@ describe('the pages hang together', () => {
       for (const m of code.matchAll(/https:\/\/cdn\.jsdelivr\.net\/npm\/([^/'"]+)/g)) expect(m[1]).toMatch(/@\d+\.\d+/);
     }
   });
-  test('the three screens with a chat share one implementation', () => {
+  test('the screens with a chat share one implementation', () => {
     // one panel in the page, none in the screens: it moves to the screen on show
     expect(src('index.html')).toMatch(/<section class="panel chat">[\s\S]*<div class="tools">[\s\S]*id="chat-model"[\s\S]*id="chat-clear"[\s\S]*id="msgs"[\s\S]*id="chat-form"/);
     for (const p of screens) expect(`${p}: ${src(p).includes('panel chat')}`).toBe(`${p}: false`);
-    for (const s of ['app.js', 'travel.js', 'planner.js']) {
+    for (const s of ['app.js', 'planner.js']) {
       expect(src('assets/' + s)).toContain("import { createChat } from './chat.js'");
       expect(src('assets/' + s)).toContain('chat.attach()');
       expect(src('assets/' + s)).not.toContain("'/api/chat'");
@@ -71,7 +71,7 @@ describe('the pages hang together', () => {
   });
   test('a screen is mounted by the router: it has a stage of its own and says what to do when shown', () => {
     const router = src('assets/router.js');
-    for (const [name, file] of [['home', 'app.js'], ['interviews', 'interviews.js'], ['travel', 'travel.js'], ['planner', 'planner.js'], ['skills', 'skills.js'], ['learn', 'learn.js']]) {
+    for (const [name, file] of [['home', 'app.js'], ['interviews', 'interviews.js'], ['planner', 'planner.js'], ['skills', 'skills.js'], ['learn', 'learn.js']]) {
       const code = src('assets/' + file);
       expect(router).toContain(`import('./${file}')`);
       expect(code).toContain(`mount('${name}')`);
@@ -92,14 +92,16 @@ describe('the pages hang together', () => {
     expect(src('screens/learn.html')).toMatch(/data-tab="video"/);                                  // the video has its tab
     expect(code).toMatch(/confirm\(t\(c\.video \? 'ln\.video\.confirm\.again' : 'ln\.video\.confirm'\)\)\) makeVideo\(/);   // a video costs: it starts only after a yes
   });
-  test('nothing in the app mentions the screen that was removed', () => {
+  test('nothing in the app mentions the screens that were removed', () => {
     for (const f of [...pages, ...scripts.map(s => 'assets/' + s), 'assets/i18n.js']) expect(`${f}: ${/opportunit|oportunidade/i.test(src(f))}`).toBe(`${f}: false`);
+    // chat.js still hides the marker older conversations kept from the Travel screen
+    for (const f of [...pages, ...scripts.filter(s => s !== 'chat.js').map(s => 'assets/' + s), 'assets/i18n.js']) expect(`${f}: ${/travel|viage|trv\./i.test(src(f))}`).toBe(`${f}: false`);
   });
 });
 
 describe('page code that is plain functions', () => {
   let board: any;
-  let md: (text: string, link?: (title: string) => string | null) => string, markers: (text: string) => [string, string[]], nextMode: (mode: string, press: string) => string, MODES: string[];
+  let md: (text: string, link?: (title: string) => string | null) => string, unmarked: (text: string) => string, nearestCity: (lat: number, lon: number) => string, nextMode: (mode: string, press: string) => string, MODES: string[];
   beforeAll(async () => {
     // the modules expect a browser; these three stand in for what they touch while loading
     const g = globalThis as any;
@@ -107,28 +109,16 @@ describe('page code that is plain functions', () => {
     g.localStorage ??= { getItem: () => null, setItem: () => {} };
     const real = g.fetch; g.fetch = async () => { throw new Error('no server in this test'); };
     ({ md } = await import('../app/assets/common.js') as any);
-    ({ markers, nextMode, MODES } = await import('../app/assets/chat.js') as any);
+    ({ unmarked, nextMode, MODES } = await import('../app/assets/chat.js') as any);
+    ({ nearestCity } = await import('../app/assets/cities.js') as any);
     board = await import('../app/assets/board.js') as any;
     g.fetch = real;
   });
 
-  test('an airport is found by its code, its city, its name or its country, the busiest first', async () => {
-    const { parse, find } = await import('../app/assets/airport-search.js') as any;
-    const rows = parse(await Bun.file(join(import.meta.dir, '../app/assets/airports.txt')).text());
-    expect(rows.length).toBeGreaterThan(5000);
-    expect(new Set(rows.map((r: any) => r.code)).size).toBe(rows.length);
-    const codes = (q: string, n = 6, names?: any) => find(rows, q, n, names).map((r: any) => r.code);
-    expect(rows.find((r: any) => r.code === 'CWB')).toMatchObject({ city: 'Curitiba', region: 'Paraná', cc: 'BR' });
-    expect(codes('cwb')).toEqual(['CWB']);
-    expect(codes('curitiba')[0]).toBe('CWB');
-    expect(codes('Sao Paulo').slice(0, 2).sort()).toEqual(['CGH', 'GRU']);          // no accent needed
-    expect(codes('guarulhos')).toContain('GRU');                                    // a word of the airport's name
-    expect(codes('heathrow')[0]).toBe('LHR');
-    expect(codes('gr')).toContain('GRU');                                           // a code being typed
-    expect(codes('brasil', 6, (cc: string) => (cc === 'BR' ? ['Brazil', 'Brasil'] : [cc])).length).toBe(6);
-    expect(codes('')).toEqual([]);
-    expect(codes('zzzzqq')).toEqual([]);
-    expect(parse('bad line\nXX|a|b|c|BR|1|2\nABC|Name|City|Region|BR|x|2\nABC|Name|City|Region|BR|1.5|2')).toHaveLength(1);
+  test('a place the browser detected is named by the city of the closest airport, when one is near', () => {
+    expect(nearestCity(-23.5, -46.6)).toBe('São Paulo');
+    expect(nearestCity(-12.9, -38.4)).toBe('Salvador');
+    expect(nearestCity(0, -30)).toBe('');                                            // the middle of the ocean
   });
   test('what the agent writes cannot inject markup into the page', () => {
     const html = md('<img src=x onerror=alert(1)> **bold** `<b>` [x](javascript:alert(1)) [ok](https://a.b/c?d="e")');
@@ -144,13 +134,10 @@ describe('page code that is plain functions', () => {
     expect(md('## Title\ntext')).toBe('<p class="h h2">Title</p><p>text</p>');
     expect(md('See [[Reading list]] and [[Folder/Gone|that one]].', t => (t === 'Reading list' ? 'Reading list.md' : null))).toBe('<p>See <mark data-go="Reading list.md">Reading list</mark> and <i>that one</i>.</p>');
   });
-  test('a travel marker is taken out of the reply and read into fields', () => {
-    const [rest, found] = markers('I will check that.\n@@travel: origin=GRU; destinations=LIS,OPO; depart=2027-03-10; cap=4500@@');
-    expect(rest.trim()).toBe('I will check that.');
-    expect(Object.fromEntries(new URLSearchParams(found[0]))).toEqual({ origin: 'GRU', destinations: 'LIS,OPO', depart: '2027-03-10', cap: '4500' });
-    expect(markers('No marker here, just an e-mail: a@@b.')).toEqual(['No marker here, just an e-mail: a@@b.', []]);
-    expect(markers('@@opportunities: react jobs@@')[1]).toEqual([]);
-    expect(markers('Done.\n@@said: Add milk to the list@@')).toEqual(['Done.\n', []]);                // the message in English is for the saved note          // the removed screen has no marker any more
+  test('the markers of a reply are never shown', () => {
+    expect(unmarked('Done.\n@@said: Add milk to the list@@')).toBe('Done.\n');                 // the message in English is for the saved note
+    expect(unmarked('I will check that.\n@@travel: origin=GRU; destinations=LIS@@').trim()).toBe('I will check that.');   // older conversations
+    expect(unmarked('No marker here, just an e-mail: a@@b.')).toBe('No marker here, just an e-mail: a@@b.');
   });
   test('the board: a card sits at the first step not done, and a drop marks the steps before it', () => {
     const steps = (done: number) => ['Applied', 'Screening', 'Technical'].map((name, i) => ({ name, done: i < done, when: '' }));

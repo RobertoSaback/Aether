@@ -8,7 +8,6 @@ import { VAULT, state } from './vault.ts';
 import { cards, section, writeCard, readDoc, writeDoc, one, fileName, metaStr } from './cards.ts';
 import { alone, jsonFromReply, openConversation, busy, writeIn } from './agent.ts';
 import { processes, dossierPrompt, agenda } from './career.ts';
-import { routes } from './travel.ts';
 import { language, t, Fail, say, type Lang } from './i18n.ts';
 import { commit, OUTSIDE } from './history.ts';
 
@@ -167,7 +166,7 @@ export async function decideProposal(id: string, action: string) {
 export async function notices() {
   const pending = (await proposals()).filter(p => p.state === 'pending').length;
   const last = (await log())[0];
-  return { travel: 0, openings: (await news()).length, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0) };
+  return { openings: (await news()).length, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0) };
 }
 
 /* ---------------- what each routine does ---------------- */
@@ -247,7 +246,7 @@ async function runResearch(lang: Lang, byHand = false): Promise<Out> {
 }
 
 async function runBrief(lang: Lang): Promise<Out> {
-  const [s, ag, rs, ps, fresh] = [await state(), await agenda(), await routes(), await processes(), await news()];
+  const [s, ag, ps, fresh] = [await state(), await agenda(), await processes(), await news()];
   const all = [...s.layers, ...s.base];
   const in7 = day(new Date(Date.now() + 7 * 864e5));
   const steps = ag.filter(x => x.day <= in7).map(x => `- ${x.company}: ${x.step} on ${x.when}${x.day < day() ? ' (the date has passed and the step is not marked done)' : ''}`);
@@ -272,9 +271,6 @@ ${important.join('\n') || '- none'}
 
 Projects:
 ${projects.join('\n') || '- none'}
-
-Tracked flight routes:
-${rs.filter(r => r.state === 'active').map(r => `- ${r.origin} → ${r.destination}, cap ${r.currency} ${r.cap}: ${r.source === 'waiting' ? 'waiting for a price source' : r.source}`).join('\n') || '- none'}
 
 ${(await forAgent()).ids.includes('google-calendar') ? 'Google Calendar is connected: read today\'s events and those of the next 2 days there, and mention the ones that matter. Say nothing about the calendar when it has nothing.' : 'There is no calendar connected: do not talk about meetings or appointments.'}
 

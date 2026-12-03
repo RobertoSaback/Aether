@@ -12,10 +12,9 @@ import { wake } from './common.js';
 const SCREENS = {
   home: { href: './', cls: '', css: ['chat'], load: () => import('./app.js') },
   interviews: { href: 'interviews', cls: '', css: ['interviews', 'flows'], load: () => import('./interviews.js') },
-  travel: { href: 'travel', cls: 'travel', css: ['map', 'travel', 'chat'], load: () => import('./travel.js') },
   planner: { href: 'planner', cls: 'planner', css: ['flows', 'planner', 'chat'], load: () => import('./planner.js') },
   skills: { href: 'skills', cls: '', css: ['interviews', 'flows'], load: () => import('./skills.js') },
-  learn: { href: 'learn', cls: 'learn', css: ['interviews', 'flows', 'learn'], load: () => import('./learn.js') },
+  learn: { href: 'learn', cls: 'learn', css: ['interviews', 'flows', 'learn', 'recall'], load: () => import('./learn.js') },
 };
 // "/planner" → "planner"; null when the address is not a screen
 export function screenOf(pathname) {
@@ -26,7 +25,7 @@ export function screenOf(pathname) {
 /* ---------------- stylesheets: all loaded once, only those of the screen on show switched on ---------------- */
 const SHEETS = {};
 let wanted = new Set();
-for (const name of ['interviews', 'flows', 'map', 'travel', 'planner', 'learn', 'chat']) {
+for (const name of ['interviews', 'flows', 'planner', 'learn', 'recall', 'chat']) {
   const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/assets/${name}.css` });
   const ready = new Promise(done => { link.onload = link.onerror = () => { if (link.sheet) link.sheet.disabled = !wanted.has(name); done(); }; });
   document.head.append(link);
@@ -51,7 +50,7 @@ async function stageOf(s, name) {
   applyStatic(s.stage);
 }
 
-// Shows the screen of an address ("planner", "interviews#Wise", "travel?origin=GRU&destinations=LIS").
+// Shows the screen of an address ("planner", "interviews#Wise", "learn").
 export async function go(to, { push = true } = {}) {
   const url = new URL(to, location.href), name = screenOf(url.pathname);
   if (!name) { location.href = url.href; return; }

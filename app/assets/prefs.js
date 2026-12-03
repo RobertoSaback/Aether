@@ -3,7 +3,7 @@ import { $, el, esc, api } from './common.js';
 import { t } from './i18n.js';
 
 export const loadPrefs = () => api('preferences');
-// opens the sheet for 'work' or 'travel'; onSave receives the new values
+// opens the sheet for 'work' or 'planner'; onSave receives the new values
 export async function openPrefs(section, onSave) {
   const { values, fields } = await loadPrefs();
   const back = el('div', 'sheet-back');

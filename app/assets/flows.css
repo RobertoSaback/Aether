@@ -1,4 +1,4 @@
-/* Shared by the Travel and Skills screens and the Routines sheet. Builds on the panels and buttons of interviews.css. */
+/* Shared by the Skills, Interviews, Planner and Learn screens and the Routines sheet. Builds on the panels and buttons of interviews.css. */
 .side-foot { left: 16px; bottom: 12px; font-family: var(--label); font-size: calc(7.5px + var(--ts)); letter-spacing: .14em; color: var(--text); cursor: pointer; transition: color .2s; }
 .side-foot:hover { color: var(--cream); }
 .form textarea { min-height: 54px; padding: 7px 9px; border: 1px solid var(--line-soft); border-radius: 4px; font-size: calc(12.5px + var(--ts2)); line-height: calc(17px + var(--ts2)); color: var(--cream); resize: none; box-sizing: border-box; width: 100%; }

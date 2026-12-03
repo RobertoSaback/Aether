@@ -3,18 +3,19 @@ import { watch } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, normalize, sep } from 'node:path';
 import { VAULT, state, createNote, split, titleOf } from './vault.ts';
-import { conversation, newConversation, ask, job, turns, jsonFromReply, MODELS } from './agent.ts';
+import { conversation, newConversation, ask, job, turns, series, judge, jsonFromReply, MODELS } from './agent.ts';
+import { recall, nextBatch, buildPrompt, checkPrompt, readDrafts, applyChecks, keepDrafts, question, judgePrompt, keepAttempt, contestable, keepContest, keepBlank, changeQuestion, forPage, WHO } from './recall.ts';
 import { makeVideo, cardFile } from './video.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
 import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed, postingAt } from './openings.ts';
 import { connections, refresh as refreshConnections } from './connections.ts';
 import { panel, changeRoutine, runRoutine, running, decideProposal, notices, schedule } from './routines.ts';
-import { queries, query, createQuery, queryPrompt, receiveQuery, costPrompt, receiveCost, queryContext, routes, createRoute, changeRoute, PRICE_SOURCE } from './travel.ts';
 import { processes, process_, createProcess, changeProcess, deleteProcess, processByLink, postingPrompt, processFromPosting, agenda, dossierPrompt, DEFAULT_STEPS, OUTCOMES, MODES } from './career.ts';
 import { planner, addTask, changeTask, addBlock, changeBlock, removeBlock, addFocus, addGoal, planPrompt, receivePlan, decidePlan, plannerContext } from './planner.ts';
 import { weather } from './weather.ts';
 import { language, setLanguage, say, Fail } from './i18n.ts';
+import { one } from './cards.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
 import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
@@ -86,7 +87,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   if (path === '/api/chat' && method === 'POST') {
     const d = await body();
     if (!String(d.text ?? '').trim()) throw new Fail('error.empty_message');
-    const context = d.travel?.query ? await queryContext(String(d.travel.query), String(d.travel.destination ?? '').slice(0, 40)) : d.planner ? await plannerContext(d.planner.day) : '';
+    const context = d.planner ? await plannerContext(d.planner.day) : '';
     return ndjson(ask(String(d.text).slice(0, 8000), String(d.model ?? ''), req.signal, context));
   }
 
@@ -186,26 +187,47 @@ async function api(req: Request, url: URL): Promise<Response> {
     }
   }
 
+  // Recall (docs/adr/0026): the Questions are written in batches by two read-only runs, one writing and one checking;
+  // each Attempt is judged by a run with no tool, in a lane of its own, and the server computes the Score and the schedule.
+  if (path === '/api/learn/recall' && method === 'GET') return json(await recall(url.searchParams.get('track') || ''));
+  if (path === '/api/learn/recall/build' && method === 'POST') {
+    const only = String((await body()).track ?? ''), batch = await nextBatch(only);
+    if (!batch.length) throw new Fail('error.recall_nothing');
+    return ndjson(series(req.signal, { kind: 'questions', about: batch[0].t.title }, async (ask, send) => {
+      send({ type: 'phase', key: 'write', n: 1, of: 2, cards: batch.length });
+      const drafts = readDrafts(jsonFromReply(await ask(buildPrompt(batch), WHO.write)), new Set(batch.map(b => b.c.id)));
+      if (!drafts.length) throw new Fail('error.recall_none');
+      send({ type: 'phase', key: 'check', n: 2, of: 2, cards: batch.length });
+      const checked = applyChecks(drafts, jsonFromReply(await ask(checkPrompt(drafts), WHO.check)));
+      const added = await keepDrafts(checked, new Map(batch.map(b => [b.c.id, b.t.id])));
+      return { added, left: (await recall(only)).pending.length };
+    }));
+  }
+  if ((m = path.match(/^\/api\/learn\/recall\/([^/]+)\/(q-[a-z0-9]+)(?:\/(attempt|contest))?$/))) {
+    const tid = id(m[1]), qid = m[2];
+    if (!m[3] && method === 'GET') { const q = await question(tid, qid); return q ? json(forPage(q)) : missing('error.question_missing'); }
+    if (!m[3] && method === 'PATCH') return json(forPage(await changeQuestion(tid, qid, await body())));
+    if (m[3] === 'attempt' && method === 'POST') {
+      const d = await body();
+      if (d.blank) return json(await keepBlank(tid, qid));
+      const answer = String(d.answer ?? '').replace(/\r/g, '').trim().slice(0, 4000);
+      if (!answer) throw new Fail('error.empty_answer');
+      const q = await question(tid, qid);
+      if (!q) return missing('error.question_missing');
+      if (q.state === 'reported') throw new Fail('error.question_reported');
+      return ndjson(judge(judgePrompt(q, answer), req.signal, { kind: 'grade', model: WHO.judge, after: async r => keepAttempt(tid, qid, answer, jsonFromReply(r)) }));
+    }
+    if (m[3] === 'contest' && method === 'POST') {
+      const reason = one((await body()).reason).slice(0, 600);
+      if (!reason) throw new Fail('error.contest_reason');
+      const { q, answer, previous } = await contestable(tid, qid);
+      return ndjson(judge(judgePrompt(q, answer, { previous, reason }), req.signal, { kind: 'grade', model: WHO.judge, after: async r => keepContest(tid, qid, jsonFromReply(r)) }));
+    }
+  }
+
   // preferences
   if (path === '/api/preferences' && method === 'GET') return json({ values: await preferences(), fields: FIELDS });
   if (path === '/api/preferences' && method === 'PUT') return json({ values: await savePreferences(await body()), fields: FIELDS });
-
-  // travel
-  if (path === '/api/travel' && method === 'GET') return json({ queries: await queries(lang), routes: await routes(lang), priceSource: PRICE_SOURCE });
-  if (path === '/api/travel/queries' && method === 'POST') return json(await createQuery(await body(), lang), 201);
-  if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/run$/)) && method === 'POST') {
-    const qid = id(m[1]), q = await query(qid, lang);
-    return q ? ndjson(job(l => queryPrompt(q, l), req.signal, { readOnly: true, kind: 'travel', about: `${q.origin} to ${q.destinations.join(', ')}`, after: async r => receiveQuery(qid, jsonFromReply(r)) })) : missing('error.query_missing');
-  }
-  if ((m = path.match(/^\/api\/travel\/queries\/([^/]+)\/cost$/)) && method === 'POST') {
-    const qid = id(m[1]), q = await query(qid, lang), d = await body();
-    const destination = q?.destinations.find(x => x === String(d.destination ?? ''));
-    if (!q) return missing('error.query_missing');
-    if (!destination) throw new Fail('error.destination_missing');
-    return ndjson(job(l => costPrompt(q, destination, l), req.signal, { readOnly: true, kind: 'cost', about: destination, after: async r => receiveCost(qid, destination, jsonFromReply(r)) }));
-  }
-  if (path === '/api/travel/routes' && method === 'POST') return json(await createRoute(await body(), lang), 201);
-  if ((m = path.match(/^\/api\/travel\/routes\/([^/]+)$/)) && method === 'PATCH') return json(await changeRoute(id(m[1]), await body(), lang));
 
   // planner
   if (path === '/api/planner' && method === 'GET') return json(await planner(url.searchParams.get('day')));
@@ -246,7 +268,7 @@ async function api(req: Request, url: URL): Promise<Response> {
   return missing('error.not_found');
 }
 
-const SCREENS = new Set(['/', '/interviews', '/travel', '/planner', '/skills', '/learn']);
+const SCREENS = new Set(['/', '/interviews', '/planner', '/skills', '/learn']);
 Bun.serve({
   hostname: '127.0.0.1',
   port: PORT,
@@ -258,8 +280,9 @@ Bun.serve({
       try { return await watching(() => api(req, url)); }
       catch (e: any) { return json({ error: say(await language().catch(() => 'en' as const), e) }, e instanceof Changed ? 409 : e instanceof Fail && e.key === 'error.json' && !isJson(req) ? 415 : 400); }
     }
-    // Routines now live inside the Planner; the Opportunities screen is gone (docs/adr/0011)
+    // Routines now live inside the Planner; the Opportunities and Travel screens are gone (docs/adr/0011, 0025)
     if (/^\/opportunities(\.html)?$/.test(url.pathname)) return Response.redirect('/interviews', 302);
+    if (/^\/travel(\.html)?$/.test(url.pathname)) return Response.redirect('/', 302);
     if (/^\/routines(\.html)?$/.test(url.pathname)) return Response.redirect('/planner?routines=1', 302);
     // one page for every screen: the router in the page (app/assets/router.js) shows the one the address asks for
     if (SCREENS.has(url.pathname)) return new Response(Bun.file(join(APP, 'index.html')), { headers: { 'cache-control': 'no-cache' } });

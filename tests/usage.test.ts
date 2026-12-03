@@ -12,10 +12,10 @@ beforeEach(() => { vault({}); agent(); });
 describe('the usage note', () => {
   test('a chat, a job and a routine each leave a line with the kind, the mode, the model, the time and the cost', async () => {
     await events(ask('hello', 'opus', never));
-    await events(job('check prices', never, { readOnly: true, kind: 'travel' }));
+    await events(job('read a posting', never, { readOnly: true, kind: 'posting' }));
     await alone('refresh', { kind: 'dossier' });
     const list = await jobs();
-    expect(list.map(j => [j.kind, j.mode, j.model, j.result])).toEqual([['chat', 'chat', 'opus', 'ok'], ['travel', 'read-only', 'sonnet', 'ok'], ['dossier', 'unattended', 'sonnet', 'ok']]);
+    expect(list.map(j => [j.kind, j.mode, j.model, j.result])).toEqual([['chat', 'chat', 'opus', 'ok'], ['posting', 'read-only', 'sonnet', 'ok'], ['dossier', 'unattended', 'sonnet', 'ok']]);
     for (const j of list) { expect(j.cost).toBeCloseTo(0.0123, 4); expect(j.seconds).toBeGreaterThanOrEqual(0); expect(j.when).toMatch(/^\d{4}-\d\d-\d\d \d\d:\d\d$/); }
   });
   test('a run that failed is on record as an error', async () => {

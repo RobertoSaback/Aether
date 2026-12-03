@@ -6,6 +6,13 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Recall, in Learn.** RECALL on the board turns the screen into questions about the cards you learned: two per card
+  (explain, apply), written by the agent and checked by a second model, each with a model answer and weighted key
+  points. You answer in your own words and get a score from 0 to 100, what was good, missing and wrong, what to
+  change, your answer improved and the model answer; the question comes back after an interval that grows with each
+  right answer. "I do not know", contesting a score once and reporting a wrong model answer are there too. The judge
+  runs with no tool beside whatever else the agent is doing
+  ([ADR 0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md)).
 - **The VIDEO tab of a Card makes the video.** With the `video-lesson` skill installed and set up, MAKE THE VIDEO
   has the Agent write the script, the scene and the page while this machine records the narration and renders the
   film; the window shows the step it is on and then the video page, with chapters, concepts and questions. A making
@@ -85,7 +92,7 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Changed
 
-- The menu order is Home, Interviews, Learn, Planner, Skills, Travel.
+- The menu order is Home, Interviews, Learn, Planner, Skills.
 - A new process has six steps, starting with "Applied". The steps of the open process are a list; the prism of steps
   left this screen.
 - One run of the openings routine judges everything that waits, a batch of 250 at a time.
@@ -97,6 +104,14 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
   ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)).
 - **A scheduled routine that fails is tried again**, after 5 and then 15 minutes, before giving up for the day. The
   routines after it do not wait.
+
+### Removed
+
+- **The Travel screen.** Flight queries, tracked routes and the trip cost are gone, with their routes in the API, the
+  airport search and the map; the morning brief no longer lists routes, and SerpApi and Numbeo leave the Connections.
+  `Travel/` notes and the Travel section of the Preferences stay in the vault untouched, and `/travel` opens Home. The
+  agent still looks up flights when asked in the chat
+  ([ADR 0025](docs/adr/0025-travel-screen-removed.md)).
 
 ### Fixed
 

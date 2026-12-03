@@ -22,7 +22,7 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | `GET /api/note?id=` | `{ id, title, text }`: one note, without its front matter, for reading on the home screen. `404` for anything that is not a Markdown file inside the vault, or that sits in a hidden folder |
 | `GET /api/search?q=&limit=` | `{ results: [{ id, title, snippet }] }`, best match first. Any word of `q` is enough; accents and capitals do not matter and a word matches by its start. `limit` is 1 to 50, default 8 |
 | `GET /api/events` | Server-sent events; `changed` fires when a file in the vault changes |
-| `GET /api/notices` | `{ travel, openings, proposals, routines }` (counts for the menu dots; `openings` counts the ones worth a look that arrived since the list was last opened) |
+| `GET /api/notices` | `{ openings, proposals, routines }` (counts for the menu dots; `openings` counts the ones worth a look that arrived since the list was last opened) |
 | `GET /api/settings`, `PUT /api/settings` | `{ lang }`, `en` or `pt` |
 
 - **Note**: `{ id, title, summary, modified, tags, type, priority, pinned, tasks: [done, total], links, bytes }`. `id` is the path relative to the vault. `priority` is `high`, `medium` or `""`.
@@ -36,13 +36,10 @@ Long agent jobs answer with **NDJSON** (`application/x-ndjson`), one event per l
 | --- | --- |
 | `GET /api/conversation` | `{ messages: [{ who: "me" \| "ai", time, text }], model, models, busy }` |
 | `POST /api/conversation/new` | Starts a new conversation; the previous one stays in the vault |
-| `POST /api/chat` | `{ text, model, travel?, planner? }` → NDJSON. `travel: { query, destination }` is sent by the Travel screen and `planner: { day }` by the Planner: the agent receives that Query, or that day with its Tasks, Blocks, Plan and Goals, as context, and the Conversation keeps only what the user wrote |
+| `POST /api/chat` | `{ text, model, planner? }` → NDJSON. `planner: { day }` is sent by the Planner: the agent receives that day with its Tasks, Blocks, Plan and Goals, as context, and the Conversation keeps only what the user wrote |
 
-The agent may end a reply with a marker that the page turns into a button:
-
-```
-@@travel: origin=GRU; destinations=LIS,OPO; depart=2027-03-10; return=2027-03-24; passengers=1; cap=4500@@
-```
+A reply may carry a marker the page never shows: `@@said: …@@`, the user's message put into English for the saved
+Conversation. An `@@travel: …@@` marker from a conversation kept before the Travel screen was removed is hidden too.
 
 ## Interviews
 
@@ -80,9 +77,9 @@ Reading the boards and judging what is new is the `openings` Routine: `POST /api
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/learn` | `{ tracks, jobs, skills: { lesson, video, videoSetup }, models }`; a job is an open Process, `{ id, company, role, link, track }` with the id of its track or `null`; a track is `{ id, title, source, kind, summary, created, process, shown, sections: [{ name, cards }], done, total }`, a card `{ id, title, about, practice, link, done, stored, lesson, video }` where `lesson` is when its file was written, or `null` |
+| `GET /api/learn` | `{ tracks, jobs, skills: { lesson, video, videoSetup }, models }`; a job is an open Process, `{ id, company, role, link, track }` with the id of its track or `null`; a track is `{ id, title, source, kind, summary, created, process, shown, recall, sections: [{ name, cards }], done, total }`, a card `{ id, title, about, practice, link, done, stored, lesson, video }` where `lesson` is when its file was written, or `null` |
 | `POST /api/learn/tracks` | `{ source }`: a link, a topic or the pasted text of a posting → the new track, with no cards. `{ process }`: the track of that Process, made when there is none and switched on |
-| `PATCH /api/learn/tracks/:id` | One change, `{ op, … }` → the track. `track` (`title`, `summary`, `shown`), `section.add` (`name`, `to`), `section.change` (`section`, `name`), `section.move` (`section`, `to`), `section.remove` (`section`), `card.add` (`section`, `title`, `about`, `practice`, `link`, `to`), `card.change` (`card`, any field, `done`), `card.move` (`card`, `section`, `to`), `card.remove` (`card`) `card.change` also takes `stored`; `card.send` (`card`, `track`, `section?`, `to?`) moves a Card to another Track with its Lesson |
+| `PATCH /api/learn/tracks/:id` | One change, `{ op, … }` → the track. `track` (`title`, `summary`, `shown`, `recall`), `section.add` (`name`, `to`), `section.change` (`section`, `name`), `section.move` (`section`, `to`), `section.remove` (`section`), `card.add` (`section`, `title`, `about`, `practice`, `link`, `to`), `card.change` (`card`, any field, `done`), `card.move` (`card`, `section`, `to`), `card.remove` (`card`) `card.change` also takes `stored`; `card.send` (`card`, `track`, `section?`, `to?`) moves a Card to another Track with its Lesson |
 | `DELETE /api/learn/tracks/:id` | Moves the track to `Learn/.trash` → `{ tracks }` |
 | `POST /api/learn/tracks/:id/breakdown` | `{ source? }` → the agent's stream; read-only. `done` carries `added`. With `source`, that material is added to the track |
 | `POST /api/learn/tracks/:id/cards/:card/lesson` | `{ model? }` → the agent's stream; the agent writes `Learn/<id>/lessons/<card>/lesson.html` and nothing else |
@@ -90,30 +87,29 @@ Reading the boards and judging what is new is the `openings` Routine: `POST /api
 | `POST /api/learn/tracks/:id/cards/:card/video` | `{ model?, fresh? }` → the agent's stream, with `{ type: "phase", key, n, of }` at each of six steps (`script`, `voice`, `scene`, `review`, `render`, `page`); `fresh` starts over, otherwise it goes on from the files already made |
 | `GET /api/learn/tracks/:id/cards/:card/<file>` | `lesson.html`, `video.html`, `video.mp4` or `poster.jpg` of the Card's folder; the pages with the `sandbox` policy, the film by `Range`; 404 for any other name |
 
+### Recall
+
+A mode of Learn ([ADR 0026](adr/0026-recall-agents-build-and-judge-the-server-schedules.md)). A Card is in Recall when it
+is ticked as learned, or when its track has `recall` on.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/learn/recall?track=` | One track, or every track switched on: `{ today, queue, weak, reported, pending, stats, tracks }`. `queue` is the session of today, in order: the due Questions, the longest overdue first, then up to 5 new, at most 20. A line is `{ id, track, trackTitle, card, cardTitle, kind, question, state, due, reps, lapses }`, without the Model answer. `pending` lists the Cards in Recall with no Question yet, `{ track, card, title }`. `stats` is `{ streak, retention, reviewed, mastered, total, tracks: [{ id, title, average, count }] }`; `retention` is `null` before any spaced answer |
+| `POST /api/learn/recall/build` | `{ track? }` → the agent's stream, read-only, for up to 6 Cards of one track: `{ type: "phase", key: "write" \| "check", n, of, cards }`, then `done` with `{ added, left }` |
+| `GET /api/learn/recall/:track/:id` | The Question with its Model answer, Key points, last Feedback and the Scores of its Attempts |
+| `PATCH /api/learn/recall/:track/:id` | `{ report: true }` takes it out of the queue; `{ model }` replaces the Model answer and brings a reported Question back; `{ restore: true }` brings it back as it is |
+| `POST /api/learn/recall/:track/:id/attempt` | `{ answer }` → the judge's stream (no tool; refused while another judge runs). `done` carries the outcome: `{ question, score, feedback, model, points, mistakes, plan: { state, interval, due, lapses }, contested }`. `{ blank: true }` answers at once, with no judge, a Score of 0 |
+| `POST /api/learn/recall/:track/:id/contest` | `{ reason }` → the judge's stream once more for the last Attempt; the outcome replaces it. A second contest is refused |
+
+**Feedback**: `{ score, points: [{ got, note }], wrong, good, missing, change, better, about }`; `points` follows the
+Key points of the Question in order, `got` from 0 to the point's weight. The server adds the Score up: the sum of
+`got`, minus 5 to 15 for each wrong statement (40 at most), between 0 and 100.
+
 ## Preferences
 
-`GET /api/preferences`, `PUT /api/preferences` → `{ values: { work, travel, planner }, fields: { work: [...keys], travel: [...keys], planner: [...keys] } }`.
+`GET /api/preferences`, `PUT /api/preferences` → `{ values: { work, planner }, fields: { work: [...keys], planner: [...keys] } }`. A `##` section of the note that is neither of these is kept as it is on save.
 
 - `work` keys: `skills`, `seniority`, `kind`, `min_hourly`, `min_monthly`, `currency`, `mode`, `countries`, `languages`, `avoid`.
-- `travel` keys: `origin`, `passengers`, `baggage`, `max_stops`, `currency`, `avoid_airlines`, `stay_type`, `spending_level`.
-
-## Travel
-
-| Route | Purpose |
-| --- | --- |
-| `GET /api/travel` | `{ queries, routes, priceSource }` |
-| `POST /api/travel/queries` | `{ origin, destinations, depart, return, flexible, passengers, baggage, stops, cap, currency }` → Query |
-| `POST /api/travel/queries/:id/run` | NDJSON, read-only agent; `done` carries `{ references }`. Also fills `places` and the Trip cost parts of the cheapest destination |
-| `POST /api/travel/queries/:id/cost` | `{ destination }` → NDJSON, read-only agent that researches the stay and the day to day of that destination; `done` carries `{ parts }` |
-| `POST /api/travel/routes` | `{ origin, destination, depart, return, flexible, cap, currency }` → Route[] |
-| `PATCH /api/travel/routes/:id` | `{ state, cap }` → Route[] |
-
-**Query**: the request fields plus `{ id, created, ranAt, mode: "reference", links: [{ destination, link }], references, overview, costs, places }`.
-**Reference**: `{ destination, price, currency, trip, when, airline, stops, source, link, seenOn }`.
-**Overview**: `{ destination, range, low, high, currency, season, note, source, link }`. `low` and `high` are 0 when no source gives a range.
-**CostPart** (one researched part of a Trip cost, [ADR 0008](adr/0008-trip-cost-in-parts-each-with-its-own-source.md)): `{ destination, part, amount, currency, basis, mode, source, link, seenOn }`. `part`: `stay` (amount per night) or `daily` (amount per person per day). `mode`: `reference` until a live Connection exists. The flight part is the selected Reference; the page adds the three and never converts currencies.
-**Place**: `{ code, city, lat, lon }` for the origin and each destination, used by the map.
-**Route**: `{ id, origin, destination, depart, return, flexible, cap, currency, state, source, created, lastPrice, lastNotice, link }`. `state`: `active` or `paused`. `source`: `waiting` until a price source is connected.
 
 ## Planner
 
@@ -168,5 +164,5 @@ The Routines have no screen of their own any more: `/routines` redirects to `/pl
 | `PUT /api/skills/:id` | `{ description, verbs, connections, instructions }` |
 
 **Skill**: `{ id, name, description, verbs, connections, instructions, uses, lastUse, notes }`.
-**Connection**: `{ id, state }` with ids `google-calendar`, `gmail`, `serpapi`, `numbeo`, `firecrawl`; `state` is `off` for all of them today.
+**Connection**: `{ id, state }` with ids `google-calendar`, `gmail`, `firecrawl`; `state` is `off` for all of them today.
 **Use**: `{ when, skill, notes }`.

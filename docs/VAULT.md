@@ -10,7 +10,7 @@ user and the agent write.
 <vault>/
 ├── Aether/                      owned by the agent
 │   ├── Settings.md              - language: en | pt
-│   ├── Preferences.md           ## Work, ## Travel, ## Planner
+│   ├── Preferences.md           ## Work, ## Planner
 │   ├── Planner/                 YYYY-MM-DD.md per day, YYYY-Www.md per week
 │   ├── Conversations/           one note per day (never shown as a layer)
 │   ├── Skills/                  one skill per file, plus Uses.md
@@ -20,9 +20,6 @@ user and the agent write.
 ├── Interviews/
 │   └── <Company - Role>/        Process.md, Dossier.md
 ├── Openings/                    Watches.md, Resume.md, one <Company>.md per Watch, Research/<Company>.md
-├── Travel/
-│   ├── Routes.md
-│   └── Queries/                 one query per file
 ├── Projects/                    notes with type: project
 └── …                            everything else belongs to the user
 ```
@@ -30,7 +27,7 @@ user and the agent write.
 ## Learn
 
 `Learn/<track>/Track.md` is one study Track. The header holds `type: track`, `source` (the link or the topic),
-`created`, `process` (the folder of the Process it was started from, when there is one) and `shown: no` while its switch is off. The first heading is its title and the line under it its summary. Each `## Section` holds Cards:
+`created`, `process` (the folder of the Process it was started from, when there is one), `shown: no` while its switch is off and `recall: all` when every Card of it is in Recall. The first heading is its title and the line under it its summary. Each `## Section` holds Cards:
 `### Concept` followed by `- id`, `- about`, `- practice`, `- link` (optional), `- done: yes | no` and `- stored: yes` while the Card is put away. A Card written
 by hand needs only its heading: the id comes from the title until the server next writes the note.
 
@@ -39,6 +36,17 @@ the Lesson of a Card, written by the agent; it is not a Note and is not committe
 screen deletes. Nothing under `Learn/` is a layer, and its checkboxes are not Tasks.
 A video leaves its own files in the same folder: `video.mp4`, `poster.jpg`, `video.html`, and what they were made
 from (`script.json`, `scenes.tsx`, `page.json`, `audio.mp3`, `words.json`, `anchors.json`).
+
+`Learn/<track>/recall/<id>.md` is one Recall Question ([ADR 0026](adr/0026-recall-agents-build-and-judge-the-server-schedules.md)).
+The header holds `type: question`, `card` (the id of its Card), `kind` (`explain`, `apply` or `variant`), where it
+stands in the schedule (`state`: `new`, `learning`, `review`, `weak` or `reported`; `due`, `interval` in days, `ease`,
+`reps`, `lapses`), `last` (the last Score) and `created`. The heading is the Question. Then `## Model answer` (free
+text, which the user may edit), `## Key points` (lines `- 40 · the point`, weights adding up to 100), `## Common
+mistakes`, `## Attempts` (one card per Attempt, titled with its time: `score`, `prior` (where the Question stood
+before it), `contested: yes` when judged again, `answer` in English) and `## Last feedback` (`score`, `point N:
+got/weight · note`, `good`, `missing`, `change`, `about`, `better`, `wrong`). The Questions of a Card follow it to
+another track and go to `Learn/.trash` with it. Writing an Attempt is a change made on a screen: it is committed with
+the next job's "changes outside the agent", never as a job of its own.
 
 ## What the user can mark on any note
 
@@ -57,8 +65,8 @@ The title is the front-matter `title`, else the first `# heading`, else the file
 
 The 30 most recently modified notes, except: `Aether/Conversations/`, `Aether/Skills/`, `Aether/Proposals/`,
 `Aether/Planner/`,
-`Aether/Preferences.md`, `Aether/Settings.md`, `Aether/Routines/Routines.md`, `Aether/Routines/Log.md`, `Opportunities/` (left by a screen that was removed),
-`Openings/` and `Travel/`. Hidden folders (`.obsidian`, `.trash`) are ignored.
+`Aether/Preferences.md`, `Aether/Settings.md`, `Aether/Routines/Routines.md`, `Aether/Routines/Log.md`, `Opportunities/` and `Travel/` (left by screens that were removed)
+and `Openings/`. Hidden folders (`.obsidian`, `.trash`) are ignored.
 
 ## Tasks and the Planner
 
@@ -102,9 +110,7 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | `Openings/Research/<Company>.md` | `type: research`, `company`, `tags: [career]` | `# Research <Company>` and what the Agent found, in `##` sections. Written by the server from the Agent's reply |
 | `Openings/<Company>.md` | `type: openings`, `company` | `## Openings`: one card per posting on the board, titled with the role: `id`, `location`, `team`, `remote` (`yes`/`no`), `link`, `posted`, `salary` (when the board publishes it), `seen`, `fit` (`high`/`medium`/`low`, empty until judged), `why`, `state` (`new`/`dismissed`/`applied`), `process`. Rewritten at each reading of the board: a posting that left it goes, unless the user applied |
 | `Openings/Resume.md` | `tags: [career]` | `# Résumé` and the text of the résumé the Fit is judged against. Written when a file is dropped on the Interviews screen (a PDF goes through `pdftotext`), or by hand |
-| `Travel/Queries/<id>.md` | `type: query`, `origin`, `destinations`, `depart`, `return`, `flexible`, `passengers`, `baggage`, `stops`, `cap`, `currency`, `mode`, `created`, `ran` | `## Links`, `## Overview`: `range`, `low`, `high`, `currency`, `season`, `note`, `source`, `link`. `## References`: `destination`, `price`, `currency`, `trip`, `when`, `airline`, `stops`, `source`, `link`, `seen on`. `## Trip cost`: `destination`, `part` (`stay`/`daily`), `amount`, `currency`, `basis`, `mode`, `source`, `link`, `seen on`. `## Places`: `city`, `lat`, `lon` |
-| `Travel/Routes.md` | | `## Routes`: `id`, `origin`, `destination`, `depart`, `return`, `flexible`, `cap`, `currency`, `state`, `source`, `last price`, `last notice`, `created` |
-| `Aether/Preferences.md` | | `## Work`, `## Travel` and `## Planner`: one `- key: value` line per key listed in [API.md](API.md) |
+| `Aether/Preferences.md` | | `## Work` and `## Planner`: one `- key: value` line per key listed in [API.md](API.md). Any other `##` section (`## Travel` in an older vault) is kept as it is |
 | `Aether/Routines/Routines.md` | | `## Routines`: `id`, `enabled` (`yes`/`no`), `time`, `every` (days between runs), `last run` |
 | `Aether/Routines/Log.md` | | `## Runs`: `routine`, `start`, `duration`, `cost`, `result`, `summary`, `note` |
 | `Aether/Proposals/<id>.md` | `type: proposal`, `target`, `state`, `origin`, `created` | `# Proposal: title`, `## Reason`, `## Append to the end of the note` |
@@ -123,7 +129,7 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | 2026-11-25 09:14 | chat | chat | opus | 18.7 | 0.0630 | ok |
 ```
 
-`kind` is `chat`, `dossier`, `travel`, `cost`, `plan`, `brief`, `calendar` or `openings`. `mode` is the permission mode. `result` is
+`kind` is `chat`, `dossier`, `plan`, `brief`, `calendar`, `openings`, `research`, `posting`, `breakdown`, `lesson`, `video`, `questions` or `grade` (`travel` and `cost` in older notes). `mode` is the permission mode (`judge` for a Recall score). `result` is
 `ok`, `error` or `stopped`. The cost is what the CLI reports: the USD-equivalent of subscription usage, not a charge.
 `bun scripts/usage.ts` sums the table up.
 

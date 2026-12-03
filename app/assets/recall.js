@@ -1,0 +1,280 @@
+// Aether — Recall, a mode of the Learn screen: Questions about the Cards the user studied, answered in their own words,
+// judged against a Model answer and brought back at growing intervals (docs/adr/0026). The server writes the Questions
+// (with the agent), judges each Attempt (with the agent, in a lane of its own) and keeps the schedule; this module
+// shows one Question at a time, the Score and the Feedback after it, the queue of the session and the scoreboard.
+import { esc, api, readStream } from './common.js';
+import { t, tn, cost } from './i18n.js';
+
+let stage = null, hooks = {};
+const $ = s => stage.querySelector(s);
+const enc = encodeURIComponent;
+const AGAIN = 50, PASS = 70;
+
+// the session: the Questions of today in order, where it is, and how each went
+let R = null;     // { track, data, order, at, results, phase, line, out, err, build, contesting, fixing }
+
+export function initRecall(root, o) {
+  stage = root; hooks = o;
+  $('#r-back').addEventListener('click', close);
+  $('#r-all').addEventListener('click', toggleAll);
+  $('#recall').addEventListener('click', onClick);
+  $('#recall').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'r-answer') { e.preventDefault(); send(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'r-reason') { e.preventDefault(); contest(); }
+  });
+}
+export const recalling = () => !!R;
+
+// Opens Recall on one Track, or on every Track switched on (track: null).
+export async function openRecall(track) {
+  R = { track: track || '', data: null, lines: new Map(), order: [], at: 0, results: [], tries: {}, phase: 'loading', line: null, out: null, err: '', build: null, contesting: false, fixing: null };
+  stage.classList.add('recalling');
+  draw();
+  await load();
+}
+function close() {
+  if (R && (R.phase === 'judging' || R.phase === 'building') && !confirm(t('rc.leave.busy'))) return;
+  R = null; stage.classList.remove('recalling');
+  draw();
+  hooks.onClose?.();
+}
+
+async function load(keepSession = false) {
+  try {
+    R.data = await api('learn/recall' + (R.track ? '?track=' + enc(R.track) : ''));
+    for (const q of R.data.queue) R.lines.set(q.id, q);       // a Question answered today leaves the queue; the session keeps it
+    R.err = '';
+    if (!keepSession) {
+      R.order = R.data.queue.map(q => q.id); R.at = 0; R.results = []; R.tries = {};
+      R.phase = R.order.length ? 'ask' : R.data.pending.length ? 'build' : 'empty';
+    }
+  } catch (e) { R.err = e.message; R.phase = 'error'; }
+  draw();
+}
+const lineOf = id => R.lines.get(id) || null;
+
+/* ---------------- writing the Questions of the Cards that have none ---------------- */
+async function build() {
+  if (!R || R.phase === 'building') return;
+  R.phase = 'building'; R.build = { key: 'write', cards: 0 }; R.err = ''; draw();
+  let added = 0, error = '', spent = 0;
+  try {
+    const r = await fetch('/api/learn/recall/build', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ track: R.track }) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    await readStream(r, ev => {
+      if (ev.type === 'phase') { R.build = { key: ev.key, cards: ev.cards }; draw(); }
+      else if (ev.type === 'error') error = ev.text;
+      else if (ev.type === 'done') { added = ev.added || 0; spent = ev.cost || 0; }
+    });
+  } catch (e) { error = e.message || t('err.server'); }
+  if (!R) return;
+  R.built = error ? { error } : { added, cost: spent };
+  await load();
+  hooks.onChange?.();
+}
+
+/* ---------------- one Attempt ---------------- */
+async function send() {
+  const box = $('#r-answer'), answer = box?.value.trim();
+  if (!R || R.phase !== 'ask' || !answer) { box?.focus(); return; }
+  R.answer = answer; R.phase = 'judging'; R.err = ''; draw();
+  const out = await judged(`learn/recall/${enc(R.line.track)}/${enc(R.line.id)}/attempt`, { answer });
+  if (!R) return;
+  if (out.error) { R.phase = 'ask'; R.err = out.error; draw(); $('#r-answer').value = answer; return; }
+  flip(out);
+}
+async function blank() {
+  if (!R || R.phase !== 'ask') return;
+  R.answer = ''; R.phase = 'judging'; draw();
+  try { flip(await api(`learn/recall/${enc(R.line.track)}/${enc(R.line.id)}/attempt`, 'POST', { blank: true })); }
+  catch (e) { R.phase = 'ask'; R.err = e.message; draw(); }
+}
+// a judged Attempt arrives as a stream: its last event carries the outcome
+async function judged(path, body) {
+  let out = null, error = '';
+  try {
+    const r = await fetch('/api/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    await readStream(r, ev => { if (ev.type === 'error') error = ev.text; else if (ev.type === 'done') out = ev; });
+  } catch (e) { error = e.message || t('err.server'); }
+  return error || !out ? { error: error || t('err.server') } : out;
+}
+function flip(out) {
+  R.out = out; R.phase = 'flipped'; R.contesting = false;
+  R.results.push({ id: R.line.id, score: out.score, at: R.at });
+  // missed badly: it comes back at the end of this session, once
+  const n = (R.tries[R.line.id] || 0) + 1; R.tries[R.line.id] = n;
+  if (out.score < AGAIN && n < 2) R.order.push(R.line.id);
+  draw();
+  $('#r-next')?.focus();
+}
+function nextQuestion() {
+  if (!R) return;
+  R.at++; R.out = null; R.err = ''; R.answer = '';
+  R.phase = R.at < R.order.length ? 'ask' : 'done';
+  if (R.phase === 'done') load(true);      // the scoreboard, with today's answers in it
+  draw();
+}
+async function contest() {
+  const reason = $('#r-reason')?.value.trim();
+  if (!reason) { $('#r-reason')?.focus(); return; }
+  R.phase = 'judging'; draw();
+  const out = await judged(`learn/recall/${enc(R.line.track)}/${enc(R.line.id)}/contest`, { reason });
+  if (!R) return;
+  if (out.error) { R.phase = 'flipped'; R.err = out.error; draw(); return; }
+  R.results[R.results.length - 1].score = out.score;
+  R.out = out; R.phase = 'flipped'; R.contesting = false; draw();
+}
+async function report() {
+  if (!confirm(t('rc.report.ask'))) return;
+  try { await api(`learn/recall/${enc(R.line.track)}/${enc(R.line.id)}`, 'PATCH', { report: true }); R.data.reported.push(R.line); nextQuestion(); }
+  catch (e) { R.err = e.message; draw(); }
+}
+
+/* ---------------- a Model answer, fixed by hand ---------------- */
+async function openFix(track, id) {
+  try { R.fixing = await api(`learn/recall/${enc(track)}/${enc(id)}`); R.back = R.phase; R.phase = 'fix'; draw(); $('#r-model')?.focus(); }
+  catch (e) { R.err = e.message; draw(); }
+}
+async function saveFix() {
+  const model = $('#r-model').value.trim();
+  try {
+    await api(`learn/recall/${enc(R.fixing.track)}/${enc(R.fixing.id)}`, 'PATCH', { model });
+    if (R.out && R.line?.id === R.fixing.id) R.out.model = model;
+    R.phase = R.back === 'flipped' && R.out ? 'flipped' : R.back === 'ask' ? 'ask' : 'empty'; R.fixing = null;
+    await load(true);
+    if (R.phase === 'empty') await load();
+  } catch (e) { R.err = e.message; draw(); }
+}
+
+async function toggleAll() {
+  const tr = R?.data?.tracks.find(x => x.id === R.track);
+  if (!tr) return;
+  try { await api(`learn/tracks/${enc(tr.id)}`, 'PATCH', { op: 'track', recall: !tr.recall }); await load(R.phase !== 'empty' && R.phase !== 'build'); hooks.onChange?.(); }
+  catch (e) { R.err = e.message; draw(); }
+}
+
+function onClick(e) {
+  const at = s => e.target.closest(s);
+  if (at('#r-send')) send();
+  else if (at('#r-blank')) blank();
+  else if (at('#r-next')) nextQuestion();
+  else if (at('#r-build')) build();
+  else if (at('#r-contest')) { R.contesting = true; draw(); $('#r-reason')?.focus(); }
+  else if (at('#r-contest-go')) contest();
+  else if (at('#r-contest-no')) { R.contesting = false; draw(); }
+  else if (at('#r-report')) report();
+  else if (at('#r-edit')) openFix(R.line.track, R.line.id);
+  else if (at('#r-fix-save')) saveFix();
+  else if (at('#r-fix-no')) { R.phase = R.back; R.fixing = null; draw(); }
+  else if (at('#r-again')) load();
+  else if (at('[data-fix]')) { const [track, id] = at('[data-fix]').dataset.fix.split('\n'); openFix(track, id); }
+  else if (at('[data-card]')) { const [track, card] = at('[data-card]').dataset.card.split('\n'); close(); hooks.openCard?.(track, card); }
+}
+
+/* ---------------- drawing ---------------- */
+const band = s => (s < AGAIN ? 'again' : s < PASS ? 'hard' : s < 90 ? 'good' : 'easy');
+const BANDS = { again: 'rc.band.again', hard: 'rc.band.hard', good: 'rc.band.good', easy: 'rc.band.easy' };
+const KINDS = { explain: 'rc.kind.explain', apply: 'rc.kind.apply', variant: 'rc.kind.variant' };
+const when = plan => (plan.interval ? tn('rc.back.days', plan.interval) : t('rc.back.now'));
+
+function draw() {
+  const panel = $('#recall');
+  panel.hidden = !R;
+  if (!R) return;
+  const tr = R.data?.tracks.find(x => x.id === R.track);
+  $('#r-sub').textContent = R.track ? (tr?.title || R.track) : t('rc.scope.all');
+  const all = $('#r-all');
+  all.hidden = !tr; if (tr) all.innerHTML = `<i class="box${tr.recall ? ' on' : ''}"></i>${t('rc.all')}`;
+  all.title = t('rc.all.tip');
+  drawQueue(); drawCard(); drawScore();
+}
+
+function drawQueue() {
+  const box = $('#r-queue'), d = R.data;
+  if (!d) { box.innerHTML = ''; return; }
+  const items = R.order.map((id, i) => {
+    const q = lineOf(id), s = R.results.find(r => r.at === i)?.score;
+    return `<li class="${i === R.at && R.phase !== 'done' ? 'on' : ''}${s != null ? ' ' + band(s) : ''}"><i></i><span>${esc(q?.question || '')}</span>${s != null ? `<b>${s}</b>` : ''}</li>`;
+  }).join('');
+  box.innerHTML = `<div class="lab">${t('rc.q.today')}<span>${R.order.length ? `${Math.min(R.at + (R.phase === 'flipped' ? 1 : 0), R.order.length)} / ${R.order.length}` : '0'}</span></div>
+    <ol class="rlist">${items || `<li class="none">${t('rc.q.none')}</li>`}</ol>
+    <div class="lab">${t('rc.q.pending')}<span>${d.pending.length}</span></div>
+    ${d.pending.length ? `<p class="small">${tn('rc.q.pending.text', d.pending.length)}</p><button type="button" class="ghost" id="r-build"${R.phase === 'building' ? ' disabled' : ''}>${t(R.phase === 'building' ? 'rc.building' : 'rc.build')}</button>` : `<p class="small">${t('rc.q.pending.none')}</p>`}
+    ${d.weak.length ? `<div class="lab">${t('rc.q.weak')}<span>${d.weak.length}</span></div><ul class="rlist weak">${d.weak.map(q => `<li data-card="${esc(q.track)}\n${esc(q.card)}" title="${esc(t('rc.q.weak.tip'))}"><i></i><span>${esc(q.cardTitle || q.question)}</span><b>→</b></li>`).join('')}</ul>` : ''}
+    ${d.reported.length ? `<div class="lab">${t('rc.q.reported')}<span>${d.reported.length}</span></div><ul class="rlist rep">${d.reported.map(q => `<li data-fix="${esc(q.track)}\n${esc(q.id)}" title="${esc(t('rc.q.reported.tip'))}"><i></i><span>${esc(q.question)}</span><b>✎</b></li>`).join('')}</ul>` : ''}`;
+}
+
+function head(line) {
+  return `<div class="rhead"><span class="kind">${t(KINDS[line.kind] || 'rc.kind.explain')}</span><span class="where">${esc(line.trackTitle)} · ${esc(line.cardTitle)}</span><span class="count">${Math.min(R.at + 1, R.order.length)} / ${R.order.length}</span></div>`;
+}
+
+function drawCard() {
+  const box = $('#r-card'), d = R.data;
+  const err = R.err ? `<p class="err">${esc(R.err)}</p>` : '';
+  if (R.phase === 'loading') { box.innerHTML = `<div class="rmid"><b>${t('rc.loading')}</b></div>`; return; }
+  if (R.phase === 'error') { box.innerHTML = `<div class="rmid"><b>${t('rc.error')}</b>${err}<button type="button" class="ghost" id="r-again">${t('rc.again')}</button></div>`; return; }
+  if (R.phase === 'building') {
+    const n = R.build?.cards || 0, k = R.build?.key === 'check' ? 'rc.build.check' : 'rc.build.write';
+    box.innerHTML = `<div class="rmid"><b class="blink">${t('rc.building')}</b><p>${t(k)}${n ? ' · ' + tn('rc.cards', n) : ''}</p><p class="small">${t('rc.build.wait')}</p></div>`;
+    return;
+  }
+  if (R.phase === 'fix') {
+    const f = R.fixing;
+    box.innerHTML = `<div class="rfix"><div class="lab">${t('rc.fix.title')}</div><p class="rq">${esc(f.question)}</p>
+      <textarea id="r-model" maxlength="1500">${esc(f.model)}</textarea>
+      <p class="small">${t('rc.fix.help')}</p>${err}
+      <div class="ract"><button type="button" class="ghost" id="r-fix-no">${t('common.cancel')}</button><button type="button" class="solid" id="r-fix-save">${t('common.save')}</button></div></div>`;
+    return;
+  }
+  if (R.phase === 'build' || R.phase === 'empty' || R.phase === 'done') {
+    const built = R.built ? (R.built.error ? `<p class="err">${esc(R.built.error)}</p>` : `<p class="ok">${tn('rc.built', R.built.added)} · ${t('cost.equiv.caps', { cost: cost(R.built.cost) })}</p>`) : '';
+    if (R.phase === 'done') {
+      const xs = R.results.map(r => r.score), avg = xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0;
+      const fell = R.results.filter(r => r.score < PASS).length, rose = xs.length - fell;
+      box.innerHTML = `<div class="rmid"><b>${t('rc.done.title')}</b><div class="rsum"><div><em>${xs.length}</em><span>${t('rc.done.answered')}</span></div><div><em>${avg}</em><span>${t('rc.done.average')}</span></div><div><em>${rose}</em><span>${t('rc.done.right')}</span></div><div><em>${fell}</em><span>${t('rc.done.missed')}</span></div></div>
+        <p>${t(fell ? 'rc.done.text.missed' : 'rc.done.text')}</p>${d.pending.length ? `<button type="button" class="solid" id="r-build">${tn('rc.build.n', d.pending.length)}</button>` : ''}</div>`;
+      return;
+    }
+    box.innerHTML = `<div class="rmid">${built}<b>${t(R.phase === 'build' ? 'rc.build.title' : 'rc.empty.title')}</b><p>${R.phase === 'build' ? tn('rc.build.text', d.pending.length) : t(R.track ? 'rc.empty.track' : 'rc.empty.all')}</p>
+      ${R.phase === 'build' ? `<button type="button" class="solid" id="r-build">${tn('rc.build.n', d.pending.length)}</button><p class="small">${t('rc.build.how')}</p>` : ''}${err}</div>`;
+    return;
+  }
+  const line = R.line = lineOf(R.order[R.at]);
+  if (!line) { R.phase = 'done'; drawCard(); return; }
+  if (R.phase === 'ask' || R.phase === 'judging') {
+    const judging = R.phase === 'judging';
+    box.innerHTML = `${head(line)}<p class="rq big">${esc(line.question)}</p>
+      <textarea id="r-answer" maxlength="4000" placeholder="${esc(t('rc.answer.ph'))}"${judging ? ' disabled' : ''}>${esc(R.answer || '')}</textarea>${err}
+      <div class="ract"><span class="small">${t(judging ? 'rc.judging.text' : 'rc.answer.hint')}</span><button type="button" class="ghost" id="r-blank"${judging ? ' disabled' : ''}>${t('rc.blank')}</button><button type="button" class="solid${judging ? ' busy' : ''}" id="r-send"${judging ? ' disabled' : ''}>${t(judging ? 'rc.judging' : 'rc.send')}</button></div>`;
+    if (!judging) setTimeout(() => $('#r-answer')?.focus(), 0);
+    return;
+  }
+  // flipped: the Score with the rubric on top; the Feedback and the Model answer side by side below
+  const o = R.out, f = o.feedback, b = band(o.score), blankOne = !R.answer && !f?.good && !f?.about;
+  const rubric = o.points.map((p, i) => { const g = f?.points[i] || { got: 0, note: '' }, share = p.weight ? g.got / p.weight : 0; return `<li class="${share >= .99 ? 'full' : share > 0 ? 'part' : 'none'}"><i><em style="width:${Math.round(share * 100)}%"></em></i><b>${g.got}/${p.weight}</b><span>${esc(p.text)}${g.note ? `<small>${esc(g.note)}</small>` : ''}</span></li>`; }).join('');
+  const part = (key, v) => (v ? `<div class="lab">${t(key)}</div><p>${esc(v)}</p>` : '');
+  box.innerHTML = `${head(line)}<p class="rq">${esc(line.question)}</p>
+    <div class="rres ${b}"><div class="big">${o.score}</div><div class="band"><b>${t(BANDS[b])}</b><span>${when(o.plan)}${o.contested && !blankOne ? ' · ' + t('rc.contested') : ''}</span></div><ul class="rub">${rubric}</ul></div>
+    <div class="rcols">
+      <div class="rfb">${blankOne ? `<div class="lab">${t('rc.fb.title')}</div><p class="small">${t('rc.fb.blank')}</p>` : `${part('rc.fb.good', f.good)}${part('rc.fb.missing', f.missing)}${f.wrong.length ? `<div class="lab">${t('rc.fb.wrong')}</div><ul>${f.wrong.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}${part('rc.fb.change', f.change)}${part('rc.fb.about', f.about)}${part('rc.fb.better', f.better)}`}</div>
+      <div class="rmodel"><div class="lab">${t('rc.model')}<a class="more" id="r-edit">${t('rc.model.edit')}</a></div><p>${esc(o.model).replace(/\n/g, '<br>')}</p>
+        ${o.mistakes?.length ? `<div class="lab">${t('rc.mistakes')}</div><ul>${o.mistakes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}</div>
+    </div>${err}
+    ${R.contesting ? `<div class="rcontest"><input id="r-reason" maxlength="600" placeholder="${esc(t('rc.contest.ph'))}"><button type="button" class="ghost" id="r-contest-no">${t('common.cancel')}</button><button type="button" class="solid" id="r-contest-go">${t('rc.contest.go')}</button></div>`
+      : `<div class="ract"><a class="more" id="r-report">${t('rc.report')}</a>${o.contested ? '' : `<a class="more" id="r-contest">${t('rc.contest')}</a>`}<button type="button" class="solid" id="r-next">${t(R.at + 1 < R.order.length ? 'rc.next' : 'rc.finish')}</button></div>`}`;
+}
+
+function drawScore() {
+  const box = $('#r-score'), s = R.data?.stats;
+  if (!s) { box.innerHTML = ''; return; }
+  const today = R.results.map(r => r.score), avg = today.length ? Math.round(today.reduce((a, b) => a + b, 0) / today.length) : null;
+  box.innerHTML = `<div class="stat"><em>${s.streak}</em><span>${tn('rc.s.streak', s.streak)}</span></div>
+    <div class="stat"><em>${s.retention == null ? '—' : s.retention + '%'}</em><span>${t('rc.s.retention')}</span><small>${s.retention == null ? t('rc.s.retention.none') : tn('rc.s.retention.of', s.reviewed)}</small></div>
+    <div class="stat"><em>${s.mastered}<i>/${s.total}</i></em><span>${t('rc.s.mastered')}</span><small>${t('rc.s.mastered.tip')}</small></div>
+    <div class="stat"><em>${avg == null ? '—' : avg}</em><span>${t('rc.s.session')}</span><small>${tn('rc.s.session.n', today.length)}</small></div>
+    <div class="lab">${t('rc.s.tracks')}</div>
+    ${s.tracks.length ? `<ul class="ravg">${s.tracks.map(x => `<li><span>${esc(x.title)}</span><b>${x.average}</b><i><em style="width:${x.average}%"></em></i></li>`).join('')}</ul>` : `<p class="small">${t('rc.s.tracks.none')}</p>`}`;
+}
+
+export const recallState = () => R;
