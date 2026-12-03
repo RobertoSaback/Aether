@@ -37,3 +37,8 @@ the web only when the Card has no Lesson.
 - Turning a card is instant: the Model answer is already in the Vault, and the user may edit it.
 - The cost of Recall is one short job per Attempt and one batch per set of Cards, all on the Usage note.
 - The rule that schedules a Question is plain code, covered by tests.
+- A Correction is asked for and then waits in a queue kept in the Question's note, so it survives a restart. One is
+  written at a time, by a scoped job that writes only its own file and takes the agent's lock like any other; when
+  the agent is busy the queue tries again half a minute later. There is no daily limit, since each one is asked for;
+  the button shows what one usually costs, from the Usage notes. A Question keeps one Correction, the one of its last
+  mistake, and asking again rewrites it.

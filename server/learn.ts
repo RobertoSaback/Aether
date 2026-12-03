@@ -166,6 +166,8 @@ async function questionsOf(id: string, card: string): Promise<string[]> {
   for (const n of names) { const raw = await load(join(FOLDER, id, QUESTIONS, n)); if (raw && one(split(raw).meta.card) === card) out.push(n); }
   return out;
 }
+// the folder of a Card: its Lesson, its video and the Corrections of its Questions
+const folderOf = async (id: string, card: string) => { try { return (await stat(join(FOLDER, id, 'lessons', card))).isDirectory(); } catch { return false; } };
 async function dropQuestions(id: string, card: string) {
   for (const n of await questionsOf(id, card)) await trash(join(id, QUESTIONS, n), `${id} ${n}`);
 }
@@ -212,7 +214,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     t.sections.splice(place(d.to, t.sections.length), 0, s);
   } else if (op === 'section.remove') {
     const [s] = t.sections.splice(sectionAt(d.section), 1);
-    for (const c of s.cards) { if (c.lesson || c.video) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`); await dropQuestions(id, c.id); }
+    for (const c of s.cards) { if (await folderOf(id, c.id)) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`); await dropQuestions(id, c.id); }
   } else if (op === 'card.add') {
     const title = text(d.title, 90);
     if (!title) throw new Fail('error.learn_title');
@@ -245,7 +247,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     if (!target) { if (u.sections.length >= MAX_SECTIONS) target = u.sections[0]; else { target = { name, cards: [] }; u.sections.push(target); } }
     const taken = new Set(u.sections.flatMap(x => x.cards.map(k => k.id)));
     let nid = c.id; while (taken.has(nid)) nid = newCardId();
-    if (c.lesson || c.video) {
+    if (await folderOf(t.id, c.id)) {
       await mkdir(join(FOLDER, u.id, 'lessons'), { recursive: true });
       await rename(join(FOLDER, t.id, 'lessons', c.id), join(FOLDER, u.id, 'lessons', nid));
     }
@@ -256,7 +258,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
   } else if (op === 'card.remove') {
     const { s, i, c } = find(d.card);
     s.cards.splice(i, 1);
-    if (c.lesson || c.video) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
+    if (await folderOf(id, c.id)) await trash(join(id, 'lessons', c.id), `${id} ${c.id}`);
     await dropQuestions(id, c.id);
   } else throw new Fail('error.action');
   await write(t);

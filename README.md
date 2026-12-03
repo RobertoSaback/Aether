@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 4,200 lines of server code and 4,200 lines of page code; 2,900 lines of tests (236 tests, about five seconds); 27 decision records |
+| **Size** | About 4,500 lines of server code and 4,400 lines of page code; 3,100 lines of tests (243 tests, about five seconds); 27 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -241,7 +241,10 @@ is judged; the recording is not kept, [ADR 0027](docs/adr/0027-a-spoken-answer-i
 what was missing or wrong, what to change, your answer improved and the model answer. Below 50 the question comes back
 in the same session; above, it comes back after an interval that grows with each right answer. **I do not know** shows
 the model answer without spending plan usage, a score can be contested once, and a model answer you find wrong takes
-the question out of the queue until you fix it. The questions are notes in `Learn/<track>/recall/`
+the question out of the queue until you fix it. After a miss, **Write the full correction** has the agent write a
+lesson about your mistake (following the `lesson` skill, from your own answer to examples and the answers that fit an
+interview, a code review and a colleague); it is written in the background, one at a time, and the Learn item of the
+menu lights when it is ready. The questions are notes in `Learn/<track>/recall/`
 ([ADR 0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md)). Run with the stand-in agent only.
 
 ### History of the vault
@@ -449,6 +452,7 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/history.ts`, `server/usage.ts` | The commits that record each job in a vault under Git; the line each run leaves in the month's usage note |
 | `server/search.ts` | The keyword index, the search and the hint a chat message carries |
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
+| `server/correction.ts` | The queue of Recall Corrections: the prompt from the last answers, one scoped job at a time when the agent is free |
 | `server/voice.ts`, `scripts/transcribe.py` | A spoken Recall answer turned into text with faster-whisper on this machine, offline; the recording deleted |
 | `server/career.ts`, `learn.ts`, `recall.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
 | `server/openings.ts` | The watched companies, the reading of their job boards, the openings and the check of the fit the agent returns |
@@ -470,7 +474,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-236 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
+243 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -496,6 +500,7 @@ in the same stream format. That makes the important claims of this README checka
 | The documentation's links lead to files that exist; the installer can be run twice | `tests/repo.test.ts` |
 | Only coordinates rounded to two decimals are sent to the weather service | `tests/weather.test.ts` |
 | English and Portuguese have the same keys; agent text cannot inject markup into the page | `tests/pages.test.ts` |
+| A Correction writes only its own file, waits while the agent is busy, and survives a restart | `tests/correction.test.ts` |
 | A spoken answer is transcribed offline, outside the vault, and its recording deleted | `tests/voice.test.ts` |
 | A Recall score is added up by the server from the rubric; a judge has no tool and leaves no commit; the same answers give the same schedule | `tests/recall.test.ts` |
 

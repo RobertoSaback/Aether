@@ -4,6 +4,7 @@
 // shows one Question at a time, the Score and the Feedback after it, the queue of the session and the scoreboard.
 import { esc, api, readStream } from './common.js';
 import { t, tn, cost } from './i18n.js';
+import { refreshMenu } from './menu.js';
 
 let stage = null, hooks = {};
 const $ = s => stage.querySelector(s);
@@ -11,7 +12,7 @@ const enc = encodeURIComponent;
 const AGAIN = 50, PASS = 70;
 
 // the session: the Questions of today in order, where it is, and how each went
-let R = null;     // { track, data, order, at, results, phase, line, out, err, build, contesting, fixing, rec, transcribing }
+let R = null;     // { track, data, order, at, results, phase, line, out, err, build, contesting, fixing, rec, transcribing, reading }
 
 export function initRecall(root, o) {
   stage = root; hooks = o;
@@ -36,6 +37,7 @@ export async function openRecall(track) {
 function close() {
   if (R && (R.phase === 'judging' || R.phase === 'building') && !confirm(t('rc.leave.busy'))) return;
   dropMic();
+  clearTimeout(poll);
   R = null; stage.classList.remove('recalling');
   draw();
   hooks.onClose?.();
@@ -44,6 +46,7 @@ function close() {
 async function load(keepSession = false) {
   try {
     R.data = await api('learn/recall' + (R.track ? '?track=' + enc(R.track) : ''));
+    watchCorrections();
     for (const q of R.data.queue) R.lines.set(q.id, q);       // a Question answered today leaves the queue; the session keeps it
     R.err = '';
     if (!keepSession) {
@@ -180,6 +183,40 @@ async function heard(blob, line) {
   const box = $('#r-answer'); if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
 }
 
+/* ---------------- the Correction: a teaching page about the mistake, written only when asked for ---------------- */
+// It is written by a queue on the server, one at a time when the agent is free; the page asks again every few seconds
+// while one is on its way, and tells the menu when one is ready.
+const corrOf = (track, id) => R?.data?.corrections.find(c => c.track === track && c.id === id)?.correction || (R?.out && R.line?.id === id ? R.out.correction : null) || null;
+async function askCorrection(track, id) {
+  try {
+    const c = await api(`learn/recall/${enc(track)}/${enc(id)}/correction`, 'POST', {});
+    if (R?.out && R.line?.id === id) R.out.correction = c;
+    await load(true);
+  } catch (e) { if (R) { R.err = e.message; draw(); } }
+}
+let poll = null;
+function watchCorrections() {
+  clearTimeout(poll);
+  const waiting = R?.data?.corrections.some(c => c.correction.state === 'queued' || c.correction.state === 'writing');
+  if (waiting) poll = setTimeout(async () => {
+    if (!R) return;
+    const before = new Map(R.data.corrections.map(c => [c.id, c.correction.state]));
+    try { R.data = { ...R.data, ...(await api('learn/recall' + (R.track ? '?track=' + enc(R.track) : ''))) }; } catch { watchCorrections(); return; }
+    for (const c of R.data.corrections) if (R.out && R.line?.id === c.id) R.out.correction = c.correction;
+    const changed = R.data.corrections.some(c => before.get(c.id) !== c.correction.state);
+    if (changed) { refreshMenu(); drawQueue(); if (R.phase === 'flipped' && !R.contesting) drawCard(); }
+    watchCorrections();
+  }, 8000);
+}
+// the page shown sandboxed, like a Lesson: it was written by the agent and cannot reach Aether
+async function read(track, id, back) {
+  const line = R.lines.get(id) || R.data.corrections.find(c => c.id === id);
+  R.reading = { track, id, back, question: line?.question || '', at: corrOf(track, id)?.at || '' };
+  R.phase = 'reading'; draw();
+  try { await api(`learn/recall/${enc(track)}/${enc(id)}`, 'PATCH', { seen: true }); const c = R.data.corrections.find(x => x.id === id); if (c) c.correction.seen = true; refreshMenu(); drawQueue(); } catch {}
+}
+const correctionUrl = (track, id, at) => `/api/learn/recall/${enc(track)}/${enc(id)}/correction?v=${Date.parse(at) || 0}`;
+
 /* ---------------- a Model answer, fixed by hand ---------------- */
 async function openFix(track, id) {
   try { R.fixing = await api(`learn/recall/${enc(track)}/${enc(id)}`); R.back = R.phase; R.phase = 'fix'; draw(); $('#r-model')?.focus(); }
@@ -218,6 +255,11 @@ function onClick(e) {
   else if (at('#r-fix-save')) saveFix();
   else if (at('#r-fix-no')) { R.phase = R.back; R.fixing = null; draw(); }
   else if (at('#r-again')) load();
+  else if (at('#r-correct')) askCorrection(R.line.track, R.line.id);
+  else if (at('#r-read')) read(R.line.track, R.line.id, R.phase);
+  else if (at('#r-read-back')) { R.phase = R.reading.back; R.reading = null; draw(); }
+  else if (at('[data-read]')) { const [track, id] = at('[data-read]').dataset.read.split('\n'); read(track, id, R.phase); }
+  else if (at('[data-retry]')) { const [track, id] = at('[data-retry]').dataset.retry.split('\n'); askCorrection(track, id); }
   else if (at('[data-fix]')) { const [track, id] = at('[data-fix]').dataset.fix.split('\n'); openFix(track, id); }
   else if (at('[data-card]')) { const [track, card] = at('[data-card]').dataset.card.split('\n'); close(); hooks.openCard?.(track, card); }
 }
@@ -252,6 +294,11 @@ function drawQueue() {
     <div class="lab">${t('rc.q.pending')}<span>${d.pending.length}</span></div>
     ${d.pending.length ? `<p class="small">${tn('rc.q.pending.text', d.pending.length)}</p><button type="button" class="ghost" id="r-build"${R.phase === 'building' ? ' disabled' : ''}>${t(R.phase === 'building' ? 'rc.building' : 'rc.build')}</button>` : `<p class="small">${t('rc.q.pending.none')}</p>`}
     ${d.weak.length ? `<div class="lab">${t('rc.q.weak')}<span>${d.weak.length}</span></div><ul class="rlist weak">${d.weak.map(q => `<li data-card="${esc(q.track)}\n${esc(q.card)}" title="${esc(t('rc.q.weak.tip'))}"><i></i><span>${esc(q.cardTitle || q.question)}</span><b>→</b></li>`).join('')}</ul>` : ''}
+    ${d.corrections?.length ? `<div class="lab">${t('rc.q.corr')}<span>${d.corrections.length}</span></div><ul class="rlist corr">${d.corrections.map(c => {
+      const s = c.correction.state, key = `${esc(c.track)}\n${esc(c.id)}`;
+      const attr = s === 'ready' ? `data-read="${key}"` : s === 'error' ? `data-retry="${key}" title="${esc(c.correction.error)} · ${esc(t('rc.corr.retry'))}"` : '';
+      return `<li class="${s}${s === 'ready' && !c.correction.seen ? ' new' : ''}" ${attr}><i></i><span>${esc(c.question)}</span><b>${t('rc.corr.s.' + s)}</b></li>`;
+    }).join('')}</ul>` : ''}
     ${d.reported.length ? `<div class="lab">${t('rc.q.reported')}<span>${d.reported.length}</span></div><ul class="rlist rep">${d.reported.map(q => `<li data-fix="${esc(q.track)}\n${esc(q.id)}" title="${esc(t('rc.q.reported.tip'))}"><i></i><span>${esc(q.question)}</span><b>✎</b></li>`).join('')}</ul>` : ''}`;
 }
 
@@ -267,6 +314,14 @@ function drawCard() {
   if (R.phase === 'building') {
     const n = R.build?.cards || 0, k = R.build?.key === 'check' ? 'rc.build.check' : 'rc.build.write';
     box.innerHTML = `<div class="rmid"><b class="blink">${t('rc.building')}</b><p>${t(k)}${n ? ' · ' + tn('rc.cards', n) : ''}</p><p class="small">${t('rc.build.wait')}</p></div>`;
+    return;
+  }
+  if (R.phase === 'reading') {
+    const r = R.reading, url = correctionUrl(r.track, r.id, r.at);
+    box.innerHTML = `<div class="rhead"><span class="kind">${t('rc.corr.title')}</span><span class="where">${esc(r.question)}</span><a class="more" href="${url}" target="_blank" rel="noopener">${t('ln.win.tab')}</a><a class="more" id="r-read-back">${t('rc.corr.back')}</a></div><div class="rview"></div>`;
+    const frame = document.createElement('iframe');
+    frame.referrerPolicy = 'no-referrer'; frame.title = r.question; frame.src = url;
+    box.querySelector('.rview').append(frame);
     return;
   }
   if (R.phase === 'fix') {
@@ -315,7 +370,18 @@ function drawCard() {
         ${o.mistakes?.length ? `<div class="lab">${t('rc.mistakes')}</div><ul>${o.mistakes.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}</div>
     </div>${err}
     ${R.contesting ? `<div class="rcontest"><input id="r-reason" maxlength="600" placeholder="${esc(t('rc.contest.ph'))}"><button type="button" class="ghost" id="r-contest-no">${t('common.cancel')}</button><button type="button" class="solid" id="r-contest-go">${t('rc.contest.go')}</button></div>`
-      : `<div class="ract"><a class="more" id="r-report">${t('rc.report')}</a>${o.contested ? '' : `<a class="more" id="r-contest">${t('rc.contest')}</a>`}<button type="button" class="solid" id="r-next">${t(R.at + 1 < R.order.length ? 'rc.next' : 'rc.finish')}</button></div>`}`;
+      : `<div class="ract"><a class="more" id="r-report">${t('rc.report')}</a>${o.contested ? '' : `<a class="more" id="r-contest">${t('rc.contest')}</a>`}${corrButton(o)}<button type="button" class="solid" id="r-next">${t(R.at + 1 < R.order.length ? 'rc.next' : 'rc.finish')}</button></div>`}`;
+}
+
+// The Correction, after the Feedback: open when ready; on its way; or offered, in full sight after a miss.
+function corrButton(o) {
+  const c = corrOf(R.line.track, R.line.id) || o.correction, d = R.data.correcting || {};
+  const price = d.typical ? ` · ~${cost(d.typical.cost)}` : '';
+  if (c?.state === 'queued' || c?.state === 'writing') return `<button type="button" class="ghost busy" disabled>${t(c.state === 'writing' ? 'rc.corr.writing' : 'rc.corr.queued')}</button>`;
+  if (!d.skill) return c?.state === 'ready' ? `<button type="button" class="ghost" id="r-read">${t('rc.corr.open')}</button>` : '';
+  const again = c?.state === 'ready' ? `<button type="button" class="ghost" id="r-read">${t('rc.corr.open')}</button><a class="more" id="r-correct" title="${esc(t('rc.corr.again.tip'))}">${t('rc.corr.again')}</a>` : '';
+  if (again) return again;
+  return o.score < PASS ? `<button type="button" class="ghost hot" id="r-correct" title="${esc(t('rc.corr.tip'))}">${t('rc.corr.write')}${price}</button>` : `<a class="more" id="r-correct" title="${esc(t('rc.corr.tip'))}">${t('rc.corr.better')}${price}</a>`;
 }
 
 function drawScore() {

@@ -1,6 +1,7 @@
 // Routines: what the agent does alone at a set time. Also proposals and notices.
 // The scheduler belongs to the server itself: every minute it checks what is due and has not run today. A routine missed
 // while the computer was off runs once at start-up; whole missed days do not pile up.
+import { unseenCorrections } from './correction.ts';
 import { readdir, stat } from 'node:fs/promises';
 import { load, store, watching } from './files.ts';
 import { join, normalize, sep } from 'node:path';
@@ -166,7 +167,7 @@ export async function decideProposal(id: string, action: string) {
 export async function notices() {
   const pending = (await proposals()).filter(p => p.state === 'pending').length;
   const last = (await log())[0];
-  return { openings: (await news()).length, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0) };
+  return { openings: (await news()).length, proposals: pending, routines: pending + (last && last.result === 'error' ? 1 : 0), corrections: await unseenCorrections() };
 }
 
 /* ---------------- what each routine does ---------------- */

@@ -44,7 +44,10 @@ stands in the schedule (`state`: `new`, `learning`, `review`, `weak` or `reporte
 text, which the user may edit), `## Key points` (lines `- 40 · the point`, weights adding up to 100), `## Common
 mistakes`, `## Attempts` (one card per Attempt, titled with its time: `score`, `prior` (where the Question stood
 before it), `contested: yes` when judged again, `answer` in English) and `## Last feedback` (`score`, `point N:
-got/weight · note`, `good`, `missing`, `change`, `about`, `better`, `wrong`). The Questions of a Card follow it to
+got/weight · note`, `good`, `missing`, `change`, `about`, `better`, `wrong`). A Question with a Correction also
+holds `correction` (`queued`, `writing`, `ready` or `error`), `correction_at`, `correction_seen: no` while a ready one
+was not opened, and `correction_error`. The Correction itself is `Learn/<track>/lessons/<card>/corrections/<id>.html`,
+written by the agent; like a Lesson it is not a Note and is not committed. The Questions of a Card follow it to
 another track and go to `Learn/.trash` with it. Writing an Attempt is a change made on a screen: it is committed with
 the next job's "changes outside the agent", never as a job of its own.
 
@@ -129,7 +132,7 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | 2026-11-25 09:14 | chat | chat | opus | 18.7 | 0.0630 | ok |
 ```
 
-`kind` is `chat`, `dossier`, `plan`, `brief`, `calendar`, `openings`, `research`, `posting`, `breakdown`, `lesson`, `video`, `questions` or `grade` (`travel` and `cost` in older notes). `mode` is the permission mode (`judge` for a Recall score). `result` is
+`kind` is `chat`, `dossier`, `plan`, `brief`, `calendar`, `openings`, `research`, `posting`, `breakdown`, `lesson`, `video`, `questions`, `grade` or `correction` (`travel` and `cost` in older notes). `mode` is the permission mode (`judge` for a Recall score). `result` is
 `ok`, `error` or `stopped`. The cost is what the CLI reports: the USD-equivalent of subscription usage, not a charge.
 `bun scripts/usage.ts` sums the table up.
 

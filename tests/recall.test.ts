@@ -202,7 +202,7 @@ describe('an Attempt', () => {
 });
 
 describe('the session and the scoreboard', () => {
-  const q = (id: string, o: Partial<Question>): Question => ({ ...FRESH, id, track: 't', card: 'c', kind: 'explain', question: id, model: '', points: [], mistakes: [], created: '2026-11-01', last: null, attempts: [], feedback: null, ...o });
+  const q = (id: string, o: Partial<Question>): Question => ({ ...FRESH, id, track: 't', card: 'c', kind: 'explain', question: id, model: '', points: [], mistakes: [], created: '2026-11-01', last: null, attempts: [], feedback: null, correction: null, ...o } as Question);
   test('due Questions first, the longest overdue first; then at most five new; weak and reported ones never', () => {
     const qs = [
       q('later', { state: 'review', due: '2026-12-05' }), q('due', { state: 'review', due: '2026-12-01' }), q('old', { state: 'review', due: '2026-11-20' }),

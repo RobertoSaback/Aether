@@ -6,6 +6,11 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **A Correction after a Recall miss.** WRITE THE FULL CORRECTION has the agent write a lesson about your own mistake,
+  from your last answer to examples and the answers that fit an interview, a code review and a colleague, ending with
+  the model answer; it builds on the card's lesson when there is one. It is written in the background, one at a time,
+  shows in a CORRECTIONS list and lights the Learn item of the menu when ready. Above 70 the same thing is a quieter
+  EXPLAIN BETTER.
 - **Speak a Recall answer.** SPEAK records the answer; it is turned into text on this machine by the speech model the
   video-lesson skill installed, and lands in the box for you to read and fix before it is judged. The recording is not
   kept and does not leave the machine
