@@ -18,7 +18,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | One page | A router of about a hundred lines: the five screens became one page, opened screens stay alive, and one chat panel follows the screen on show ([how](docs/ARCHITECTURE.md#8-one-page-one-chat-panel)) |
 | Google Calendar | The first Connection: the account's connector, read only, in use when a Skill lists it ([ADR 0012](docs/adr/0012-connections-are-account-connectors-read-only.md)) |
 | Calendar on the Planner | A Routine copies the next 14 days of events into a note; the schedule shows them and the Plan works around them |
-| Tests | 251 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
+| Tests | 260 automated tests on a throwaway vault with a stand-in for the Claude Code CLI ([how](docs/ARCHITECTURE.md#9-tests)); the type check and the tests run on every push |
 | Careful writes | Every write replaces the file in one step and is refused when the note changed since it was read ([ADR 0013](docs/adr/0013-the-server-never-overwrites-what-it-did-not-read.md)) |
 | History | In a vault under Git, one commit per job of the Agent, apart from the user's own changes ([ADR 0014](docs/adr/0014-the-history-of-the-vault-is-git-and-the-server-writes-it.md)) |
 | Search | A keyword index that ignores accents and capitals: a search row on the home screen, and the matching Notes handed to the Agent with each chat message ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)) |
@@ -32,6 +32,7 @@ Terms in capitals are defined in [GLOSSARY.md](GLOSSARY.md); the reasons behind 
 | Skills that guide a Routine | A Skill may name the Routine it guides: its instructions go into the job and the Skills screen shows the Routine beside it |
 | Note reader | A click on a Note opens its text in the Notes panel, which grows wider, taller or over the whole screen; the Notes the Agent read or cited glow in the list as their Layers do in the Prism |
 | English rewrite | Code, API, documentation and Vault structure in English; the interface in English and Portuguese ([ADR 0007](docs/adr/0007-english-structure-two-ui-languages.md)) |
+| Path, Courses and Resources | A Course becomes a Track that follows its official guide, with the Weight of each Section; every Card names its Prerequisites, shown as the Path of the Track (Mermaid kept in the repository, the same diagram in the note); Resources for every Track and an article per Card ([ADR 0028](docs/adr/0028-the-path-is-drawn-by-a-vendored-copy-of-mermaid.md)) |
 
 ## Confirmed by testing
 
@@ -59,6 +60,15 @@ All of this was run for real against a test Vault during development.
 - **Usage per job** was measured once each; the table is in the [README](README.md#what-was-measured).
 
 ## Not confirmed
+
+- **Covers and Lesson diagrams with the real agent.** Built with the stand-in and one drawing written by hand to see the
+  card: whether the agent, without the `anatomy` kit, writes a figure that reads as an object, how long a Cover takes
+  and what it uses, and whether Lessons get better diagrams from `diagram-design`, is not checked.
+- **Courses, the Path and Resources with the real agent.** Built and looked at with the stand-in only: whether the
+  agent finds the official guide of a real course (or the course by its name when the page asks for a login), keeps to
+  the Weights the guide states, gives Prerequisites that make sense, and returns addresses that open, is not checked;
+  how long a course breakdown takes and what it uses is not measured.
+- **A long Path.** Drawn with 11 Cards in 4 Sections; a course of 50 Cards, and how Mermaid lays it out, was not looked at.
 
 - **Recall with the real agent.** The prompts that write, check and judge Questions, the `--tools ""` mode of the judge, and the judge running beside another job were run with the stand-in agent only; whether Opus and Sonnet return the JSON asked for, how long a batch and a judgement take and what they use is not measured.
 - **A Variant written by the real agent.** Run with the stand-in only: whether it really asks from another angle, and not a rewording, is not checked.
@@ -134,10 +144,12 @@ a Dossier through a web search, as a link ([ADR 0016](docs/adr/0016-openings-com
    loud (clear, short, in order), apart from the Score of its content.
 4. **Two more Routines**, once a month of the usage note shows what the first three use: links between Notes (as
    Proposals) and a weekly review.
-5. **An undo button** for the last job, on top of the history: today it is `git revert` in the Vault.
-6. **More hiring services** for the Watches (Workable, Personio, a company's own careers page), as the companies a user
+5. **The date of an exam in Recall**: a Course Track with an exam date puts its Questions first as the day comes, as
+   an interview does today.
+6. **An undo button** for the last job, on top of the history: today it is `git revert` in the Vault.
+7. **More hiring services** for the Watches (Workable, Personio, a company's own careers page), as the companies a user
    names call for them.
-7. **Search by meaning**, when searches start missing Notes that say the same thing in other words
+8. **Search by meaning**, when searches start missing Notes that say the same thing in other words
    ([ADR 0015](docs/adr/0015-a-keyword-index-derived-from-the-files.md)).
 
 Out of scope for now: synthesized voice, Windows, syncing the Vault between machines, more than one user.

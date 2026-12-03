@@ -60,6 +60,7 @@ function build() {
       const c = await api('conversation');
       if (chat.busy || (c.messages.length === chat.count && msgs.children.length)) return;   // nothing new: do not redraw
       chat.count = c.messages.length; chat.models = c.models;
+      micBtn.hidden = !c.voice;
       let saved = null; try { saved = localStorage.getItem('aether-model'); } catch {}
       setModel(saved || c.model);
       msgs.innerHTML = '';
@@ -69,6 +70,42 @@ function build() {
     } catch { if (!msgs.children.length) say('ai', `<p>${t('err.server')}</p>`, ''); }
   }
   function setBusy(on) { chat.busy = on; input.placeholder = t(on ? 'chat.busy' : 'chat.placeholder'); tell('onBusy', on); }
+
+  /* ---- a spoken message: recorded here, turned into text by the server, put in the box to be read and sent ---- */
+  const micBtn = $('#chat-mic', panel), MAX_SECONDS = 180;
+  let rec = null, hearing = false;
+  const hint = () => { input.placeholder = rec ? t('chat.mic.on', { time: (s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)(Math.floor((Date.now() - rec.start) / 1000)) }) : t(hearing ? 'chat.mic.wait' : chat.busy ? 'chat.busy' : 'chat.placeholder'); };
+  const paintMic = () => { micBtn.classList.toggle('rec', !!rec); micBtn.classList.toggle('wait', hearing); micBtn.title = t(rec ? 'chat.mic.stop' : 'chat.mic'); hint(); };
+  function dropMic() {
+    if (!rec) return;
+    clearInterval(rec.tick); clearTimeout(rec.cut);
+    rec.stream.getTracks().forEach(x => x.stop());
+    rec = null; paintMic();
+  }
+  async function heard(blob) {
+    hearing = true; paintMic();
+    try {
+      const r = await fetch('/api/voice/transcribe', { method: 'POST', headers: { 'content-type': blob.type || 'audio/webm' }, body: blob });
+      const out = await r.json();
+      if (!r.ok) throw new Error(out.error);
+      input.value = [input.value.trim(), out.text].filter(Boolean).join(' ');
+    } catch (e) { say('ai', `<p class="err">${esc(e.message || t('err.server'))}</p>`, ''); }
+    hearing = false; paintMic();
+    input.focus(); input.setSelectionRange(input.value.length, input.value.length);
+  }
+  micBtn.onclick = async () => {
+    if (hearing) return;
+    if (rec) { if (rec.rec.state !== 'inactive') rec.rec.stop(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { say('ai', `<p class="err">${t(e?.name === 'NotFoundError' ? 'rc.mic.none' : 'rc.mic.denied')}</p>`, ''); return; }
+    const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(x => window.MediaRecorder?.isTypeSupported?.(x)) || '';
+    const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [];
+    r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    r.onstop = () => { const blob = new Blob(chunks, { type: r.mimeType || type || 'audio/webm' }); dropMic(); heard(blob); };
+    rec = { rec: r, stream, start: Date.now(), tick: setInterval(hint, 500), cut: setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, MAX_SECONDS * 1000) };
+    r.start(); paintMic();
+  };
 
   async function ask(text) {
     if (chat.busy) return;

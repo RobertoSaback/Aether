@@ -14,7 +14,7 @@ The same 32 seconds as [video](docs/img/demo.mp4). The agent's replies in it, th
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 4,500 lines of server code and 4,400 lines of page code; 3,100 lines of tests (251 tests, about five seconds); 27 decision records |
+| **Size** | About 4,500 lines of server code and 4,400 lines of page code; 3,100 lines of tests (260 tests, about five seconds); 28 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -215,7 +215,7 @@ the agent reads the file whenever a request matches. Each use is recorded with t
 
 ![The Learn screen: the tracks on the left, each with its switch, and on the right the cards of every track that is on, grouped by section](docs/img/learn.png)
 
-Paste the link of a job posting (or its text) in the bar at the top, or type a topic. The agent breaks it down into a
+Paste the link of a job posting (or its text) or of a course in the bar at the top, or type a topic. The agent breaks it down into a
 **Track**: sections of **Cards**, one concept each, with the problem it solves and something to practise. Everything
 can be changed: rename the track and the sections, edit any field of a card, add cards and sections by hand, drag a
 card to another place or section, tick it when learned, delete what you do not want (it goes to `Learn/.trash`). The
@@ -225,6 +225,16 @@ The jobs on the Interviews board are listed on the left, each with a switch: on,
 for down into cards; off, its cards leave the board and stay in the vault. Every track has the same switch, the board
 shows the cards of all the tracks that are on, and a field filters them by a word
 ([ADR 0022](docs/adr/0022-a-process-becomes-a-track-by-a-switch.md)).
+
+The agent first says what the material is. A **course** or certification (its page, or only its name) is followed
+through its official guide: one section per domain, with the domain's share of the exam when the guide states it, and
+20 to 50 cards; it never becomes a process on the Interviews board, which is offered only for a posting, after the
+breakdown. Every card names the cards to learn before it, and a track gets **resources**: at least one book, articles
+and, for a course, the official guide, a practice exam and a course that prepares for it, each with why it is worth it;
+each card gets one article about its concept as its link. With one track open, **PATH** shows its cards as a diagram,
+section by section, from where to start to what comes next, with the learned ones marked; a click opens the card, and
+LEARN AFTER in a card changes the order. DRAW THE PATH and FIND RESOURCES do the same for a track made before
+([ADR 0028](docs/adr/0028-the-path-is-drawn-by-a-vendored-copy-of-mermaid.md)).
 
 A card opens a window. **Write the lesson** runs the `lesson` skill installed for Claude Code
 (`~/.claude/skills/lesson`): the agent researches the concept and writes one HTML page, which the window then shows
@@ -484,7 +494,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-251 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
+260 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -552,6 +562,8 @@ Each one records the alternatives that were turned down and why.
 | [0025](docs/adr/0025-travel-screen-removed.md) | The Travel screen is removed: it shared nothing with the rest of Aether, which is about work |
 | [0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md) | In Recall the agent writes the questions (one model writes, another checks) and judges each answer with no tool, in a lane of its own; the server adds up the score and decides when a question comes back |
 | [0027](docs/adr/0027-a-spoken-answer-is-transcribed-on-this-machine.md) | A spoken answer is turned into text on this machine, with the speech model the video-lesson skill installed, and the recording is not kept |
+| [0028](docs/adr/0028-the-path-is-drawn-by-a-vendored-copy-of-mermaid.md) | The Path of a Track is drawn by a copy of Mermaid kept in the repository, from the Prerequisites written on each Card; the server writes the same diagram into the note for Obsidian |
+| [0029](docs/adr/0029-the-cover-of-a-card-is-an-svg-the-agent-writes-by-hand.md) | The Cover of a Card is one still SVG the Agent writes by hand from the `anatomy` skill, accepted only as a plain drawing and shown as an image; the diagrams of a Lesson follow `diagram-design` when it is installed |
 
 ## What was measured
 

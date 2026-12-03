@@ -37,6 +37,15 @@
   --tag-1: #8f6200; --tag-1-c: 143 98 0; --tag-2: #1c6c89; --tag-2-c: 28 108 137;
   color-scheme: light;
 }
+/* The accent, chosen in the header. The variable keeps the name of the first one, "red": it is the colour of whatever is active. */
+:root[data-accent="amber"] { --red: #ffb028; --red-c: 255 176 40; }
+:root[data-accent="cyan"] { --red: #4fd0e6; --red-c: 79 208 230; }
+:root[data-accent="green"] { --red: #7bd66a; --red-c: 123 214 106; }
+:root[data-accent="violet"] { --red: #a58bff; --red-c: 165 139 255; }
+:root[data-theme="light"][data-accent="amber"] { --red: #9a5b00; --red-c: 154 91 0; }
+:root[data-theme="light"][data-accent="cyan"] { --red: #0c6f86; --red-c: 12 111 134; }
+:root[data-theme="light"][data-accent="green"] { --red: #2c7a1c; --red-c: 44 122 28; }
+:root[data-theme="light"][data-accent="violet"] { --red: #5b3fd0; --red-c: 91 63 208; }
 /* What is drawn on a canvas was made for black: on paper its light is turned into ink, keeping the hue. */
 :root[data-theme="light"] canvas { filter: invert(1) hue-rotate(180deg); }
 :root[data-theme="light"] .glow { filter: invert(1) hue-rotate(180deg) blur(5px); mix-blend-mode: multiply; opacity: .55; }
@@ -63,13 +72,26 @@ svg { display: block; }
 .nav a { transition: color .2s; position: relative; }
 .nav a:hover, .nav a.on { color: var(--cream); }
 .nav a.on::after { content: ''; position: absolute; left: 0; right: .24em; bottom: -5px; height: 1px; background: var(--red); }
-.rule { left: 1202px; top: 25px; width: calc(78px - var(--ts) * 12); height: 1px; background: var(--faint); }
+.rule { display: none; }
+/* the accent swatches, where the rule was */
+.accents { left: calc(1206px - var(--ts) * 11); top: 18px; display: flex; gap: 5px; }
+.accents button, .look .acc button { width: 11px; height: 11px; border-radius: 50%; border: 1px solid var(--c); transition: box-shadow .2s, background .2s; }
+.accents button:hover, .look .acc button:hover { background: color-mix(in srgb, var(--c) 45%, transparent); }
+.accents button.on, .look .acc button.on { background: var(--c); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--c); }
+.look .acc { display: flex; gap: 12px; margin: 2px 0 14px 3px; }
+.look .acc button { width: 15px; height: 15px; }
 .conn { left: calc(1386px - var(--ts) * 9); top: 19px; font-family: var(--label); font-size: calc(9px + var(--ts2)); letter-spacing: .2em; color: var(--text); white-space: nowrap; display: flex; align-items: center; gap: 14px; }
 .conn i { width: 6px; height: 6px; border-radius: 50%; background: var(--cream); animation: pulse 2.6s ease-in-out infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--cream-c) / .0); opacity: 1; } 50% { box-shadow: 0 0 0 5px rgb(var(--cream-c) / .14); opacity: .7; } }
 
 /* ---------- panels ---------- */
-.panel { border: 1px solid var(--line); border-radius: 7px; }
+.panel { border: 1px solid var(--line); border-radius: 7px; --k: rgb(var(--cream-c) / .8);
+  /* a tick in each corner, inside the border */
+  background: linear-gradient(var(--k), var(--k)) 6px 6px / 9px 1px, linear-gradient(var(--k), var(--k)) 6px 6px / 1px 9px,
+    linear-gradient(var(--k), var(--k)) calc(100% - 6px) 6px / 9px 1px, linear-gradient(var(--k), var(--k)) calc(100% - 6px) 6px / 1px 9px,
+    linear-gradient(var(--k), var(--k)) 6px calc(100% - 6px) / 9px 1px, linear-gradient(var(--k), var(--k)) 6px calc(100% - 6px) / 1px 9px,
+    linear-gradient(var(--k), var(--k)) calc(100% - 6px) calc(100% - 6px) / 9px 1px, linear-gradient(var(--k), var(--k)) calc(100% - 6px) calc(100% - 6px) / 1px 9px;
+  background-repeat: no-repeat; }
 .panel > * { position: absolute; }
 .panel h2 { margin: 0; font-family: var(--label); font-weight: 400; font-size: calc(13px + var(--ts2)); line-height: calc(16px + var(--ts)); letter-spacing: .14em; color: var(--cream); white-space: nowrap; }
 .more { font-family: var(--label); font-weight: 500; font-size: calc(8px + var(--ts2)); letter-spacing: .15em; color: var(--text); display: flex; align-items: center; gap: 7px; white-space: nowrap; transition: color .2s; }
@@ -116,8 +138,9 @@ svg { display: block; }
 .prow { position: relative; height: 42px; border-top: 1px solid var(--line-soft); font-size: calc(13.5px + var(--ts2)); cursor: default; }
 .prow:last-child { border-bottom: 1px solid var(--line-soft); }
 .prow span { position: absolute; left: 3px; top: 11px; color: var(--cream); }
-.prow .bar { position: absolute; left: 87px; top: 19px; width: 181px; height: 4px; border-radius: 2px; background: rgb(var(--cream-c) / .14); }
-.prow .bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--cream); transition: width 1.4s cubic-bezier(.2, .7, .1, 1), box-shadow .3s; }
+.seg-bar, .prow .bar { -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); }
+.prow .bar { position: absolute; left: 87px; top: 16px; width: 181px; height: 10px; background: rgb(var(--cream-c) / .16); }
+.prow .bar i { display: block; height: 100%; width: 0; background: var(--red); transition: width 1.4s cubic-bezier(.2, .7, .1, 1), box-shadow .3s; }
 .prow:hover .bar i { box-shadow: 0 0 8px rgb(var(--cream-c) / .7); }
 .prow em { position: absolute; right: 7px; top: 12px; font-style: normal; font-size: calc(11.5px + var(--ts)); color: var(--text); }
 
@@ -136,7 +159,7 @@ svg { display: block; }
 .axis i.maj { left: 37px; width: 10px; background: var(--text); }
 .axis::after { content: ''; position: absolute; left: 67px; top: 127px; height: 488px; border-left: 1px dotted var(--faint); opacity: .7; }
 .legend { left: 19px; top: 637px; width: 160px; height: 84px; font-family: var(--label); font-size: calc(7.5px + var(--ts)); line-height: calc(11px + var(--ts)); letter-spacing: .12em; color: var(--text); }
-.legend i { position: absolute; left: 0; top: 0; width: 16px; height: 84px; background: linear-gradient(#f6e6c9, #f0a887 30%, #e0442f 62%, #6d1410); }
+.legend i { position: absolute; left: 0; top: 0; width: 16px; height: 84px; background: linear-gradient(#f6e6c9, color-mix(in srgb, var(--red) 55%, #f6e6c9) 30%, var(--red) 62%, color-mix(in srgb, var(--red) 40%, #000)); }
 .legend span { position: absolute; left: 29px; white-space: nowrap; }
 .legend .a { top: -2px; } .legend .b { top: 70px; }
 .motto { left: 18px; top: 748px; font-family: var(--label); font-size: calc(8px + var(--ts)); line-height: calc(12px + var(--ts)); letter-spacing: .22em; color: var(--text); white-space: nowrap; }

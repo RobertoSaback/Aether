@@ -25,6 +25,7 @@ export type Note = {
   pinned: boolean;
   tasks: [number, number]; // done, total
   links: number;
+  to: string[];          // the notes it links to with [[…]]: the names as written, until state() turns them into ids
   bytes: number;
 };
 
@@ -102,6 +103,7 @@ async function readNote(path: string): Promise<Note> {
     pinned: /^(true|yes)$/i.test(str(meta.pinned)),
     tasks: [done, done + open],
     links: (body.match(/\[\[[^\]]+\]\]/g) || []).length,
+    to: [...new Set([...body.matchAll(/\[\[([^\]|#]+)/g)].map(m => m[1].trim()).filter(Boolean))],
     bytes: st.size,
   };
 }
@@ -110,6 +112,11 @@ export async function state() {
   const notes = await Promise.all((await files(VAULT)).map(readNote));
   notes.sort((a, b) => a.modified.localeCompare(b.modified) || a.id.localeCompare(b.id));
   const candidates = notes.filter(n => onPrism(n.id));
+  // a link names a note by its file name, its path or its title: the prism draws a line between the two layers
+  const key = (v: string) => v.toLowerCase().replace(/\.md$/, '');
+  const names = new Map<string, string>();
+  for (const n of candidates) for (const k of [n.title, n.id, n.id.split('/').pop()!]) if (!names.has(key(k))) names.set(key(k), n.id);
+  for (const n of notes) n.to = [...new Set(n.to.map(v => names.get(key(v))).filter((id): id is string => !!id && id !== n.id))];
   const layers = candidates.slice(-MAX_LAYERS);                        // oldest first
   const ids = new Set(layers.map(n => n.id));
   const base = candidates.filter(n => !ids.has(n.id)).reverse();       // what did not fit, newest first

@@ -11,7 +11,7 @@ import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } 
 const SKILLS = process.env.AETHER_SKILLS_DIR!;
 const VENV = process.env.VIDEO_LESSON_VENV!;
 const empty = (dir: string) => { for (const n of readdirSync(dir)) rmSync(join(dir, n), { recursive: true, force: true }); };
-const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
+const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, pathPrompt, receivePath, resourcesPrompt, receiveResources, cardOf, lessonPrompt, lessonFile, lessonScope, coverPrompt, coverFile, plainSvg, ACCENT_INK, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
 const { job, turns, ruleRoot } = await import('../server/agent.ts');
 const { makeVideo, cardFile, videoAt, videoReady } = await import('../server/video.ts');
@@ -49,7 +49,7 @@ describe('a track is a note', () => {
   test('what the agent returns is checked item by item, and the first breakdown names the track', async () => {
     const t = await createTrack({ source: POSTING });
     const r = await receiveBreakdown(t.id, { ...DATA, sections: [...DATA.sections, { name: 'Junk', cards: [{ title: '' }, { about: 'no title' }, 'x'] }, { cards: [{ title: 'No section' }] }, 7] });
-    expect(r).toEqual({ added: 3 });
+    expect(r).toEqual({ added: 3, resources: 0, course: false });
     const now = (await track(t.id))!;
     expect([now.title, now.summary]).toEqual(['FDE · Acme', 'Prepares for the FDE interview.']);
     expect(titles(now)).toEqual(['Security: Prompt injection, OAuth', 'Platform: Durable Objects']);
@@ -57,7 +57,7 @@ describe('a track is a note', () => {
     expect(new Set(now.sections.flatMap(s => s.cards.map(c => c.id))).size).toBe(3);
     // a second breakdown adds only what is new, into the section that exists, and leaves the name alone
     await changeTrack(t.id, { op: 'track', title: 'My FDE prep' });
-    expect(await receiveBreakdown(t.id, { title: 'Other', sections: [{ name: 'security', cards: [{ title: 'OAUTH' }, { title: 'Least privilege' }] }] })).toEqual({ added: 1 });
+    expect(await receiveBreakdown(t.id, { title: 'Other', sections: [{ name: 'security', cards: [{ title: 'OAUTH' }, { title: 'Least privilege' }] }] })).toEqual({ added: 1, resources: 0, course: false });
     const later = (await track(t.id))!;
     expect(later.title).toBe('My FDE prep');
     expect(titles(later)[0]).toBe('Security: Prompt injection, OAuth, Least privilege');
@@ -155,11 +155,12 @@ describe('the agent in Learn', () => {
   test('the breakdown is a read-only job that names the material and what the track already has', async () => {
     const t = await made();
     const first = await breakdownPrompt((await createTrack({ source: 'Rust' }))!, 'pt');
-    expect(first).toContain('the topic "Rust"');
-    expect(first).toContain('the cards in English');
+    expect(first).toContain('The material is "Rust".');
+    expect(first).toContain('First decide what the material is');
+    expect(first).toContain('the cards and the resources in English');
     expect(first).not.toContain('already has these cards');
     const again = await breakdownPrompt(t, 'en');
-    expect(again).toContain(`the job posting at ${POSTING} (open it with WebFetch)`);
+    expect(again).toContain(`the page at ${POSTING} (open it with WebFetch)`);
     expect(again).toContain('do not repeat them: Prompt injection; OAuth; Durable Objects.');
     expect(await breakdownPrompt(t, 'en', 'https://other.example/job')).toContain('the page at https://other.example/job');
     agent({ reply: 'Done.\n```json\n{"sections":[{"name":"Platform","cards":[{"title":"Workflows"}]}]}\n```' });
@@ -169,14 +170,63 @@ describe('the agent in Learn', () => {
     expect(flag(calls()[0].args, '--tools')).toEqual(['Read,Glob,Grep,WebSearch,WebFetch']);
     expect(titles((await track(t.id))!)[1]).toBe('Platform: Durable Objects, Workflows');
   });
+  test('the cover of a card is one plain SVG file, drawn by the anatomy skill and shown in the accent of the look', async () => {
+    const t = await made(), card = t.sections[0].cards[0];
+    expect(await failure(() => coverPrompt(t, card))).toBe('error.cover_skill');
+    put('anatomy/SKILL.md', '---\nname: anatomy\n---\n\nThe object is the explanation.', SKILLS);
+    put('anatomy/references/craft.md', 'Solids, not wireframes.', SKILLS);
+    expect((await skillState()).cover).toBe(true);
+    const prompt = await coverPrompt(t, card);
+    expect(prompt).toContain('"Prompt injection"');
+    expect(prompt).toContain(`"Learn/${t.id}/lessons/${card.id}/cover.svg"`);
+    expect(prompt).toContain('The object is the explanation.');
+    expect(prompt).toContain('Solids, not wireframes.');
+    expect(prompt).not.toContain('name: anatomy');
+    expect(prompt).toContain('no terminal');
+    // the job writes only in the folder of the Card, with no terminal
+    await events(job(() => coverPrompt(t, card), never, { only: lessonScope(t.id, card.id), kind: 'cover', about: card.title }));
+    const [c] = calls(), scope = `/${ruleRoot(VAULT)}/Learn/${t.id}/lessons/${card.id}/**`;
+    expect(flag(c.args, '--allowedTools')).toEqual([`Edit(${scope})`, `Write(${scope})`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
+    expect(flag(c.args, '--tools')[0]).not.toContain('Bash');
+    // nothing was written: the Card has no cover
+    expect(cardOf((await track(t.id))!, card.id)!.cover).toBe(null);
+    expect(await coverFile(t.id, card.id)).toBe(null);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 440"><path d="M0 0L9 9" stroke="#e9dfcc"/><circle r="3" fill="${ACCENT_INK}"/></svg>`;
+    put(`Learn/${t.id}/lessons/${card.id}/cover.svg`, svg);
+    expect(cardOf((await track(t.id))!, card.id)!.cover).toBeTruthy();
+    expect(await coverFile(t.id, card.id)).toBe(svg);
+    expect(await coverFile(t.id, card.id, '4fd0e6')).toContain('fill="#4fd0e6"');
+    expect(await coverFile(t.id, card.id, 'red"><script>')).toBe(svg);                           // not a colour: served as written
+    expect(await coverFile(t.id, '../x')).toBe(null);
+  });
+  test('a drawing that could do more than be looked at is not a cover', () => {
+    const wrap = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${inner}</svg>`;
+    expect(plainSvg(wrap('<g><rect width="4" height="4" fill="url(#g)"/></g>'))).toBe(true);
+    for (const bad of ['<script>alert(1)</script>', '<rect onload="x()"/>', '<image href="https://site.example/a.png"/>', '<a href="https://site.example"><rect/></a>', '<foreignObject><p>x</p></foreignObject>',
+      '<rect style="fill:url(https://site.example/a.svg#p)"/>', '<style>@import "https://site.example/a.css";</style>', '<use href="https://site.example/a.svg#x"/>', '<animate attributeName="x"/>'])
+      expect(plainSvg(wrap(bad))).toBe(false);
+    expect(plainSvg('<html><svg></svg></html>')).toBe(false);
+    expect(plainSvg('not a drawing')).toBe(false);
+  });
+  test('the diagrams of a lesson follow the diagram-design skill when it is installed', async () => {
+    const t = await made(), card = t.sections[0].cards[0];
+    put('lesson/SKILL.md', 'A lesson.', SKILLS);
+    expect(await lessonPrompt(t, card, 'en')).not.toContain('diagram-design');
+    put('diagram-design/SKILL.md', '---\nname: diagram-design\n---\n\nThe highest-quality move is usually deletion.', SKILLS);
+    expect((await skillState()).diagrams).toBe(true);
+    const prompt = await lessonPrompt(t, card, 'en');
+    expect(prompt).toContain('The highest-quality move is usually deletion.');
+    expect(prompt).toContain('inline SVG inside the lesson file');
+    expect(prompt).not.toContain('name: diagram-design');
+  });
   test('a lesson follows the installed skill and may write only in the folder of its card', async () => {
     const t = await made(), card = t.sections[0].cards[0];
-    expect(await skillState()).toEqual({ lesson: false, video: false, videoSetup: false });
+    expect(await skillState()).toEqual({ lesson: false, video: false, videoSetup: false, cover: false, diagrams: false });
     expect(await failure(() => lessonPrompt(t, card, 'en'))).toBe('error.lesson_skill');
     put('lesson/SKILL.md', '---\nname: lesson\n---\n\nA **lesson** is one self-contained HTML file.', SKILLS);
     put('lesson/STYLE.md', 'White page, navy ink.', SKILLS);
     put('video-lesson/SKILL.md', 'A video.', SKILLS);
-    expect(await skillState()).toEqual({ lesson: true, video: true, videoSetup: false });
+    expect(await skillState()).toEqual({ lesson: true, video: true, videoSetup: false, cover: false, diagrams: false });
     const prompt = await lessonPrompt(t, card, 'pt');
     expect(prompt).toContain('"Prompt injection"');
     expect(prompt).toContain(`"Learn/${t.id}/lessons/${card.id}/lesson.html"`);
@@ -199,6 +249,112 @@ describe('the agent in Learn', () => {
     expect(await lessonFile('..', card.id)).toBe(null);
     expect(await lessonFile(t.id, '../../x')).toBe(null);
     expect(cardOf(t, 'c-nope')).toBe(null);
+  });
+});
+
+describe('the Path and the Resources of a track', () => {
+  const COURSE = 'https://aws.example/certification/solutions-architect-associate';
+  const BOOK = { title: 'Designing Data-Intensive Applications, Martin Kleppmann', url: '', kind: 'book' as const, why: 'The trade-offs behind every storage choice in the exam.' };
+  async function course() {
+    const t = await createTrack({ source: COURSE });
+    const r = await receiveBreakdown(t.id, { material: 'course', title: 'AWS Solutions Architect Associate', summary: 'Prepares for the SAA-C03 exam.', sections: [
+      { name: 'Design Secure Architectures', weight: 30, cards: [{ title: 'IAM policies', link: 'https://docs.example/iam' }, { title: 'Encryption at rest', after: ['IAM policies'] }] },
+      { name: 'Design Resilient Architectures', weight: 'a lot', cards: [{ title: 'Multi-AZ deployments', after: ['iam POLICIES', 'A card that does not exist'], link: 'javascript:alert(1)' }] },
+    ], resources: [BOOK, { title: 'Exam guide', url: 'https://aws.example/saa-guide.pdf', kind: 'guide', why: 'The domains and their weights.' }, { title: 'A podcast', url: 'https://x.example', kind: 'podcast', why: '' }, { title: 'Bad address', url: 'ftp://x', kind: 'article', why: '' }] });
+    return { r, t: (await track(t.id))! };
+  }
+  test('a course follows the domains of its guide, with their weights, the prerequisites of each card, a link each and resources', async () => {
+    const { r, t } = await course();
+    expect(r).toEqual({ added: 3, resources: 2, course: true });
+    expect(t).toMatchObject({ title: 'AWS Solutions Architect Associate', course: true, kind: 'link' });
+    expect(t.sections.map(s => [s.name, s.weight])).toEqual([['Design Secure Architectures', 30], ['Design Resilient Architectures', undefined]]);   // a weight that is not a number is never kept
+    const [iam, enc] = t.sections[0].cards, multi = t.sections[1].cards[0];
+    expect(enc.after).toEqual([iam.id]);
+    expect(multi.after).toEqual([iam.id]);                                       // named by its title, in any case; an unknown one is dropped
+    expect([iam.link, multi.link]).toEqual(['https://docs.example/iam', '']);
+    expect(t.resources).toEqual([BOOK, { title: 'Exam guide', url: 'https://aws.example/saa-guide.pdf', kind: 'guide' as const, why: 'The domains and their weights.' }]);
+    const note = read(`Learn/${t.id}/Track.md`);
+    expect(note).toContain('material: course');
+    expect(note).toContain('## Design Secure Architectures\n\nWeight: 30%\n\n### IAM policies');
+    expect(note).toContain(`- after: ${iam.id}`);
+    expect(note).toContain('## Resources\n\n- Designing Data-Intensive Applications, Martin Kleppmann · book · The trade-offs behind every storage choice in the exam.\n- [Exam guide](https://aws.example/saa-guide.pdf) · guide · The domains and their weights.');
+    expect(note).toContain('## Path\n\nWritten by Aether from the Prerequisites of the cards: an edit made here is lost.\n\n```mermaid\nflowchart TD');
+    expect(t.path).toContain('subgraph s1["Design Secure Architectures · 30%"]');
+    expect(t.path).toContain('  s1 ~~~ s2');                                    // the sections one under another, in order
+    expect(t.path).toContain(`n_${iam.id.replace(/-/g, '_')} --> n_${enc.id.replace(/-/g, '_')}`);
+    // a later breakdown adds to the course: the resources it already has are not repeated
+    await receiveBreakdown(t.id, { material: 'topic', title: 'Other', sections: [{ name: 'Design Secure Architectures', cards: [{ title: 'KMS keys', after: ['Encryption at rest'] }] }], resources: [BOOK] });
+    const u = (await track(t.id))!;
+    expect(u).toMatchObject({ title: 'AWS Solutions Architect Associate', course: true });
+    expect(u.resources).toHaveLength(2);
+    expect(u.sections[0].cards[2].after).toEqual([enc.id]);
+  });
+  test('a learned card is marked on the Path, and a put-away card leaves it with its arrows', async () => {
+    const { t } = await course();
+    const [iam, enc] = t.sections[0].cards;
+    await changeTrack(t.id, { op: 'card.change', card: iam.id, done: true });
+    let u = await changeTrack(t.id, { op: 'card.change', card: enc.id, stored: true });
+    expect(u.path).toContain(`class n_${iam.id.replace(/-/g, '_')} learned`);
+    expect(u.path).not.toContain('Encryption at rest');
+    expect(u.path).not.toContain(`--> n_${enc.id.replace(/-/g, '_')}`);
+    u = await changeTrack(t.id, { op: 'card.change', card: enc.id, title: 'Say "hi" <b>' });
+    expect(u.sections[0].cards[1].title).toBe('Say "hi" <b>');
+  });
+  test('a prerequisite never closes a loop and never names a card that left', async () => {
+    const t = await createTrack({ source: 'Networking' });
+    await receiveBreakdown(t.id, { sections: [{ name: 'Basics', cards: [{ title: 'TCP', after: ['IP'] }, { title: 'IP', after: ['TCP'] }, { title: 'HTTP', after: ['TCP', 'TCP'] }] }] });
+    let u = (await track(t.id))!;
+    const [tcp, ip, http] = u.sections[0].cards;
+    expect([tcp.after, ip.after, http.after]).toEqual([[ip.id], [], [tcp.id]]);  // the first one written wins
+    expect(await failure(() => changeTrack(t.id, { op: 'card.change', card: ip.id, after: [http.id] }))).toBe('error.path_loop');
+    expect(await failure(() => changeTrack(t.id, { op: 'card.change', card: ip.id, after: [ip.id] }))).toBe('error.path_loop');
+    expect(await failure(() => changeTrack(t.id, { op: 'card.change', card: ip.id, after: ['c-nobody'] }))).toBe('error.card_missing');
+    u = await changeTrack(t.id, { op: 'card.change', card: http.id, after: [ip.id, tcp.id] });
+    expect(u.sections[0].cards[2].after).toEqual([ip.id, tcp.id]);
+    u = await changeTrack(t.id, { op: 'card.remove', card: ip.id });
+    expect(u.sections[0].cards.map(c => c.after)).toEqual([[], [tcp.id]]);
+    // a loop written by hand in Obsidian is read without it
+    const note = read(`Learn/${t.id}/Track.md`).replace(`### TCP\n\n- id: ${tcp.id}`, `### TCP\n\n- id: ${tcp.id}\n- after: ${http.id}`);
+    put(`Learn/${t.id}/Track.md`, note);
+    expect((await track(t.id))!.sections[0].cards.map(c => c.after)).toEqual([[http.id], []]);
+  });
+  test('the parts the server owns are never sections, and an edit to the Path in the note is not kept', async () => {
+    const { t } = await course();
+    const u = await changeTrack(t.id, { op: 'section.add', name: 'Resources' });
+    expect(u.sections.map(s => s.name)).toEqual(['Design Secure Architectures', 'Design Resilient Architectures', 'Resources topics']);
+    put(`Learn/${t.id}/Track.md`, read(`Learn/${t.id}/Track.md`).replace('flowchart TD', 'flowchart LR\n  a --> b'));
+    await changeTrack(t.id, { op: 'track', summary: 'Changed.' });
+    expect(read(`Learn/${t.id}/Track.md`)).not.toContain('a --> b');
+    expect((await changeTrack(t.id, { op: 'resource.remove', at: 0 })).resources!.map(r => r.kind)).toEqual(['guide']);
+    expect(await failure(() => changeTrack(t.id, { op: 'resource.remove', at: 5 }))).toBe('error.action');
+  });
+  test('a track started from a process stays a posting, whatever the agent says', async () => {
+    const p = await createProcess({ company: 'Acme', role: 'Cloud Engineer' });
+    const t = await createTrack({ process: p.id });
+    await receiveBreakdown(t.id, { material: 'course', title: 'Something else', sections: [{ name: 'Cloud', cards: [{ title: 'VPC' }] }] });
+    expect((await track(t.id))!).toMatchObject({ title: 'Cloud Engineer · Acme', course: false });
+  });
+  test('the path and the resources of an older track are read-only jobs that fill only what is missing', async () => {
+    const t = await made();
+    const [pi, oauth] = t.sections[0].cards, dobj = t.sections[1].cards[0];
+    expect(pathPrompt(t)).toContain(`- ${oauth.id}: OAuth (Access without the password)`);
+    agent({ reply: 'Here.\n```json\n{"after": {"' + dobj.id + '": ["' + pi.id + '", "' + oauth.id + '"], "' + pi.id + '": ["' + dobj.id + '"]}}\n```' });
+    const { jsonFromReply } = await import('../server/agent.ts');
+    let out = await events(job(pathPrompt(t), never, { readOnly: true, kind: 'path', after: async r => receivePath(t.id, jsonFromReply(r)) }));
+    expect(out.at(-1)).toMatchObject({ type: 'done', arrows: 2 });                // the loop back is dropped
+    expect(flag(calls()[0].args, '--tools')).toEqual(['Read,Glob,Grep,WebSearch,WebFetch']);
+    await changeTrack(t.id, { op: 'card.change', card: oauth.id, link: 'https://mine.example/oauth' });
+    const u = (await track(t.id))!;
+    expect(resourcesPrompt(u)).toContain(`the ones with a link: ${oauth.id}`);
+    expect(resourcesPrompt(u)).not.toContain('official guide');
+    expect(resourcesPrompt({ ...u, course: true })).toContain('the official guide of the course');
+    agent({ reply: '```json\n{"resources": [' + JSON.stringify(BOOK) + '], "links": {"' + pi.id + '": "https://owasp.example/llm01", "' + oauth.id + '": "https://other.example", "' + dobj.id + '": "not a link"}}\n```' });
+    out = await events(job(resourcesPrompt(u), never, { readOnly: true, kind: 'resources', after: async r => receiveResources(t.id, jsonFromReply(r)) }));
+    expect(out.at(-1)).toMatchObject({ type: 'done', resources: 1, links: 1 });
+    const v = (await track(t.id))!;
+    expect(v.sections[0].cards.map(c => c.link)).toEqual(['https://owasp.example/llm01', 'https://mine.example/oauth']);
+    expect(await failure(() => receiveResources(t.id, { resources: [BOOK], links: {} }))).toBe('error.learn_nothing');
+    expect(await failure(() => receivePath(t.id, { after: [] }))).toBe('error.bad_data');
   });
 });
 
@@ -260,7 +416,9 @@ describe('a job on the Interviews board becomes a track', () => {
     put(`Interviews/${p.id}/Dossier.md`, '# Dossier\n\nGlobex runs on Kubernetes.\n');
     expect(await breakdownPrompt((await track(t.id))!, 'en')).toContain(`and "Interviews/${p.id}/Dossier.md"`);
     const l = await createProcess({ company: 'Acme', role: 'Engineer', link: POSTING });
-    expect(await breakdownPrompt(await createTrack({ process: l.id }), 'en')).toContain(`the job posting at ${POSTING} (open it with WebFetch)`);
+    const fromJob = await breakdownPrompt(await createTrack({ process: l.id }), 'en');
+    expect(fromJob).toContain(`the page at ${POSTING} (open it with WebFetch)`);
+    expect(fromJob).toContain('This material is a job posting: "material" is "posting".');
   });
 });
 

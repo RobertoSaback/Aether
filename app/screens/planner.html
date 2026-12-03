@@ -17,7 +17,8 @@
   <section class="panel timer" id="timer">
     <h2 data-i18n="pl.timer">TIMER</h2>
     <button class="more" id="prefs-open" data-i18n="pl.prefs">PREFERENCES</button>
-    <svg class="ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="93" class="ring-base"/><circle cx="100" cy="100" r="93" class="ring-arc" id="ring-arc" transform="rotate(-90 100 100)"/></svg>
+    <svg class="ring" viewBox="0 0 200 200"><defs><mask id="ring-ticks"><circle cx="100" cy="100" r="93" fill="none" stroke="#fff" stroke-width="9" stroke-dasharray="1.6 8.139" transform="rotate(-90.5 100 100)"/></mask></defs>
+      <circle cx="100" cy="100" r="83" class="ring-in"/><g mask="url(#ring-ticks)"><circle cx="100" cy="100" r="93" class="ring-base"/><circle cx="100" cy="100" r="93" class="ring-arc" id="ring-arc" transform="rotate(-90 100 100)"/></g></svg>
     <div class="digits" id="digits">25:00</div>
     <div class="focus"><span id="focus-label"></span> <i>·</i> <b id="focus-task"></b></div>
     <div class="cycle" id="cycle"></div>

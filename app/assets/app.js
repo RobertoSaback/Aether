@@ -24,7 +24,7 @@ const SKILLS = [77, 283, 494].map(top => ({ id: '', name: '', top, layers: [] })
 /* ---------------- prism ---------------- */
 const prism = createPrism({
   canvas: $('#prism'), glowCanvas: $('#glow'), glowCanvas2: $('#halo'),
-  width: 1536, height: 864, center: [692, 422], layers: 1,
+  width: 1536, height: 864, center: [692, 422], layers: 1, dots: 9,
 });
 
 const state = { selected: [], skill: null, hover: -1 };
@@ -39,7 +39,7 @@ SKILLS.forEach(s => {
   s.el = box;
   s.mini = createPrism({
     canvas: $('canvas', box), width: 115, height: 116, center: [57.5, 58],
-    half: 27, tall: 74, layers: 1, grid: 13, amp: 6, alpha: 0.34, pad: [0, 0], outer: false, weak: 0.5, strong: 0.78, hill: 0.9, speed: 0.8,
+    half: 27, tall: 74, layers: 1, grid: 13, dots: 7, dotSize: 2.6, dotRise: 50, amp: 6, alpha: 0.34, pad: [0, 0], outer: false, weak: 0.5, strong: 0.78, hill: 0.9, speed: 0.8,
   });
   [[-27, 37, -27], [-27, 37, 27], [27, 37, -27], [-27, -37, 27], [27, -37, -27], [27, -37, 27]].forEach(c => {
     const [x, y] = s.mini.toScreen(...c);
@@ -320,6 +320,8 @@ function render(next, { fresh = null } = {}) {
   notes = next.layers.map(view);
   base = next.base.map(view);
   prism.setCount(notes.length);
+  // a note that links to another with [[…]]: a line between their two layers
+  prism.links(notes.flatMap((n, i) => (n.to || []).map(id => [i, layerOf(id)]).filter(([, j]) => j >= 0)));
   stage.classList.toggle('empty-vault', !notes.length);
   SKILLS.forEach((s, k) => {
     const skill = (next.skills || [])[k];

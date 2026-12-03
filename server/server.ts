@@ -21,7 +21,7 @@ import { requestCorrection, correctionFile, typicalCost, lessonSkill, resumeCorr
 import { kickVariants } from './variant.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
-import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
+import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, pathPrompt, receivePath, resourcesPrompt, receiveResources, cardOf, lessonPrompt, lessonFile, lessonScope, coverPrompt, coverFile, skillState, jobs, linkTrack } from './learn.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -85,7 +85,14 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
 
   // chat
-  if (path === '/api/conversation' && method === 'GET') return json(await conversation());
+  // voice: whether a spoken message can be turned into text here, so the chat shows its microphone
+  if (path === '/api/conversation' && method === 'GET') return json({ ...(await conversation()), voice: await voiceReady() });
+  // A spoken message for the chat: turned into text on this machine and handed back to the box, where the user reads
+  // it before sending. The recording is not kept (docs/adr/0027).
+  if (path === '/api/voice/transcribe' && method === 'POST') {
+    if (Number(req.headers.get('content-length') || 0) > MAX_BYTES) throw new Fail('error.voice_big');
+    return json(await transcribe(await req.arrayBuffer(), req.headers.get('content-type') || '', 'Aether, Obsidian, vault, notes, interviews, planner.'));
+  }
   if (path === '/api/conversation/new' && method === 'POST') { await newConversation(); return json(await conversation()); }
   if (path === '/api/chat' && method === 'POST') {
     const d = await body();
@@ -152,6 +159,15 @@ async function api(req: Request, url: URL): Promise<Response> {
     const tid = id(m[1]), tr = await track(tid), d = await body();
     return tr ? ndjson(job(l => breakdownPrompt(tr, l, String(d.source ?? '')), req.signal, { readOnly: true, kind: 'breakdown', about: tr.title, after: async r => receiveBreakdown(tid, jsonFromReply(r)) })) : missing('error.track_missing');
   }
+  // the Path and the Resources of a Track made before them: read-only jobs, the server writes (docs/adr/0028)
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/(path|resources)$/)) && method === 'POST') {
+    const tid = id(m[1]), tr = await track(tid);
+    if (!tr) return missing('error.track_missing');
+    if (!tr.total) return json({ error: say(lang, new Fail('error.learn_empty')) }, 400);
+    return m[2] === 'path'
+      ? ndjson(job(pathPrompt(tr), req.signal, { readOnly: true, kind: 'path', about: tr.title, after: async r => receivePath(tid, jsonFromReply(r)) }))
+      : ndjson(job(resourcesPrompt(tr), req.signal, { readOnly: true, kind: 'resources', about: tr.title, after: async r => receiveResources(tid, jsonFromReply(r)) }));
+  }
   // A file of a Card's folder, by one of four names: the Lesson and the video page link to each other and to the film
   // with plain relative addresses. The two pages are documents the agent wrote: sandboxed, as below (docs/adr/0020).
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/(lesson\.html|video\.html|video\.mp4|poster\.jpg)$/)) && method === 'GET') {
@@ -173,6 +189,20 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!tr || !card) return missing(tr ? 'error.card_missing' : 'error.track_missing');
     const d = await body();
     return ndjson(turns(req.signal, { only: lessonScope(tr.id, card.id), model: String(d.model ?? ''), limitMs: 25 * 60 * 1000, kind: 'video', about: card.title }, (tell, send) => makeVideo(tr, card, { fresh: !!d.fresh }, tell, send, req.signal)));
+  }
+  // The Cover of a Card: a drawing the agent writes as one SVG file in the Card's folder, by the "anatomy" skill. The
+  // page shows it as an image; opened on its own it is sandboxed and may load nothing.
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/cover$/))) {
+    const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2]));
+    if (!tr || !card) return missing(tr ? 'error.card_missing' : 'error.track_missing');
+    if (method === 'GET') {
+      const svg = await coverFile(tr.id, card.id, url.searchParams.get('accent') || '');
+      return svg ? new Response(svg, { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'", 'x-content-type-options': 'nosniff' } }) : missing('error.cover_missing');
+    }
+    if (method === 'POST') {
+      const d = await body();
+      return ndjson(job(() => coverPrompt(tr, card), req.signal, { only: lessonScope(tr.id, card.id), model: String(d.model ?? ''), limitMs: 20 * 60 * 1000, kind: 'cover', about: card.title }));
+    }
   }
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/lesson$/))) {
     const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2]));

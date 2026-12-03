@@ -4,7 +4,8 @@ Aether is three things on one machine: a set of static pages, a small Bun server
 "thinking" is done by the Claude Code CLI, which the server starts as a child process for each job.
 
 There is no database, no build step, no framework and no cloud component. The server is a handful of TypeScript files
-with no dependencies beyond the Bun runtime; the pages are plain HTML, CSS and ES modules, with Three.js loaded from a CDN.
+with no dependencies beyond the Bun runtime; the pages are plain HTML, CSS and ES modules, with Three.js loaded from a CDN and Mermaid kept in `app/assets/vendor`
+for the Path of a Track ([ADR 0028](adr/0028-the-path-is-drawn-by-a-vendored-copy-of-mermaid.md)).
 
 Contents: [System context](#1-system-context) · [One chat message](#2-one-chat-message-end-to-end) ·
 [Agent permission modes](#3-agent-permission-modes) · [Scheduler](#4-the-scheduler) · [Data model](#5-data-model) ·
@@ -269,7 +270,7 @@ erDiagram
 | `server/cards.ts` | The card format: parsing and writing `### Title` / `- field: value` notes, link normalization |
 | `server/career.ts` | Processes, Steps, Responses, the dossier prompt |
 | `server/openings.ts` | Watches, the three job-board services and the reading of a board, Openings, the Fit prompt and the check of what the agent returns |
-| `server/learn.ts` | Tracks, Sections and Cards, the breakdown prompt and the check of what the agent returns, the Lesson prompt built from the installed skill |
+| `server/learn.ts` | Tracks, Sections and Cards, the breakdown prompt and the check of what the agent returns (Prerequisites with no loop, Weights, Resources), the Path written as Mermaid, the Path and Resources prompts, the Lesson prompt built from the installed skill |
 | `server/variant.ts` | Recall Variants: the queue that writes, one at a time when the agent is free, a Question from another angle for each miss recovered, with a write run and a check run, both read-only |
 | `server/correction.ts` | Recall Corrections: the request kept in the Question's note, the queue that writes one at a time when the agent is free (a scoped job with only its file), the prompt built on the `lesson` skill and the user's answers, the typical cost from the Usage notes |
 | `server/voice.ts`, `scripts/transcribe.py` | A spoken Recall answer: the recording written outside the Vault, faster-whisper run offline with the video-lesson skill's Python, the folder deleted ([ADR 0027](adr/0027-a-spoken-answer-is-transcribed-on-this-machine.md)) |
@@ -397,7 +398,7 @@ three custom properties per screen say where its columns are.
 
 ## 9. Tests
 
-`bun test` runs 251 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 260 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it

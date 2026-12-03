@@ -1,5 +1,5 @@
 /* The Planner screen. Panels are placed on the 1536×864 stage; names that the shared styles also use are scoped to .planner. */
-.planner { --glow: rgb(var(--cream-c) / .55); }
+.planner { --glow: rgb(var(--red-c) / .6); }
 .planner .panel h2 { font-size: calc(15px + var(--ts2)); letter-spacing: .2em; font-weight: 300; }
 .planner .more { font-size: calc(9px + var(--ts2)); letter-spacing: .18em; font-weight: 400; }
 .planner button.more { cursor: pointer; }
@@ -14,8 +14,9 @@
 .timer { left: 13px; top: 52px; width: 344px; height: 309px; }
 .timer h2 { left: 15px; top: 13px; }
 .timer .ring { left: 71px; top: 18px; width: 200px; height: 200px; }
-.ring-base { fill: none; stroke: var(--line); stroke-width: 1; }
-.ring-arc { fill: none; stroke: var(--cream); stroke-width: 2.600; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--glow)); transition: stroke-dashoffset .6s linear; }
+.ring-base { fill: none; stroke: rgb(var(--cream-c) / .3); stroke-width: 9; }
+.ring-in { fill: none; stroke: var(--line-soft); stroke-width: 1; stroke-dasharray: 1 4; }
+.ring-arc { fill: none; stroke: var(--red); stroke-width: 9; transition: stroke-dashoffset .6s linear; }
 .timer .digits { left: 71px; top: 80px; width: 200px; text-align: center; font-family: 'Saira Semi Condensed', var(--label); font-weight: 300; font-size: 70px; line-height: 76px; letter-spacing: .01em; color: var(--bright);
   font-variant-numeric: tabular-nums; }
 .timer.paused .digits { color: var(--dim); }
@@ -68,7 +69,7 @@
 .g-row > * { position: absolute; top: 0; height: 47px; display: flex; align-items: center; }
 .g-row svg { left: 1px; width: 34px; }
 .g-row svg .gb { fill: none; stroke: var(--line-soft); stroke-width: 2; }
-.g-row svg .ga { fill: none; stroke: var(--cream); stroke-width: 2.200; stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.3, .8, .3, 1); }
+.g-row svg .ga { fill: none; stroke: var(--red); stroke-width: 2.200; stroke-linecap: round; transition: stroke-dashoffset .8s cubic-bezier(.3, .8, .3, 1); }
 .g-row .name { left: 52px; font-size: calc(13.500px + var(--ts2)); color: var(--cream); }
 .g-row .count { left: 226px; font-size: calc(12.500px + var(--ts2)); color: var(--text); letter-spacing: .08em; }
 .g-row .pct { right: 4px; font-size: calc(12.500px + var(--ts2)); color: var(--text); }
@@ -314,3 +315,9 @@
 
 /* a row of several routines stays inside its box */
 .planner .ext { overflow: hidden; white-space: nowrap; }
+
+/* ---- the amber look: what is running or set by the user carries the accent ---- */
+.timer .ring { filter: drop-shadow(0 0 5px rgb(var(--red-c) / .45)); }
+.timer.paused .ring { filter: none; }
+.item.block { box-shadow: inset 3px 0 0 var(--red); }
+.wk-day.today span { color: var(--red); }

@@ -154,3 +154,40 @@
 .seal[hidden] { display: none; }
 .detail .linkbtn.auto { margin: 10px 0 0; cursor: pointer; }
 .kcard .auto { color: var(--red); }
+
+/* ---- Skills: the recent uses on a line, and the graph of what a Skill touches ---- */
+.ktime { margin: 10px 0 4px; }
+.ktime .ends { display: flex; width: 100%; align-items: center; gap: 12px; font-family: var(--label); font-size: calc(7.5px + var(--ts)); letter-spacing: .14em; color: var(--text); }
+.ktime .ends b { font-weight: 400; }
+.ktime .ends i { flex: 1; display: block; height: 1px; background: var(--line-soft); position: relative; }
+.ktime .ends i::after { content: ''; position: absolute; right: 0; top: -3px; border-left: 5px solid var(--dim); border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
+.ktime .pts { position: relative; display: flex; justify-content: flex-end; margin-top: 12px; }
+.ktime .pts::before { content: ''; position: absolute; left: 0; right: 40px; top: 5px; height: 1px; background: var(--line); }
+.ktime button { position: relative; width: 96px; display: flex; flex-direction: column; align-items: center; font-family: var(--label); font-size: calc(8px + var(--ts)); line-height: calc(13px + var(--ts)); letter-spacing: .1em; color: var(--text); }
+.ktime button i { width: 9px; height: 9px; margin: 1px 0 8px; border-radius: 50%; border: 1px solid var(--cream); background: var(--bg); transition: box-shadow .2s, background .2s; }
+.ktime button:hover i { box-shadow: 0 0 0 3px rgb(var(--cream-c) / .14); }
+.ktime button.on { color: var(--red); }
+.ktime button.on i { border-color: var(--red); background: var(--red); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--red), 0 0 12px 3px rgb(var(--red-c) / .5); }
+.kgraph { position: relative; width: 500px; margin: 8px 0 4px; }
+.kgraph svg { position: absolute; left: 0; top: 0; overflow: visible; }
+.kgraph .w { fill: none; stroke: rgb(var(--red-c) / .55); stroke-width: 1; }
+.kgraph .f { fill: none; stroke: var(--red); stroke-width: 1.6; stroke-linecap: round; stroke-dasharray: 10 130; animation: kflow 3.6s linear infinite; filter: drop-shadow(0 0 3px rgb(var(--red-c) / .9)); }
+@keyframes kflow { from { stroke-dashoffset: 140; } to { stroke-dashoffset: 0; } }
+.kgraph circle { fill: var(--red); }
+.kgraph .aura { fill: rgb(var(--red-c) / .1); filter: blur(9px); animation: kaura 3.2s ease-in-out infinite; }
+@keyframes kaura { 50% { fill: rgb(var(--red-c) / .2); } }
+.kgraph .hex { fill: var(--bg); stroke: var(--red); stroke-width: 1.4; filter: drop-shadow(0 0 5px rgb(var(--red-c) / .7)); }
+.kgraph .in { fill: none; stroke: rgb(var(--red-c) / .6); stroke-width: 1; }
+.kgraph .sp { fill: var(--bright); animation: ksp 2.6s ease-in-out infinite; }
+@keyframes ksp { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }
+.kn, .kc, .khub, .kmore { position: absolute; box-sizing: border-box; }
+.kn { left: 0; width: 172px; height: 40px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); overflow: hidden; }
+.kn small { display: block; font-family: var(--label); font-size: calc(7.5px + var(--ts)); line-height: calc(11px + var(--ts2)); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kn b { display: block; font-weight: 400; font-size: calc(11.5px + var(--ts2)); line-height: calc(16px + var(--ts2)); color: var(--cream); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kn.none, .kc.none { border-style: dashed; border-color: var(--line-soft); display: flex; align-items: center; color: var(--dim); }
+.kc { right: 0; width: 150px; height: 34px; padding: 0 10px; display: flex; align-items: center; gap: 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font-family: var(--label); font-size: calc(8.5px + var(--ts)); letter-spacing: .14em; color: var(--cream); white-space: nowrap; overflow: hidden; }
+.kc i { flex: none; width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--dim); }
+.kc.live i { border-color: var(--red); background: var(--red); box-shadow: 0 0 6px 1px rgb(var(--red-c) / .6); }
+.kc.none i { display: none; }
+.khub { left: 158px; width: 200px; text-align: center; font-family: var(--label); font-size: calc(9px + var(--ts)); letter-spacing: .2em; text-transform: uppercase; color: var(--cream); }
+.kmore { left: 0; width: 172px; text-align: center; font-family: var(--label); font-size: calc(7.5px + var(--ts)); letter-spacing: .14em; color: var(--dim); }
