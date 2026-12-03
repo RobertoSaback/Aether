@@ -4,9 +4,9 @@ Aether is a personal assistant that runs entirely on your own computer: a dashbo
 an agent that reads them, writes to them, searches the web and works on a schedule. The notes are an Obsidian vault, and
 the agent is the Claude Code CLI you already have installed.
 
-![A note lights its layer of the prism and the notes it links to; a question to the agent and its reply; on Learn, a topic broken down into a track of cards and two of them ticked; a Recall answer judged against its key points; on the Planner, the plan the agent drafted accepted and the timer started; the dossier of a process on the Interviews board; the graph of what a skill touched; and the accent of the interface changed](docs/img/demo.gif)
+![A note lights its layer of the prism and the notes it links to; a question to the agent and its reply; on Learn, a topic broken down into a track of cards and the lesson of one card asked for; while it is written, a Recall answer judged against its key points, the dossier of a process on the Interviews board and the graph of what a skill touched; back on Learn the card says the lesson is ready, and it is opened, scrolled through and one of its questions answered; on the Planner, the plan the agent drafted accepted and the timer started; and the accent of the interface changed](docs/img/demo.gif)
 
-The same 55 seconds as [video](docs/img/demo.mp4). The agent's replies in it (the chat answer, the breakdown, the Recall judgement and the plan) are canned, so recording spent no plan usage.
+The same 89 seconds as [video](docs/img/demo.mp4). The agent's replies in it (the chat answer, the breakdown, the Recall judgement and the plan) are canned, and so is the lesson, a file in the format of the lesson skill put in place while the stand-in waited. Recording spent no plan usage.
 
 | | |
 | --- | --- |
