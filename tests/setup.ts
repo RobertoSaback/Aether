@@ -16,3 +16,9 @@ if (compiled) Bun.spawnSync([program, 'mcp'], { env: { ...process.env, FAKE_CLAU
 process.env.FAKE_CLAUDE_DIR = join(root, 'fake');
 process.env.AETHER_NO_ROUTINES = '1';
 process.env.ANTHROPIC_API_KEY = 'sk-test-must-not-reach-the-cli';
+// Claude Code's skills folder and the video skill's Python, throwaway ones: no test reads the user's own, whichever
+// module happens to be imported first.
+mkdirSync(join(root, 'skills'));
+mkdirSync(join(root, 'venv'));
+process.env.AETHER_SKILLS_DIR = join(root, 'skills');
+process.env.VIDEO_LESSON_VENV = join(root, 'venv');
