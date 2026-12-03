@@ -4,9 +4,9 @@ Aether is a personal assistant that runs entirely on your own computer: a dashbo
 an agent that reads them, writes to them, searches the web and works on a schedule. The notes are an Obsidian vault, and
 the agent is the Claude Code CLI you already have installed.
 
-![A question to the agent: the prism pulses and lights the notes being read, the reply arrives, the chat grows wider, taller and to the whole screen; then the Learn board, a Recall answer judged against its key points, and the Planner in day and week view](docs/img/demo.gif)
+![A note lights its layer of the prism and the notes it links to; a question to the agent and its reply; the accent of the interface changed to cyan and violet; then Interviews, the Learn board with the path of a track, the Planner with its timer running and a task ticked, and a skill with what it touched and may use](docs/img/demo.gif)
 
-The same 32 seconds as [video](docs/img/demo.mp4). The agent's replies in it, the chat answer and the Recall judgement, are canned, so recording spent no plan usage.
+The same 34 seconds as [video](docs/img/demo.mp4). The agent's reply in it is canned, so recording spent no plan usage.
 
 | | |
 | --- | --- |
@@ -189,7 +189,7 @@ the panel above the chat folds to its title. The choice is remembered and is the
    flashes, fog fades it, and the flow speeds up with the wind.
 7. **The chat** on this screen knows the day you are looking at: "move the run to 18:30" changes the block.
 
-![The week view: seven columns with blocks and interview steps, and the chance of rain selected on the weather strip](docs/img/planner-week.png)
+![The week view: seven columns with the blocks of the week, under the weather strip](docs/img/planner-week.png)
 
 The **week** view shows the seven days side by side; blocks can be dragged from one day to another. Past days are a
 record and cannot be changed.
@@ -206,14 +206,14 @@ computer was off runs once at startup.
 
 ### Skills
 
-![The skills screen: skill files on the left, the instructions editor in the center, connections and recent uses on the right](docs/img/skills.png)
+![The skills screen: skill files on the left, the instructions editor in the center, and on the right its recent uses, the graph of the notes it touched and the connections it may use](docs/img/skills.png)
 
 A skill is a file of instructions in the vault: how you want a kind of work done. Write one, say when it applies, and
 the agent reads the file whenever a request matches. Each use is recorded with the notes touched.
 
 ### Learn
 
-![The Learn screen: the tracks on the left, each with its switch, and on the right the cards of every track that is on, grouped by section](docs/img/learn.png)
+![The Learn screen: the tracks on the left, each with its switch, and on the right the cards of every track that is on, grouped by section, with the path of each track beside them](docs/img/learn.png)
 
 Paste the link of a job posting (or its text) or of a course in the bar at the top, or type a topic. The agent breaks it down into a
 **Track**: sections of **Cards**, one concept each, with the problem it solves and something to practise. Everything
@@ -245,7 +245,7 @@ skill's own programs, which record the narration and render a film of about four
 more and needs the skill's one-time setup. This screen was run with the stand-in agent only; see the "Not confirmed" list in the
 [roadmap](ROADMAP.md).
 
-![Recall: an interview in two days puts its track's questions first; the question, the answer box with Speak and I do not know, and the progress on the right](docs/img/recall.png)
+![Recall: the questions of the day on the left, the question with the answer box, Speak and I do not know, and the progress on the right](docs/img/recall.png)
 
 **Recall** (on the board) keeps what you learned in memory. Each card ticked as learned gets two questions, one to
 explain the concept and one to apply it, written by Opus and checked by Sonnet with a web search, each with a model
