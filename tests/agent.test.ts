@@ -2,12 +2,13 @@
 // so the three permission modes are checked on the arguments the real CLI would receive, without spending plan usage.
 import { test, expect, describe, beforeEach } from 'bun:test';
 import { vault, put, read, exists, agent, calls, flag, events, failure, day, VAULT } from './helpers.ts';
-import { ask, job, alone, conversation, newConversation, openConversation, jsonFromReply, MODELS } from '../server/agent.ts';
+import { ask, job, alone, conversation, newConversation, openConversation, jsonFromReply, ruleRoot, MODELS } from '../server/agent.ts';
 import { config, changeRoutine, runRoutine, panel, decideProposal, proposals, notices, log, tick, forgetFailures, RETRY_MINUTES } from '../server/routines.ts';
 import { skills, createSkill } from '../server/skills.ts';
 import { createProcess, changeProcess } from '../server/career.ts';
 
 const never = new AbortController().signal;
+const ROOT = ruleRoot(VAULT);                    // the vault as a permission rule names it: the path itself, except on Windows
 beforeEach(() => { vault({}); agent(); });
 
 describe('how the CLI is started', () => {
@@ -17,14 +18,21 @@ describe('how the CLI is started', () => {
     expect(c.cwd).toBe(VAULT);
     expect(c.prompt).toBe('hello');
     expect(flag(c.args, '--tools')).toEqual(['Read,Glob,Grep,Edit,Write,WebSearch,WebFetch']);
-    expect(flag(c.args, '--allowedTools')).toEqual([`Edit(/${VAULT}/**)`, `Write(/${VAULT}/**)`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
+    expect(flag(c.args, '--allowedTools')).toEqual([`Edit(/${ROOT}/**)`, `Write(/${ROOT}/**)`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
     expect(flag(c.args, '--permission-mode')).toEqual(['dontAsk']);
   });
   test('unattended it may write only its own folder and the dossiers', async () => {
     await alone('refresh the dossier');
     const allowed = flag(calls()[0].args, '--allowedTools');
-    expect(allowed).toEqual([`Edit(/${VAULT}/Aether/**)`, `Write(/${VAULT}/Aether/**)`, `Edit(/${VAULT}/Interviews/**/Dossier.md)`, `Write(/${VAULT}/Interviews/**/Dossier.md)`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
-    expect(allowed).not.toContain(`Edit(/${VAULT}/**)`);
+    expect(allowed).toEqual([`Edit(/${ROOT}/Aether/**)`, `Write(/${ROOT}/Aether/**)`, `Edit(/${ROOT}/Interviews/**/Dossier.md)`, `Write(/${ROOT}/Interviews/**/Dossier.md)`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
+    expect(allowed).not.toContain(`Edit(/${ROOT}/**)`);
+  });
+  test('Regression: a write rule names a Windows folder the way the CLI compares it, or every write is refused', () => {
+    expect(ruleRoot('C:\\Users\\me\\My Notes')).toBe('/c/Users/me/My Notes');
+    expect(ruleRoot('d:/Vault')).toBe('/d/Vault');
+    expect(ruleRoot('/home/me/Notes')).toBe('/home/me/Notes');                              // elsewhere the path is the rule
+    expect(`Edit(/${ruleRoot('C:\\Users\\me\\My Notes')}/**)`).toBe('Edit(//c/Users/me/My Notes/**)');
+    expect(ROOT).not.toContain('\\');
   });
   test('read-only jobs get no writing tool at all', async () => {
     await alone('draft the plan', { readOnly: true });
@@ -210,7 +218,7 @@ describe('routines and proposals', () => {
     expect(await runRoutine('dossier')).toBe(true);
     expect(calls()).toHaveLength(1);
     expect(calls()[0].prompt).toContain('Interviews/Wise - Engineer/Dossier.md');
-    expect(flag(calls()[0].args, '--allowedTools')).toContain(`Write(/${VAULT}/Interviews/**/Dossier.md)`);
+    expect(flag(calls()[0].args, '--allowedTools')).toContain(`Write(/${ROOT}/Interviews/**/Dossier.md)`);
     const [run] = await log();
     expect(run).toMatchObject({ routine: 'dossier', result: 'ok', cost: 0.0123 });
     expect((await panel()).routines.find(r => r.id === 'dossier')!.ranToday).toBe(true);

@@ -5,6 +5,7 @@ import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { put, read, exists, agent, calls, flag, day } from './helpers.ts';
+import { ruleRoot } from '../server/agent.ts';
 
 const REPO = join(import.meta.dir, '..');
 const root = mkdtempSync(join(tmpdir(), 'aether-http-')), V = join(root, 'vault'), F = join(root, 'fake');
@@ -175,7 +176,7 @@ describe('the agent through the server', () => {
     // Regression: with a relative vault the write permission pointed at a folder that does not exist.
     const c = calls(F)[0];
     expect(c.cwd).toBe(V);
-    expect(flag(c.args, '--allowedTools')).toContain(`Edit(/${V}/**)`);
+    expect(flag(c.args, '--allowedTools')).toContain(`Edit(/${ruleRoot(V)}/**)`);
     expect((await send('POST', '/api/chat', { text: '   ' })).status).toBe(400);
   });
   test('a message from the Planner carries the day on screen', async () => {
