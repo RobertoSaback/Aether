@@ -4,9 +4,9 @@ Aether is a personal assistant that runs entirely on your own computer: a dashbo
 an agent that reads them, writes to them, searches the web and works on a schedule. The notes are an Obsidian vault, and
 the agent is the Claude Code CLI you already have installed.
 
-![A question to the agent: the prism pulses and lights the notes being read, the reply arrives, the chat grows wider, taller and to the whole screen; then the Planner in day and week view](docs/img/demo.gif)
+![A question to the agent: the prism pulses and lights the notes being read, the reply arrives, the chat grows wider, taller and to the whole screen; then the Learn board, a Recall answer judged against its key points, and the Planner in day and week view](docs/img/demo.gif)
 
-The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is canned, so recording spent no plan usage.
+The same 32 seconds as [video](docs/img/demo.mp4). The agent's replies in it, the chat answer and the Recall judgement, are canned, so recording spent no plan usage.
 
 | | |
 | --- | --- |
@@ -194,7 +194,7 @@ the panel above the chat folds to its title. The choice is remembered and is the
 The **week** view shows the seven days side by side; blocks can be dragged from one day to another. Past days are a
 record and cannot be changed.
 
-![The routines sheet over the schedule: four routines with their times, a pending proposal and the log of runs](docs/img/planner-routines.png)
+![The routines sheet over the schedule: five routines with their times and switches, and a pending proposal](docs/img/planner-routines.png)
 
 **Routines** open on a sheet over the schedule. One runs every three days, the reading of the job boards of the
 companies you watch. Three run every morning, in order: a copy of the next 14 days of
@@ -212,6 +212,8 @@ A skill is a file of instructions in the vault: how you want a kind of work done
 the agent reads the file whenever a request matches. Each use is recorded with the notes touched.
 
 ### Learn
+
+![The Learn screen: the tracks on the left, each with its switch, and on the right the cards of every track that is on, grouped by section](docs/img/learn.png)
 
 Paste the link of a job posting (or its text) in the bar at the top, or type a topic. The agent breaks it down into a
 **Track**: sections of **Cards**, one concept each, with the problem it solves and something to practise. Everything
@@ -233,6 +235,8 @@ skill's own programs, which record the narration and render a film of about four
 more and needs the skill's one-time setup. This screen was run with the stand-in agent only; see the "Not confirmed" list in the
 [roadmap](ROADMAP.md).
 
+![Recall: an interview in two days puts its track's questions first; the question, the answer box with Speak and I do not know, and the progress on the right](docs/img/recall.png)
+
 **Recall** (on the board) keeps what you learned in memory. Each card ticked as learned gets two questions, one to
 explain the concept and one to apply it, written by Opus and checked by Sonnet with a web search, each with a model
 answer and the key points a good answer must hold, weighted to 100. You answer in your own words, in English or
@@ -249,6 +253,8 @@ for three days later; three misses make a weak point, which leaves the queue nex
 goes back when you choose. When a track prepares for a process with an interview in the next seven days, its questions
 come first until that day, and what would come back by then is asked now. The questions are notes in `Learn/<track>/recall/`
 ([ADR 0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md)). Run with the stand-in agent only.
+
+![A judged answer: the score with each key point, what was good, what was missing, what to change, the answer improved and the model answer](docs/img/recall-feedback.png)
 
 ### History of the vault
 
