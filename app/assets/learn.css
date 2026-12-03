@@ -23,8 +23,10 @@
 .tracks .plist { height: 660px; }
 .tcard { padding-bottom: 14px; }
 .tcard .t { max-width: 240px; }
-.tcard .bar { position: absolute; left: 12px; right: 12px; bottom: 7px; height: 2px; background: var(--line-soft); }
-.tcard .bar i { display: block; height: 100%; background: var(--cream); transition: width .6s cubic-bezier(.2, .7, .1, 1); }
+.tcard, .allrow { padding-bottom: 19px; }
+.tcard .bar, .allrow .bar { position: absolute; left: 12px; right: 12px; bottom: 8px; height: 6px; background: rgb(var(--cream-c) / .16); -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); }
+.tcard .bar i, .allrow .bar i { display: block; height: 100%; background: var(--red); transition: width .6s cubic-bezier(.2, .7, .1, 1); }
+.tcard.off .bar i { background: var(--dim); }
 .tcard.busy .s { color: var(--red); animation: blink 1.4s infinite; }
 
 /* ---- centre: the board ---- */
@@ -36,8 +38,8 @@
 .btools { right: 16px; top: 14px; display: flex; align-items: center; gap: 14px; }
 .more.warn:hover, .ghost.warn:hover { color: var(--red); }
 .ghost.warn { color: var(--dim); }
-.meter { left: 18px; top: 60px; width: 1123px; height: 1px; background: var(--line-soft); }
-.meter i { display: block; height: 100%; width: 0; background: var(--cream); box-shadow: 0 0 6px rgb(var(--cream-c) / .7); transition: width .8s cubic-bezier(.2, .7, .1, 1); }
+.meter { left: 18px; top: 58px; width: 1123px; height: 5px; background: rgb(var(--cream-c) / .14); -webkit-mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 5px); }
+.meter i { display: block; height: 100%; width: 0; background: var(--red); transition: width .8s cubic-bezier(.2, .7, .1, 1); }
 .how { left: 18px; top: 71px; width: 1123px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .how div { position: relative; height: 46px; padding: 7px 10px 0 40px; border: 1px solid var(--line-soft); border-radius: 5px; overflow: hidden; }
 .how i { position: absolute; left: 11px; top: 9px; width: 19px; height: 19px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 3px; font-style: normal; font-family: var(--label); font-size: calc(9px + var(--ts)); color: var(--cream); }
@@ -45,7 +47,7 @@
 .how span { display: block; margin-top: 2px; font-size: calc(10.5px + var(--ts)); line-height: calc(13px + var(--ts)); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .board .status { top: 71px; width: 1123px; height: 46px; display: flex; align-items: center; cursor: default; }
 .board .status.err { white-space: normal; line-height: calc(13px + var(--ts)); cursor: pointer; }
-.lanes { left: 18px; top: 128px; width: 1135px; height: 580px; overflow-y: auto; padding-right: 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.lanes { left: 18px; top: 128px; width: 972px; height: 580px; overflow-y: auto; padding-right: 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
 .lhead { display: flex; align-items: center; gap: 9px; height: 30px; margin-top: 16px; }
 .lane:first-child .lhead { margin-top: 2px; }
@@ -60,9 +62,9 @@
 .lhead .tools button:hover, .lcard .tools button:hover { color: var(--cream); background: rgb(var(--cream-c) / .08); }
 .lhead .tools button[data-a="del"]:hover, .lcard .tools button[data-a="del"]:hover { color: var(--red); }
 
-.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 6px; border-radius: 5px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; border-radius: 5px; }
 .grid.into { outline: 1px dashed var(--red); outline-offset: 3px; }
-.lcard { position: relative; min-height: 142px; min-width: 0; padding: 10px 12px 40px; border: 1px solid var(--line-soft); border-radius: 5px; cursor: pointer; transition: border-color .25s, background .25s, opacity .25s; }
+.lcard { position: relative; min-height: 142px; min-width: 0; padding: 10px 84px 40px 12px; border: 1px solid var(--line-soft); border-radius: 5px; cursor: pointer; transition: border-color .25s, background .25s, opacity .25s; }
 .lcard:hover { border-color: var(--line); background: rgb(var(--cream-c) / .035); }
 .lcard.on { border-color: rgb(var(--red-c) / .7); }
 .lcard.drag { opacity: .35; }
@@ -71,7 +73,7 @@
 .lcard .tick { position: absolute; left: 11px; top: 11px; width: 15px; height: 15px; border: 1px solid var(--text); border-radius: 3px; transition: background .2s, border-color .2s; }
 .lcard .tick:hover { border-color: var(--bright); box-shadow: 0 0 0 3px rgb(var(--cream-c) / .08); }
 .lcard .tick::after { content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid var(--on-cream); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: 0; }
-.lcard.done .tick { background: var(--cream); border-color: var(--cream); }
+.lcard.done .tick { background: var(--red); border-color: var(--red); }
 .lcard.done .tick::after { opacity: 1; }
 .lcard .t { padding-left: 25px; min-height: 17px; font-size: calc(13.5px + var(--ts2)); line-height: calc(17px + var(--ts2)); color: var(--cream); overflow-wrap: anywhere; }
 .lcard.done .t { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--red); }
@@ -216,3 +218,38 @@
 .csheet select[multiple] { height: auto; min-height: 76px; padding: 4px; }
 .csheet select[multiple] option { padding: 1px 4px; border-radius: 2px; }
 .csheet select[multiple] option:checked { background: var(--cream) linear-gradient(var(--cream), var(--cream)); color: var(--on-cream); }
+
+/* ---- the drawing on a card: three layers, lit as it is learned ---- */
+.lcard .glyph { position: absolute; right: 10px; top: 9px; pointer-events: none; overflow: visible; }
+.glyph .ly { fill: var(--bg); stroke: rgb(var(--cream-c) / .38); stroke-width: .8; }
+.glyph .ly.on { stroke: var(--red); fill: rgb(var(--red-c) / .09); }
+.glyph .gr { fill: none; stroke: rgb(var(--cream-c) / .16); stroke-width: .6; }
+.glyph .gr.on { stroke: rgb(var(--red-c) / .45); }
+.glyph circle { fill: rgb(var(--cream-c) / .5); }
+.glyph circle.on { fill: var(--red); filter: drop-shadow(0 0 2px rgb(var(--red-c) / .9)); animation: ksp 3s ease-in-out infinite; }
+.glyph .ln { fill: none; stroke: var(--red); stroke-width: .8; opacity: .8; }
+.lcard.done .glyph { opacity: .85; }
+
+/* ---- the path at the right of the board ---- */
+.trail { left: 1010px; top: 128px; width: 138px; height: 580px; overflow-y: auto; scrollbar-width: none; padding: 0 0 8px; box-sizing: border-box; }
+.trail::-webkit-scrollbar { display: none; }
+.trail[hidden] { display: none; }
+.trail h3 { margin: 4px 0 14px; font-family: var(--label); font-weight: 400; font-size: calc(9px + var(--ts)); letter-spacing: .16em; color: var(--cream); }
+.trail h4 { margin: 12px 0 10px 24px; font-family: var(--label); font-weight: 400; font-size: calc(7.5px + var(--ts)); line-height: calc(11px + var(--ts)); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tnode { position: relative; display: block; padding: 0 0 16px 24px; cursor: pointer; color: var(--text); text-decoration: none; }
+.tnode::before { content: ''; position: absolute; left: 6.5px; top: 16px; bottom: -2px; border-left: 1px dashed var(--line); }
+.tnode:last-child::before { display: none; }
+.tnode i { position: absolute; left: 1px; top: 2px; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--dim); background: var(--bg); transition: box-shadow .2s, border-color .2s; }
+.tnode.part i { border-color: var(--red); box-shadow: inset 0 0 0 2px var(--bg), inset 0 0 0 6px rgb(var(--red-c) / .55); }
+.tnode.done i { border-color: var(--red); background: var(--red); box-shadow: 0 0 9px 2px rgb(var(--red-c) / .55); }
+.tnode small { display: block; font-family: var(--label); font-size: calc(8px + var(--ts)); line-height: calc(12px + var(--ts)); letter-spacing: .14em; color: var(--dim); }
+.tnode.part small, .tnode.done small { color: var(--red); }
+.tnode b { display: block; margin-top: 2px; font-family: var(--label); font-weight: 400; font-size: calc(8.5px + var(--ts)); line-height: calc(12px + var(--ts)); letter-spacing: .12em; text-transform: uppercase; color: var(--cream); overflow-wrap: anywhere; }
+.tnode span { display: block; margin-top: 2px; font-family: var(--label); font-size: calc(8px + var(--ts)); letter-spacing: .1em; color: var(--dim); }
+.tnode.hot i { border-color: var(--red); box-shadow: 0 0 0 3px rgb(var(--red-c) / .25); }
+.tnode.hot b { color: var(--bright); }
+.tlinks { left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.tlinks path { fill: none; stroke: rgb(var(--cream-c) / .3); stroke-width: 1; stroke-dasharray: 2 3; transition: stroke .2s; }
+.tlinks path.hot { stroke: var(--red); stroke-dasharray: none; filter: drop-shadow(0 0 3px rgb(var(--red-c) / .8)); }
+.lhead > i { order: 2; }
+.allrow .s { margin-bottom: 4px; }

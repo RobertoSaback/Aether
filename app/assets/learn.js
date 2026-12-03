@@ -53,7 +53,8 @@ function trackCard(tr, job) {
 function drawList() {
   plist.innerHTML = '';
   const on = data.tracks.filter(x => x.shown);
-  const every = el('div', `pcard allrow${cur ? '' : ' on'}`, `<div class="t">${t('ln.all')}</div><div class="s">${tn('ln.all.tracks', on.length)} · ${tn('ln.cards', on.reduce((n, x) => n + x.total, 0))}</div>`);
+  const allTotal = on.reduce((n, x) => n + x.total, 0), allDone = on.reduce((n, x) => n + x.done, 0);
+  const every = el('div', `pcard allrow${cur ? '' : ' on'}`, `<div class="t">${t('ln.all')}</div><div class="s">${tn('ln.all.tracks', on.length)} · ${tn('ln.cards', allTotal)}</div><i class="bar"><i style="width:${allTotal ? Math.round((allDone / allTotal) * 100) : 0}%"></i></i>`);
   every.addEventListener('click', () => open(null));
   if (data.tracks.length) plist.append(every);
   // the jobs on the Interviews board come first: a switch turns one into a Track, and takes its Cards off again
@@ -234,9 +235,25 @@ function edit(node, save) {
 }
 const editing = () => !!$('[contenteditable="plaintext-only"]') || !!$('.addcard input') || !$('#sheet').hidden;
 
+// a small drawing on each card: three layers, lit from the bottom as the card goes from a lesson to learned
+function glyph(c) {
+  let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const level = c.done ? 3 : c.lesson ? 1 : 0, W = 27, H = 11, cx = 32;
+  let out = '', prev = null;
+  for (let k = 0; k < 3; k++) {
+    const cy = 46 - k * 15, on = k < level;
+    const spots = [0, 1, 2].map(() => { const u = rnd() * 1.3 - 0.65, v = rnd() * 1.3 - 0.65; return [cx + (u - v) * W / 2, cy + (u + v) * H / 2]; });
+    if (on && prev) out += `<path class="ln" d="M${prev[0].map(n => n.toFixed(1)).join(' ')} L${spots[0].map(n => n.toFixed(1)).join(' ')}"/>`;
+    out += `<path class="${on ? 'ly on' : 'ly'}" d="M${cx} ${cy - H} L${cx + W} ${cy} L${cx} ${cy + H} L${cx - W} ${cy} Z"/><path class="${on ? 'gr on' : 'gr'}" d="M${cx - W / 2} ${cy - H / 2} L${cx + W / 2} ${cy + H / 2} M${cx + W / 2} ${cy - H / 2} L${cx - W / 2} ${cy + H / 2}"/>`
+      + spots.map(([x, y], i) => `<circle class="${on ? 'on' : ''}" style="animation-delay:${-(k + i * 0.6).toFixed(1)}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on ? 1.7 : 1.1}"/>`).join('');
+    prev = on ? spots : null;
+  }
+  return `<svg class="glyph" viewBox="0 0 64 60" width="64" height="60" aria-hidden="true">${out}</svg>`;
+}
 function cardHtml(c) {
   const writing = busyWith('lesson', c.id);
-  return `<span class="tick" role="checkbox" aria-checked="${c.done}" title="${esc(t(c.done ? 'ln.card.undo' : 'ln.card.tick'))}"></span>
+  return `${glyph(c)}<span class="tick" role="checkbox" aria-checked="${c.done}" title="${esc(t(c.done ? 'ln.card.undo' : 'ln.card.tick'))}"></span>
     <div class="t">${esc(c.title)}</div>${c.about ? `<div class="d">${esc(c.about)}</div>` : ''}${c.practice ? `<div class="p">${esc(c.practice)}</div>` : ''}
     ${c.link ? `<a class="ext" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(host(c.link))} ↗</a>` : ''}
     <div class="foot"><button class="go${writing ? ' busy' : c.lesson ? ' ready' : ''}"><i></i>${t(writing ? 'ln.card.writing' : c.lesson ? 'ln.card.open' : 'ln.card.write')}</button>
@@ -258,8 +275,8 @@ function drawBoard() {
   $('#b-view').hidden = !one;
   $('#b-view').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === (pathOn ? 'path' : 'cards')));
   $('#b-filter').hidden = pathOn;
-  lanes.hidden = pathOn; $('#pathview').hidden = !pathOn;
-  if (pathOn) { drawPath(); paintWork(); return; }
+  lanes.hidden = trail.hidden = pathOn; $('#pathview').hidden = !pathOn;
+  if (pathOn) { tlinks.innerHTML = ''; drawPath(); paintWork(); return; }
   lanes.innerHTML = '';
   let hits = 0;
   list.forEach(tr => {
@@ -305,8 +322,50 @@ function drawBoard() {
   else if (f && !hits) lanes.append(el('div', 'none', `<b>${t('ln.filter.none')}</b>${esc(q.trim())}`));
   if (one && cur.shown && !f) lanes.append(el('div', 'addlane', t('ln.section.add')));
   lanes.scrollTop = top;
+  drawTrail(list);
   paintWork();
 }
+
+/* ---------------- the path at the right of the board: one point for each Section, tied to its lane ---------------- */
+const trail = $('#trail'), tlinks = $('#tlinks');
+function drawTrail(list) {
+  const multi = list.length > 1;
+  trail.innerHTML = `<h3>${t('ln.trail')}</h3>` + list.filter(tr => tr.shown).map(tr => (multi ? `<h4 title="${esc(tr.title)}">${esc(tr.title)}</h4>` : '') + tr.sections.map((s, i) => {
+    const live = s.cards.filter(c => !c.stored), done = live.filter(c => c.done).length;
+    const state = live.length && done === live.length ? ' done' : done ? ' part' : '';
+    return `<a class="tnode${state}" data-track="${esc(tr.id)}" data-section="${esc(s.name)}"><i></i><small>${pad2(i + 1)}</small><b>${esc(s.name)}</b><span>${done} / ${live.length}</span></a>`;
+  }).join('')).join('');
+  placeLinks();
+}
+const laneOf = node => [...lanes.querySelectorAll('.lane')].find(l => l.dataset.track === node.dataset.track && l.dataset.section === node.dataset.section);
+// a dashed line from the rule of each lane in view to its point on the path
+function placeLinks() {
+  const x0 = lanes.offsetLeft + lanes.clientWidth + 2, x1 = trail.offsetLeft + 6, xm = x0 + 8;
+  const top = lanes.offsetTop + 6, bottom = lanes.offsetTop + lanes.clientHeight - 6;
+  tlinks.innerHTML = [...trail.querySelectorAll('.tnode')].map(node => {
+    const lane = laneOf(node), head = lane && lane.querySelector('.lhead');
+    if (!head) return '';
+    const y0 = lanes.offsetTop + head.offsetTop + head.offsetHeight / 2 - lanes.scrollTop, y1 = trail.offsetTop + node.offsetTop + 8 - trail.scrollTop;
+    const seen = y0 > top && y0 < bottom && y1 > top && y1 < bottom;
+    node.classList.toggle('seen', seen);
+    return seen ? `<path class="${node.classList.contains('hot') ? 'hot' : ''}" data-section="${esc(node.dataset.section)}" data-track="${esc(node.dataset.track)}" d="M${x0} ${y0.toFixed(1)} H${xm} V${y1.toFixed(1)} H${x1}"/>` : '';
+  }).join('');
+}
+lanes.addEventListener('scroll', placeLinks, { passive: true });
+trail.addEventListener('scroll', placeLinks, { passive: true });
+// the lane under the cursor lights its point and its line; so does the point itself
+function heat(track, section) {
+  trail.querySelectorAll('.tnode').forEach(n => n.classList.toggle('hot', n.dataset.track === track && n.dataset.section === section));
+  tlinks.querySelectorAll('path').forEach(p => p.classList.toggle('hot', p.dataset.track === track && p.dataset.section === section));
+}
+lanes.addEventListener('pointerover', e => { const l = e.target.closest('.lane'); heat(l?.dataset.track, l?.dataset.section); });
+lanes.addEventListener('pointerleave', () => heat());
+trail.addEventListener('pointerover', e => { const n = e.target.closest('.tnode'); heat(n?.dataset.track, n?.dataset.section); });
+trail.addEventListener('pointerleave', () => heat());
+trail.addEventListener('click', e => {
+  const n = e.target.closest('.tnode'), lane = n && laneOf(n);
+  if (lane) lanes.scrollTo({ top: lane.offsetTop - 4, behavior: 'smooth' });
+});
 $('#b-filter').addEventListener('input', e => { q = e.target.value; lanes.scrollTop = 0; drawBoard(); });
 $('#b-filter').addEventListener('keydown', e => { if (e.key === 'Escape' && q) { e.stopPropagation(); e.target.value = q = ''; drawBoard(); } });
 

@@ -1,30 +1,80 @@
 // Aether's layered prism: every note is a mesh that ripples like the sea.
 // Three.js, isometric orthographic camera. The glow is drawn on a second (2D) canvas and blurred in CSS.
+// A layer may carry dots (points of the note) and two layers a link: a line from a dot of one to a dot of the other.
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+import { onLook, accentHex } from './look.js';
 
 const ELEV = Math.asin(0.457);   // measured on the reference image: half-height / half-width of the rhombus
 const AZIM = Math.PI / 4;
 
-const VERT = /* glsl */`
+// the height of the sea at a point of a layer; waveAt() below is the same sum in JavaScript, for the ends of a link
+const WAVE = /* glsl */`
   uniform float uTime, uPhase, uAmp, uHill, uMouseAmp;
   uniform vec2 uMouse;
-  uniform float uHalf;
-  varying float vH, vEdge;
-  void main() {
-    vec3 p = position;
+  float wave(vec3 p) {
     float t = uTime;
     float w = sin((p.x - p.z) * 0.058 - t * 0.85 + uPhase) * 0.46
             + sin((p.x + p.z) * 0.064 - t * 0.55 + uPhase * 1.7) * 0.36
             + sin(p.x * 0.088 - p.z * 0.027 - t * 1.25 + uPhase * 0.6) * 0.18;
-    vEdge = step(uHalf - 0.5, max(abs(p.x), abs(p.z)));
     float r = length(p.xz);
     w += uHill * exp(-r * r / 9000.0);
     float d = distance(p.xz, uMouse);
     w += uMouseAmp * sin(d * 0.085 - t * 5.0) * exp(-d * d / 5200.0);
+    return w;
+  }`;
+function waveAt(u, x, z) {
+  const t = u.uTime.value, ph = u.uPhase.value;
+  let w = Math.sin((x - z) * 0.058 - t * 0.85 + ph) * 0.46 + Math.sin((x + z) * 0.064 - t * 0.55 + ph * 1.7) * 0.36 + Math.sin(x * 0.088 - z * 0.027 - t * 1.25 + ph * 0.6) * 0.18;
+  w += u.uHill.value * Math.exp(-(x * x + z * z) / 9000);
+  const dx = x - u.uMouse.value.x, dz = z - u.uMouse.value.y, d2 = dx * dx + dz * dz;
+  w += u.uMouseAmp.value * Math.sin(Math.sqrt(d2) * 0.085 - t * 5) * Math.exp(-d2 / 5200);
+  return w * u.uAmp.value;
+}
+
+const VERT = /* glsl */`
+  ${WAVE}
+  uniform float uHalf;
+  varying float vH, vEdge;
+  void main() {
+    vec3 p = position;
+    float w = wave(p);
+    vEdge = step(uHalf - 0.5, max(abs(p.x), abs(p.z)));
     p.y += w * uAmp;
     vH = w;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   }`;
+
+// the dots of a layer ride its waves; the ones at the end of a link are larger
+const DOT_VERT = /* glsl */`
+  ${WAVE}
+  attribute float aSize;
+  uniform float uDpr;
+  varying float vTw;
+  void main() {
+    vec3 p = position;
+    p.y += wave(p) * uAmp;
+    vTw = 0.72 + 0.28 * sin(uTime * 1.7 + p.x * 0.37 + p.z * 0.23 + uPhase);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    gl_PointSize = aSize * uDpr;
+  }`;
+const DOT_FRAG = /* glsl */`
+  uniform vec3 uDot, uBright;
+  uniform float uGlow, uAppear;
+  varying float vTw;
+  void main() {
+    float d = length(gl_PointCoord - 0.5) * 2.0;
+    float a = smoothstep(1.0, 0.25, d);
+    gl_FragColor = vec4(mix(uDot, uBright, max(uGlow, 0.5 * (1.0 - d))), a * uAppear * mix(0.8 * vTw, 1.0, uGlow));
+  }`;
+const LINK_VERT = /* glsl */`
+  attribute float aLit;
+  varying float vLit;
+  void main() { vLit = aLit; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const LINK_FRAG = /* glsl */`
+  uniform vec3 uDot, uBright;
+  uniform float uOnlyLit;
+  varying float vLit;
+  void main() { gl_FragColor = vec4(mix(uDot, uBright, vLit * 0.55), uOnlyLit > 0.5 ? vLit : mix(0.5, 1.0, vLit)); }`;
 
 const FRAG = /* glsl */`
   uniform vec3 uColor, uBright;
@@ -54,8 +104,11 @@ function gridGeometry(half, n) {
 }
 
 const srgb = hex => new THREE.Color(hex).convertLinearToSRGB(); // raw material: the colour goes out exactly as the hex says
-const RAMP = [[0, '#d3231a'], [0.35, '#dc4733'], [0.6, '#e88a68'], [0.8, '#f0b48c'], [1, '#f3d2a8']];
-function ramp(f) {
+// the colours of the layers, oldest to newest: from the accent, a little darker, up to cream
+const CREAM = '#f3d2a8';
+const mixHex = (a, b, k) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+const rampOf = accent => [[0, mixHex(accent, '#000000', 0.3)], [0.22, mixHex(accent, '#000000', 0.1)], [0.5, mixHex(accent, CREAM, 0.55)], [0.75, mixHex(accent, CREAM, 0.85)], [1, CREAM]];
+function ramp(RAMP, f) {
   for (let i = 1; i < RAMP.length; i++) {
     if (f <= RAMP[i][0]) {
       const [f0, c0] = RAMP[i - 1], [f1, c1] = RAMP[i];
@@ -64,6 +117,8 @@ function ramp(f) {
   }
   return srgb(RAMP[RAMP.length - 1][1]);
 }
+// a small repeatable random, so that a layer keeps its dots from one visit to the next
+function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 export function createPrism(opts) {
   const {
@@ -71,6 +126,7 @@ export function createPrism(opts) {
     half = 150, tall = 472, layers: count = 24, grid = 46,
     amp = 7, alpha = 0.5, glowCanvas2 = null, spread = 12,
     pad = [16, 30], outer = true, weak = 0.16, strong = 0.62, hill = 1.5, frame = true, speed = 1,
+    dots = 0, dotSize = 5, dotRise = 0,
   } = opts;
   const [cx, cy] = center;
 
@@ -87,8 +143,10 @@ export function createPrism(opts) {
   const scene = new THREE.Scene();
   const geo = gridGeometry(half, grid);
   const fillGeo = new THREE.PlaneGeometry(2 * half, 2 * half, grid, grid).rotateX(-Math.PI / 2);
-  const bright = srgb('#ffe9d0');
-  const state = { layers: [], selected: new Set(), hover: -1, mouse: null, time: 0, speaking: false, speak: 0 };
+  const bright = new THREE.Color(), dot = new THREE.Color(), dpr = { value: 1 };
+  let RAMP = rampOf(accentHex()), haloInk = accentHex();
+  const state = { layers: [], selected: new Set(), hover: -1, mouse: null, time: 0, speaking: false, speak: 0, links: [] };
+  const step = (2 * half) / grid;
 
   function makeLayer(i, y) {
     const u = {
@@ -108,7 +166,60 @@ export function createPrism(opts) {
     fill.layers.enable(1);
     mesh.position.y = y;
     scene.add(mesh);
-    return { mesh, lines, fill, u, y, targetY: y, glow: 0, appear: 1 };
+    const L = { mesh, lines, fill, u, y, targetY: y, glow: 0, appear: 1, points: null, spots: [] };
+    if (dots) {                                     // dots on crossings of the mesh, away from the rim
+      const rnd = seeded(i * 7919 + 13), pos = [];
+      for (let k = 0; k < dots; k++) {
+        const x = -half + (4 + Math.floor(rnd() * (grid - 7))) * step, z = -half + (4 + Math.floor(rnd() * (grid - 7))) * step;
+        L.spots.push([x, z]); pos.push(x, dotRise ? (rnd() - 0.5) * dotRise : 0, z);   // dotRise: the dots float above and below the layer, inside the box
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('aSize', new THREE.Float32BufferAttribute(L.spots.map((_, k) => dotSize * (0.7 + 0.6 * ((k * 5) % 7) / 6)), 1));
+      const du = { ...u, uDpr: dpr, uDot: { value: dot }, uAppear: { value: 1 } };
+      L.points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: du, vertexShader: DOT_VERT, fragmentShader: DOT_FRAG, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
+      L.points.frustumCulled = false; L.du = du;
+      L.points.renderOrder = 9997;                  // over every layer: the dots show through the prism, like lights inside it
+      mesh.add(L.points);
+    }
+    return L;
+  }
+
+  // the links: one line each, from a dot of a layer to a dot of another. Drawn over the layers, and again (lit ones only) in the glow.
+  const linkGeo = new THREE.BufferGeometry();
+  const linkMat = only => new THREE.ShaderMaterial({ uniforms: { uDot: { value: dot }, uBright: { value: bright }, uOnlyLit: { value: only } }, vertexShader: LINK_VERT, fragmentShader: LINK_FRAG, transparent: true, depthTest: false, blending: THREE.AdditiveBlending });
+  const linkLines = new THREE.LineSegments(linkGeo, linkMat(0)), linkGlow = new THREE.LineSegments(linkGeo, linkMat(1));
+  linkLines.renderOrder = linkGlow.renderOrder = 9998; linkLines.frustumCulled = linkGlow.frustumCulled = false;
+  linkGlow.layers.set(1);
+  scene.add(linkLines, linkGlow);
+  function setLinks(pairs) {
+    const n = state.layers.length, used = new Map(), list = [];
+    const spot = i => { const k = used.get(i) || 0; used.set(i, k + 1); return k % Math.max(1, dots); };
+    for (const [a, b] of pairs) if (dots && a !== b && a >= 0 && b >= 0 && a < n && b < n) list.push({ a, b, sa: spot(a), sb: spot(b), lit: 0 });
+    state.links = list;
+    linkGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(list.length * 6), 3));
+    linkGeo.setAttribute('aLit', new THREE.Float32BufferAttribute(new Float32Array(list.length * 2), 1));
+    state.layers.forEach((L, i) => {                // the dot at the end of a link is larger
+      if (!L.points) return;
+      const s = L.points.geometry.attributes.aSize, ends = Math.min(dots, used.get(i) || 0);
+      for (let k = 0; k < dots; k++) s.array[k] = k < ends ? dotSize * 1.9 : dotSize * (0.7 + 0.6 * ((k * 5) % 7) / 6);
+      s.needsUpdate = true;
+    });
+  }
+  function moveLinks(k) {
+    if (!state.links.length) return;
+    const pos = linkGeo.attributes.position, lit = linkGeo.attributes.aLit;
+    state.links.forEach((l, n) => {
+      const A = state.layers[l.a], B = state.layers[l.b]; if (!A || !B) return;
+      const [ax, az] = A.spots[l.sa], [bx, bz] = B.spots[l.sb];
+      pos.setXYZ(n * 2, ax, A.mesh.position.y + waveAt(A.u, ax, az), az);
+      pos.setXYZ(n * 2 + 1, bx, B.mesh.position.y + waveAt(B.u, bx, bz), bz);
+      const want = Math.min(1, Math.max(A.glow, B.glow) + state.speak * 0.35) * Math.min(A.appear, B.appear);
+      l.lit += (want - l.lit) * k * 1.4;
+      const beat = l.lit * (0.86 + 0.14 * Math.sin(state.time * 2.4 + n));
+      lit.setX(n * 2, beat); lit.setX(n * 2 + 1, beat);
+    });
+    pos.needsUpdate = lit.needsUpdate = true;
   }
 
   const yOf = (i, n) => -tall / 2 + (n === 1 ? tall / 2 : (i * tall) / (n - 1));
@@ -116,13 +227,21 @@ export function createPrism(opts) {
     const n = state.layers.length;
     state.layers.forEach((L, i) => {
       L.targetY = yOf(i, n);
-      L.u.uColor.value.copy(ramp(n === 1 ? 1 : i / (n - 1)));
+      L.u.uColor.value.copy(ramp(RAMP, n === 1 ? 1 : i / (n - 1)));
       L.u.uHill.value = i === n - 1 ? hill : 0;
       L.fill.renderOrder = i * 2; L.lines.renderOrder = i * 2 + 1;
     });
   }
   for (let i = 0; i < count; i++) state.layers.push(makeLayer(i, yOf(i, count)));
-  restyle();
+  // the accent of the look: the ramp of the layers, the dots and links, the light of a lit layer and its halo
+  function tint() {
+    const accent = accentHex();
+    RAMP = rampOf(accent); haloInk = accent;
+    dot.copy(srgb(accent)); bright.copy(srgb(mixHex(accent, '#fff3e2', 0.6)));
+    restyle();
+  }
+  tint();
+  const unlook = onLook(tint);
 
   // the box: strong front edges, faint back edges, and the dotted outline outside
   if (frame) {
@@ -162,10 +281,11 @@ export function createPrism(opts) {
   }
 
   function resize(scale = 1) {
-    const dpr = Math.min(2.5, (window.devicePixelRatio || 1) * Math.max(1, scale));
-    renderer.setPixelRatio(dpr);
+    const ratio = Math.min(2.5, (window.devicePixelRatio || 1) * Math.max(1, scale));
+    dpr.value = ratio;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(width, height, false);
-    for (const c of [glowCanvas, glowCanvas2]) if (c) { c.width = Math.round(width * dpr); c.height = Math.round(height * dpr); }
+    for (const c of [glowCanvas, glowCanvas2]) if (c) { c.width = Math.round(width * ratio); c.height = Math.round(height * ratio); }
   }
   resize();
 
@@ -226,7 +346,9 @@ export function createPrism(opts) {
       } else L.u.uMouseAmp.value += (0 - L.u.uMouseAmp.value) * k;
       L.lines.layers.set(0);
       if (L.glow > 0.02 || state.speak > 0.02) L.lines.layers.enable(1);
+      if (L.points) { L.du.uAppear.value = L.appear; L.points.layers.mask = L.lines.layers.mask; }
     });
+    moveLinks(k);
     if (glowCtx) {
       camera.layers.set(1);
       renderer.render(scene, camera);
@@ -238,7 +360,7 @@ export function createPrism(opts) {
         haloCtx.clearRect(0, 0, w, h);
         haloCtx.drawImage(glowCanvas, 0, 0);
         haloCtx.globalCompositeOperation = 'multiply';
-        haloCtx.fillStyle = '#ff5a3c'; haloCtx.fillRect(0, 0, w, h);
+        haloCtx.fillStyle = haloInk; haloCtx.fillRect(0, 0, w, h);
         haloCtx.globalCompositeOperation = 'destination-in';
         haloCtx.drawImage(glowCanvas, 0, 0);
       }
@@ -257,6 +379,8 @@ export function createPrism(opts) {
     speak(on) { state.speaking = !!on; },
     pointer(px, py) { state.mouse = px == null ? null : [px, py]; return px == null ? -1 : pick(px, py); },
     pick, anchor, toScreen, resize,
+    // the links between layers, as pairs of layer numbers
+    links(pairs) { setLinks(pairs || []); },
     // where the cursor is on the prism: the layer and the (x, z) point on it, from -1 to 1
     locate(px, py) {
       const i = pick(px, py); if (i < 0) return null;
@@ -269,6 +393,7 @@ export function createPrism(opts) {
       L.appear = 0;
       state.layers.push(L);
       restyle();
+      setLinks(state.links.map(l => [l.a, l.b]));
       return n;
     },
     // sets the number of layers in one go (the vault changed); the existing ones stay where they are
@@ -276,13 +401,14 @@ export function createPrism(opts) {
       n = Math.max(1, n);
       while (state.layers.length > n) {
         const L = state.layers.pop();
-        scene.remove(L.mesh); L.lines.material.dispose(); L.fill.material.dispose();
+        scene.remove(L.mesh); L.lines.material.dispose(); L.fill.material.dispose(); if (L.points) { L.points.geometry.dispose(); L.points.material.dispose(); }
       }
       while (state.layers.length < n) { const L = makeLayer(state.layers.length, tall / 2 + 70); L.appear = 0; state.layers.push(L); }
       state.selected = new Set([...state.selected].filter(i => i < n));
       if (state.hover >= n) state.hover = -1;
       restyle();
+      setLinks(state.links.map(l => [l.a, l.b]));
     },
-    stop() { cancelAnimationFrame(raf); },
+    stop() { cancelAnimationFrame(raf); unlook(); },
   };
 }

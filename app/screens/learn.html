@@ -43,6 +43,9 @@
     </div>
     <div class="status" id="b-status" hidden></div>
     <div class="lanes" id="lanes"></div>
+    <!-- the Sections of the Tracks on the board, as a path down the right side; a line ties each lane to its point -->
+    <svg class="tlinks" id="tlinks" aria-hidden="true"></svg>
+    <div class="trail" id="trail"></div>
     <!-- the Path of the open Track and what is worth reading for it (docs/adr/0028) -->
     <div class="pathview" id="pathview" hidden>
       <div class="ptools"><span class="phint" id="p-hint"></span><a class="more" id="p-draw" data-i18n="ln.path.draw" data-i18n-title="ln.path.draw.tip">DRAW THE PATH</a><a class="more" id="p-find" data-i18n="ln.res.find" data-i18n-title="ln.res.find.tip">FIND RESOURCES</a></div>
