@@ -23,7 +23,7 @@ export const KINDS = ['guide', 'book', 'article', 'course', 'practice', 'video',
 
 // lesson: when its file was written. stored: put away by the user; it stays in the note, off the board and out of the count.
 // after: the ids of its Prerequisites, Cards of the same Track to learn before it.
-export type Card = { id: string; title: string; about: string; practice: string; link: string; after: string[]; done: boolean; stored: boolean; lesson: string | null; video: string | null };   // video: when its film was made
+export type Card = { id: string; title: string; about: string; practice: string; link: string; after: string[]; done: boolean; stored: boolean; lesson: string | null; video: string | null; cover: string | null };   // video: when its film was made. cover: when its drawing was
 // weight: the share of a Course's exam the Section covers, only when the official guide states it.
 export type Section = { name: string; cards: Card[]; weight?: number };
 export type Resource = { title: string; url: string; kind: typeof KINDS[number]; why: string };
@@ -48,6 +48,31 @@ const end = (s: string) => s.replace(/[.\s]+$/, '');                    // a sen
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 const lessonRel = (id: string, card: string) => `Learn/${id}/lessons/${card}/lesson.html`;
+const coverRel = (id: string, card: string) => `Learn/${id}/lessons/${card}/cover.svg`;
+// The Cover of a Card is a drawing the agent wrote. The page shows it as an image, where a script cannot run; even so
+// only a plain drawing counts as one: no script, no handler, nothing fetched from outside the file.
+export const ACCENT_INK = '#ffb028';                                   // the colour the agent paints the lit part with; the server swaps it for the accent of the look
+export function plainSvg(text: string): boolean {
+  if (text.length > 600_000 || !/^\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(text) || !/<\/svg>\s*$/i.test(text)) return false;
+  return !/<\s*(script|foreignObject|iframe|image|animate|set|use|a)\b|\son[a-z]+\s*=|javascript:|@import|url\(\s*["']?(?!#)|href\s*=\s*["'](?!#)/i.test(text);
+}
+const covers = new Map<string, { at: string; ok: boolean }>();           // a file is read again only when it changed
+async function coverAt(id: string, card: string): Promise<string | null> {
+  const path = join(VAULT, coverRel(id, card));
+  try {
+    const st = await stat(path), at = st.mtime.toISOString();
+    if (!st.isFile() || !st.size) return null;
+    let seen = covers.get(path);
+    if (!seen || seen.at !== at) { seen = { at, ok: plainSvg(await Bun.file(path).text()) }; covers.set(path, seen); }
+    return seen.ok ? at : null;
+  } catch { return null; }
+}
+// the drawing as the page gets it: its lit part in the accent the user chose (six hex digits), or as it was written
+export async function coverFile(id: string, card: string, accent = ''): Promise<string | null> {
+  if (!validId(id) || !validCard(card) || !(await coverAt(id, card))) return null;
+  const text = await Bun.file(join(VAULT, coverRel(id, card))).text();
+  return /^[0-9a-f]{6}$/i.test(accent) ? text.replaceAll(new RegExp(ACCENT_INK, 'gi'), '#' + accent.toLowerCase()) : text;
+}
 async function lessonAt(id: string, card: string): Promise<string | null> {
   try { const s = await stat(join(VAULT, lessonRel(id, card))); return s.isFile() && s.size > 0 ? s.mtime.toISOString() : null; } catch { return null; }
 }
@@ -68,7 +93,7 @@ async function read(id: string): Promise<Track | null> {
       let cid = validCard(c.fields['id'] || '') ? c.fields['id'] : idOf(c.title);
       while (seen.has(cid)) cid += 'x';
       seen.add(cid);
-      found.push({ id: cid, title: c.title, about: c.fields['about'] || '', practice: c.fields['practice'] || '', link: link(c.fields['link']), after: ids(c.fields['after']), done: /^(yes|true|x)$/i.test(c.fields['done'] || ''), stored: /^(yes|true|x)$/i.test(c.fields['stored'] || ''), lesson: await lessonAt(id, cid), video: await videoAt(id, cid) });
+      found.push({ id: cid, title: c.title, about: c.fields['about'] || '', practice: c.fields['practice'] || '', link: link(c.fields['link']), after: ids(c.fields['after']), done: /^(yes|true|x)$/i.test(c.fields['done'] || ''), stored: /^(yes|true|x)$/i.test(c.fields['stored'] || ''), lesson: await lessonAt(id, cid), video: await videoAt(id, cid), cover: await coverAt(id, cid) });
     }
     const w = parts[i + 1].split(/^### /m)[0].match(/^Weight:\s*(\d{1,3})\s*%/im);
     sections.push({ name, cards: found, ...(w && weightOf(w[1]) ? { weight: weightOf(w[1]) } : {}) });
@@ -190,7 +215,8 @@ export const track = (id: string) => (validId(id) ? read(id) : Promise.resolve(n
 export async function skillState() {
   const has = async (name: string) => { try { return (await stat(join(SKILLS, name, 'SKILL.md'))).isFile(); } catch { return false; } };
   // video: the skill is there; videoSetup: its one-time setup was run on this machine, so it can make a film
-  return { lesson: await has('lesson'), video: await has('video-lesson'), videoSetup: await videoReady() };
+  // cover: the "anatomy" skill, for the drawing of a Card. diagrams: "diagram-design", for the diagrams inside a Lesson
+  return { lesson: await has('lesson'), video: await has('video-lesson'), videoSetup: await videoReady(), cover: await has('anatomy'), diagrams: await has('diagram-design') };
 }
 
 // The Processes still open on the Interviews board, each with the Track that prepares for it, when there is one.
@@ -315,7 +341,7 @@ export async function changeTrack(id: string, d: any): Promise<Track> {
     if (t.total >= MAX_CARDS) throw new Fail('error.cards_many', { n: MAX_CARDS });
     if (!t.sections.length) t.sections.push({ name: text(d.section, 60) || 'Concepts', cards: [] });
     const s = t.sections[d.section == null || d.section === '' ? 0 : sectionAt(d.section)];
-    s.cards.splice(place(d.to, s.cards.length), 0, { id: newCardId(), title, about: text(d.about, 400), practice: text(d.practice, 300), link: link(d.link), after: [], done: false, stored: false, lesson: null, video: null });
+    s.cards.splice(place(d.to, s.cards.length), 0, { id: newCardId(), title, about: text(d.about, 400), practice: text(d.practice, 300), link: link(d.link), after: [], done: false, stored: false, lesson: null, video: null, cover: null });
   } else if (op === 'card.change') {
     const { c } = find(d.card);
     if ('title' in d) { const v = text(d.title, 90); if (!v) throw new Fail('error.learn_title'); c.title = v; }
@@ -434,7 +460,7 @@ export async function receiveBreakdown(id: string, data: any): Promise<{ added: 
       if (!title || !key || known.has(key) || t.total + added >= MAX_CARDS) continue;
       if (!target) { if (t.sections.length >= MAX_SECTIONS) break; target = { name, cards: [] }; t.sections.push(target); }
       known.add(key);
-      const card: Card = { id: newCardId(), title, about: text(c?.about, 400), practice: text(c?.practice, 300), link: link(c?.link), after: [], done: false, stored: false, lesson: null, video: null };
+      const card: Card = { id: newCardId(), title, about: text(c?.about, 400), practice: text(c?.practice, 300), link: link(c?.link), after: [], done: false, stored: false, lesson: null, video: null, cover: null };
       target.cards.push(card); wanted.push({ card, after: c?.after });
       added++;
     }
@@ -524,13 +550,15 @@ export async function lessonPrompt(t: Track, c: Card, lang: Lang): Promise<strin
   const skill = await load(join(SKILLS, 'lesson', 'SKILL.md'));
   if (skill === null) throw new Fail('error.lesson_skill', { path: join(SKILLS, 'lesson') });
   const style = (await load(join(SKILLS, 'lesson', 'STYLE.md'))) || '';
+  const diagrams = await load(join(SKILLS, 'diagram-design', 'SKILL.md'));   // when it is installed, the diagrams of a lesson follow it
   const file = lessonRel(t.id, c.id);
   return `Write a lesson by following the skill below, the way its author wrote it. You are running inside Aether, so four things change:
 
 - The concept is already chosen (step 1): "${c.title}"${c.about ? `, described as: ${end(c.about)}` : ''}. Do not ask anything. If it holds several concepts, write about the one the title names and say in your reply what you left out.
 - It is one card of the study track "${t.title}"${t.kind === 'link' ? `, made from the job posting at ${t.source}` : t.kind === 'text' ? `, made from the posting in "Learn/${t.id}/Posting.md"` : ''}. The reader is preparing for that${c.practice ? `, and will then practise with this: ${end(c.practice)}` : ''}. When a note of the Vault shows a project of the reader where the concept applies, you may run the lesson's example on it.
 - The file to write is "${file}"${c.lesson ? ' (it exists: this run replaces it)' : ''}, not ./lessons/. You may write only inside that folder.
-- Skip step 4: there is no terminal, and Aether shows the file itself.
+- Skip step 4: there is no terminal, and Aether shows the file itself.${diagrams ? `
+- A diagram inside the lesson (an architecture, a flow, a sequence, a state machine, a data model, a timeline and the like) is drawn by the "diagram-design" skill at the end of this message, when a reader learns more from it than from a paragraph. Choose the type the way its section 3 says and keep its density. It is inline SVG inside the lesson file itself: no second file and no export. Its colours and type come from the lesson's STYLE.md, not from the skill's style guide: skip its section 0 and never ask about a style. Its reference files and scripts cannot be read or run here, so work from the text below.` : ''}
 
 Write the lesson in English. When the file is saved, answer in two or three lines: what the lesson covers and the source to read next.
 
@@ -538,5 +566,35 @@ Write the lesson in English. When the file is saved, answer in two or three line
 ${split(skill).body.trim()}
 
 ===== STYLE.md =====
-${style.trim()}`;
+${style.trim()}${diagrams ? `
+
+===== diagram-design: SKILL.md =====
+${split(diagrams).body.trim()}` : ''}`;
+}
+
+/* ---------------- the Cover of a Card: a drawing by the "anatomy" skill, written by hand as one SVG file ---------------- */
+// The skill builds its figures with a kit of Node programs and checks them in a browser. The agent of Aether has no
+// terminal (docs/adr/0024), so here it takes the skill's idea and its craft rules and writes the SVG itself.
+export async function coverPrompt(t: Track, c: Card): Promise<string> {
+  const skill = await load(join(SKILLS, 'anatomy', 'SKILL.md'));
+  if (skill === null) throw new Fail('error.cover_skill', { path: join(SKILLS, 'anatomy') });
+  const craft = (await load(join(SKILLS, 'anatomy', 'references', 'craft.md'))) || '';
+  const file = coverRel(t.id, c.id);
+  return `Draw the cover of a study card by following the "anatomy" skill below: the idea is explained by a real physical object whose working is the concept. You are running inside Aether, so these things change:
+
+- The concept is already chosen: "${c.title}"${c.about ? `, described as: ${end(c.about)}` : ''}. It is one card of the study track "${t.title}". Do not ask anything, do not quote a time and do not offer sizes: it is a Figure.
+- There is no terminal, no Node and no browser: the kit, the build scripts, the audit and the screenshots cannot run, and the skill's other files cannot be read. Write the SVG yourself, by the skill's workflow (truth first, invent the object, parts list, plan the world, paint back to front) and its craft rules. Project every point by hand with one camera: screen x = (x - y) * 0.866, screen y = (x + y) * 0.5 - z, then centre the drawing.
+- The result is one still drawing: no script, no animation, no interaction, no card frame, no title, no hint, no readout and no caption. No text at all, apart from at most one tiny engraved label.
+- It is a small picture on a card and is also opened large, so it must read as one clear object at 100 pixels and reward a close look: 30 to 50 solid parts, each sitting on another.
+- The file to write is "${file}"${c.cover ? ' (it exists: this run replaces it)' : ''}. You may write only inside that folder. It is a standalone SVG: it starts with <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 440">, has no background rectangle (the card behind it is black) and uses only path, polygon, polyline, line, circle, ellipse, rect and g, with fill and stroke written as attributes. No style sheet, no font, no image, no link, no gradient or filter that points outside the file.
+- Colours, for a black card: outlines "#e9dfcc" at stroke-width 1 with round joins; the faces of a solid in four tones by facing, "#161411" (away from the light), "#1f1c17", "#2a2620" and "#38332b" (the top); details and ticks "#8a8170". Exactly one part is lit, the one the reader should watch: paint it and its glow with "${ACCENT_INK}" and nothing else with that colour.
+- Never publish the figure anywhere.
+
+When the file is saved, answer in two lines, in English: what the object is, and which part of it stands for the concept.
+
+===== SKILL.md =====
+${split(skill).body.trim()}${craft ? `
+
+===== references/craft.md =====
+${craft.trim()}` : ''}`;
 }

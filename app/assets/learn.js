@@ -5,7 +5,7 @@ import { t, tn, label, cost } from './i18n.js';
 import { mount } from './router.js';
 import { conn } from './menu.js';
 import { initRecall, openRecall, recalling } from './recall.js';
-import { onLook } from './look.js';
+import { onLook, accentHex } from './look.js';
 
 const stage = mount('learn');
 const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
@@ -34,7 +34,7 @@ const lessonUrl = (tr, c) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}
 const plain = v => String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const byId = id => data.tracks.find(x => x.id === id) || null;
 const visible = () => (cur ? [cur] : data.tracks.filter(x => x.shown));       // the Tracks whose Cards are on the board
-const busyWith = (kind, id) => !!work && work.kind === kind && (kind === 'lesson' || kind === 'video' ? work.card === id : work.track === id);
+const busyWith = (kind, id) => !!work && work.kind === kind && (kind === 'lesson' || kind === 'video' || kind === 'cover' ? work.card === id : work.track === id);
 const TRACK_JOBS = { breakdown: 'ln.breaking', posting: 'ln.toint.busy', path: 'ln.path.busy', resources: 'ln.res.busy' };   // jobs about a whole Track, said under the board's title
 const cardFileUrl = (tr, c, name) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}/${name}`;
 
@@ -181,6 +181,19 @@ async function writeLesson(track, id) {
   // the agent may answer without having saved the file: say so instead of calling it written
   if (!r.error && !data.tracks.find(x => x.id === track)?.sections.some(s => s.cards.some(c => c.id === id && c.lesson))) { ended[id].error = t('ln.lesson.nofile'); paintWork(); }
 }
+// The Cover of a Card: a drawing of an object that stands for the concept, by the "anatomy" skill
+async function drawCover(track, id) {
+  if (work || !byId(track) || !data.skills.cover) return;
+  delete ended[id];
+  const r = await follow({ kind: 'cover', track, card: id }, `learn/tracks/${enc(track)}/cards/${enc(id)}/cover`, { model });
+  ended[id] = { error: r.error, said: r.said, cost: r.cost, cover: true };
+  await refresh();
+  if (!r.error && !cardOf(byId(track), id)?.cover) ended[id].error = t('ln.cover.nofile');
+  // the window of the Card may be closed: the line under the board's title says how it ended
+  told = { track, ok: !ended[id].error, text: ended[id].error || `${t('ln.cover.done', { cost: t('cost.equiv.caps', { cost: cost(r.cost) }) })} · ${cardOf(byId(track), id)?.title || ''}` };
+  paintWork();
+}
+const coverUrl = (tr, c) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}/cover?accent=${accentHex().slice(1)}&v=${encodeURIComponent(c.cover)}`;
 // The video of a Card: about half an hour of the agent and of the skill's programs, in six steps the window names.
 async function makeVideo(track, id, fresh) {
   if (work || !byId(track) || !data.skills.videoSetup) return;
@@ -206,10 +219,10 @@ function paintWork() {
     else if (was) box.innerHTML = was.error ? `<p class="err">${esc(was.error)}</p>` : `<small class="ok">${t('ln.video.done', { cost: t('cost.equiv.caps', { cost: cost(was.cost) }) })}</small>${md(was.said)}`;
     return;
   }
-  const writing = busyWith('lesson', id), end = ended[id];
+  const writing = busyWith('lesson', id) || busyWith('cover', id), end = ended[id];
   box.hidden = !(writing || end);
   if (writing) box.innerHTML = `<small>${esc(work.step || t('step.thinking'))}…</small>${work.said ? md(work.said) : ''}`;
-  else if (end) box.innerHTML = end.error ? `<p class="err">${esc(end.error)}</p>` : `<small class="ok">${t('ln.lesson.done', { cost: t('cost.equiv.caps', { cost: cost(end.cost) }) })}</small>${md(end.said)}`;
+  else if (end) box.innerHTML = end.error ? `<p class="err">${esc(end.error)}</p>` : `<small class="ok">${t(end.cover ? 'ln.cover.done' : 'ln.lesson.done', { cost: t('cost.equiv.caps', { cost: cost(end.cost) }) })}</small>${md(end.said)}`;
 }
 $('#b-status').addEventListener('click', () => { if (!work) { told = null; paintWork(); } });
 
@@ -251,13 +264,15 @@ function glyph(c) {
   }
   return `<svg class="glyph" viewBox="0 0 64 60" width="64" height="60" aria-hidden="true">${out}</svg>`;
 }
-function cardHtml(c) {
-  const writing = busyWith('lesson', c.id);
-  return `${glyph(c)}<span class="tick" role="checkbox" aria-checked="${c.done}" title="${esc(t(c.done ? 'ln.card.undo' : 'ln.card.tick'))}"></span>
+function cardHtml(c, tr) {
+  const writing = busyWith('lesson', c.id), drawing = busyWith('cover', c.id);
+  // the Cover, once drawn, takes the place of the small drawing of layers; a click opens it large
+  const art = c.cover && tr ? `<img class="cover" data-a="zoom" src="${esc(coverUrl(tr, c))}" alt="" title="${esc(t('ln.cover.zoom'))}">` : glyph(c);
+  return `${art}<span class="tick" role="checkbox" aria-checked="${c.done}" title="${esc(t(c.done ? 'ln.card.undo' : 'ln.card.tick'))}"></span>
     <div class="t">${esc(c.title)}</div>${c.about ? `<div class="d">${esc(c.about)}</div>` : ''}${c.practice ? `<div class="p">${esc(c.practice)}</div>` : ''}
     ${c.link ? `<a class="ext" href="${esc(c.link)}" target="_blank" rel="noopener noreferrer">${esc(host(c.link))} ↗</a>` : ''}
     <div class="foot"><button class="go${writing ? ' busy' : c.lesson ? ' ready' : ''}"><i></i>${t(writing ? 'ln.card.writing' : c.lesson ? 'ln.card.open' : 'ln.card.write')}</button>
-    <span class="tools"><button data-a="edit" title="${esc(t('ln.card.edit'))}">✎</button><button data-a="${c.stored ? 'restore' : 'store'}" title="${esc(t(c.stored ? 'ln.card.restore' : 'ln.card.store'))}">${c.stored ? '↥' : '↧'}</button><button data-a="del" title="${esc(t('ln.card.del.tip'))}">×</button></span></div>`;
+    <span class="tools">${data.skills.cover ? `<button data-a="cover" class="${drawing ? 'busy' : ''}" title="${esc(t(drawing ? 'ln.cover.busy' : c.cover ? 'ln.cover.again' : 'ln.cover.draw'))}">◈</button>` : ''}<button data-a="edit" title="${esc(t('ln.card.edit'))}">✎</button><button data-a="${c.stored ? 'restore' : 'store'}" title="${esc(t(c.stored ? 'ln.card.restore' : 'ln.card.store'))}">${c.stored ? '↥' : '↧'}</button><button data-a="del" title="${esc(t('ln.card.del.tip'))}">×</button></span></div>`;
 }
 function drawBoard() {
   const list = visible(), top = lanes.scrollTop, one = !!cur, f = plain(q).trim();
@@ -292,7 +307,7 @@ function drawBoard() {
       lane.dataset.section = s.name; lane.dataset.track = tr.id;
       const grid = $('.grid', lane);
       cards.forEach(c => {
-        const card = el('div', `lcard${c.done ? ' done' : ''}${win?.card === c.id && win.track === tr.id ? ' on' : ''}`, cardHtml(c));
+        const card = el('div', `lcard${c.done ? ' done' : ''}${win?.card === c.id && win.track === tr.id ? ' on' : ''}`, cardHtml(c, tr));
         card.dataset.card = c.id; card.draggable = !f;            // a filtered lane has no true positions to drop on
         grid.append(card); hits++;
       });
@@ -313,7 +328,7 @@ function drawBoard() {
       const open = shelf.has(tr.id) || !!f;
       const box = el('div', `sdrawer${open ? ' open' : ''}`, `<div class="shead">${t('ln.stored', { n: kept.length })}<span>${open ? '▾' : '▸'}</span></div>${open ? '<div class="grid"></div>' : ''}`);
       box.dataset.track = tr.id;
-      if (open) kept.forEach(c => { const card = el('div', `lcard kept${c.done ? ' done' : ''}`, cardHtml(c)); card.dataset.card = c.id; $('.grid', box).append(card); hits++; });
+      if (open) kept.forEach(c => { const card = el('div', `lcard kept${c.done ? ' done' : ''}`, cardHtml(c, tr)); card.dataset.card = c.id; $('.grid', box).append(card); hits++; });
       lanes.append(box);
     }
     if (!tr.sections.length) lanes.append(el('div', one ? 'none' : 'none slim', `<b>${t('ln.none.title')}</b>${t(busyWith('breakdown', tr.id) ? 'ln.none.busy' : one ? 'ln.none.text' : 'ln.none.open')}`));
@@ -324,6 +339,17 @@ function drawBoard() {
   lanes.scrollTop = top;
   drawTrail(list);
   paintWork();
+}
+
+// the Cover of a Card, large, over the board; a click anywhere or Escape puts it away
+function zoom(tr, c) {
+  if (!tr || !c?.cover) return;
+  const over = el('div', 'coverbox', `<figure><img src="${esc(coverUrl(tr, c))}" alt=""><figcaption><b>${esc(c.title)}</b><span>${esc(tr.title)}</span></figcaption></figure>`);
+  const close = () => { over.remove(); document.removeEventListener('keydown', key, true); };
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  over.addEventListener('click', close);
+  document.addEventListener('keydown', key, true);
+  stage.append(over);
 }
 
 /* ---------------- the path at the right of the board: one point for each Section, tied to its lane ---------------- */
@@ -425,6 +451,8 @@ lanes.addEventListener('click', e => {
     const id = card.dataset.card;
     if (at('.tick')) change({ op: 'card.change', card: id, done: !card.classList.contains('done') }, track);
     else if (a === 'edit') openSheet(track, id);
+    else if (a === 'cover') drawCover(track, id);
+    else if (a === 'zoom') zoom(tr, cardOf(tr, id));
     else if (a === 'del') removeCard(track, id);
     else if (a === 'store' || a === 'restore') { if (a === 'store' && win?.card === id) win = null; change({ op: 'card.change', card: id, stored: a === 'store' }, track); }
     else openWin(track, id);
@@ -657,6 +685,7 @@ function drawResources(tr) {
 }
 pres.addEventListener('click', e => { const b = e.target.closest('button[data-at]'); if (b) change({ op: 'resource.remove', at: Number(b.dataset.at) }); });
 $('#b-view').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b && cur) { shows = b.dataset.view; drawBoard(); } });
+onLook(() => { if (data.tracks.length && !(cur && shows === 'path') && !editing()) drawBoard(); });   // a Cover is served in the accent of the look
 onLook(() => { if (cur && shows === 'path' && !$('#pathview').hidden) { drawn = ''; drawPath(); } });     // the colours of the other theme
 $('#p-draw').addEventListener('click', () => { if (cur?.total) trackJob('path'); });
 $('#p-find').addEventListener('click', () => { if (cur?.total) trackJob('resources'); });

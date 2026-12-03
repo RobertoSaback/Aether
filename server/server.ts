@@ -21,7 +21,7 @@ import { requestCorrection, correctionFile, typicalCost, lessonSkill, resumeCorr
 import { kickVariants } from './variant.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
-import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, pathPrompt, receivePath, resourcesPrompt, receiveResources, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
+import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, pathPrompt, receivePath, resourcesPrompt, receiveResources, cardOf, lessonPrompt, lessonFile, lessonScope, coverPrompt, coverFile, skillState, jobs, linkTrack } from './learn.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -182,6 +182,20 @@ async function api(req: Request, url: URL): Promise<Response> {
     if (!tr || !card) return missing(tr ? 'error.card_missing' : 'error.track_missing');
     const d = await body();
     return ndjson(turns(req.signal, { only: lessonScope(tr.id, card.id), model: String(d.model ?? ''), limitMs: 25 * 60 * 1000, kind: 'video', about: card.title }, (tell, send) => makeVideo(tr, card, { fresh: !!d.fresh }, tell, send, req.signal)));
+  }
+  // The Cover of a Card: a drawing the agent writes as one SVG file in the Card's folder, by the "anatomy" skill. The
+  // page shows it as an image; opened on its own it is sandboxed and may load nothing.
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/cover$/))) {
+    const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2]));
+    if (!tr || !card) return missing(tr ? 'error.card_missing' : 'error.track_missing');
+    if (method === 'GET') {
+      const svg = await coverFile(tr.id, card.id, url.searchParams.get('accent') || '');
+      return svg ? new Response(svg, { headers: { 'content-type': 'image/svg+xml; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "sandbox; default-src 'none'; style-src 'unsafe-inline'", 'x-content-type-options': 'nosniff' } }) : missing('error.cover_missing');
+    }
+    if (method === 'POST') {
+      const d = await body();
+      return ndjson(job(() => coverPrompt(tr, card), req.signal, { only: lessonScope(tr.id, card.id), model: String(d.model ?? ''), limitMs: 20 * 60 * 1000, kind: 'cover', about: card.title }));
+    }
   }
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/cards\/([^/]+)\/lesson$/))) {
     const tr = await track(id(m[1])), card = tr && cardOf(tr, id(m[2]));

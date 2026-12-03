@@ -64,7 +64,7 @@
 
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 6px; border-radius: 5px; }
 .grid.into { outline: 1px dashed var(--red); outline-offset: 3px; }
-.lcard { position: relative; min-height: 142px; min-width: 0; padding: 10px 84px 40px 12px; border: 1px solid var(--line-soft); border-radius: 5px; cursor: pointer; transition: border-color .25s, background .25s, opacity .25s; }
+.lcard { position: relative; min-height: 142px; min-width: 0; padding: 10px 112px 40px 12px; border: 1px solid var(--line-soft); border-radius: 5px; cursor: pointer; transition: border-color .25s, background .25s, opacity .25s; }
 .lcard:hover { border-color: var(--line); background: rgb(var(--cream-c) / .035); }
 .lcard.on { border-color: rgb(var(--red-c) / .7); }
 .lcard.drag { opacity: .35; }
@@ -253,3 +253,17 @@
 .tlinks path.hot { stroke: var(--red); stroke-dasharray: none; filter: drop-shadow(0 0 3px rgb(var(--red-c) / .8)); }
 .lhead > i { order: 2; }
 .allrow .s { margin-bottom: 4px; }
+
+/* ---- the Cover of a Card: the agent's drawing of an object that stands for the concept ---- */
+.lcard .glyph { right: 24px; top: 16px; }
+.lcard .cover { position: absolute; right: 8px; top: 8px; width: 98px; height: 90px; object-fit: contain; cursor: zoom-in; transition: filter .25s, transform .25s; }
+.lcard .cover:hover { filter: brightness(1.25); transform: scale(1.04); }
+.lcard.done .cover { opacity: .8; }
+:root[data-theme="light"] .cover, :root[data-theme="light"] .coverbox img { filter: invert(1) hue-rotate(180deg); }
+.lcard .tools button.busy { color: var(--red); animation: blink 1.4s infinite; }
+.coverbox { left: 0; top: 0; width: 1536px; height: 864px; z-index: 40; display: grid; place-items: center; background: rgb(var(--bg-c) / .86); cursor: zoom-out; }
+.coverbox figure { margin: 0; padding: 26px 30px 20px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); }
+.coverbox img { display: block; width: 720px; height: 660px; object-fit: contain; }
+.coverbox figcaption { margin-top: 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 20px; font-family: var(--label); letter-spacing: .14em; text-transform: uppercase; }
+.coverbox b { font-weight: 400; font-size: calc(12px + var(--ts2)); color: var(--cream); }
+.coverbox span { font-size: calc(8.5px + var(--ts)); color: var(--dim); }

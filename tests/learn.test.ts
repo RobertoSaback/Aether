@@ -11,7 +11,7 @@ import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } 
 const SKILLS = process.env.AETHER_SKILLS_DIR!;
 const VENV = process.env.VIDEO_LESSON_VENV!;
 const empty = (dir: string) => { for (const n of readdirSync(dir)) rmSync(join(dir, n), { recursive: true, force: true }); };
-const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, pathPrompt, receivePath, resourcesPrompt, receiveResources, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
+const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, pathPrompt, receivePath, resourcesPrompt, receiveResources, cardOf, lessonPrompt, lessonFile, lessonScope, coverPrompt, coverFile, plainSvg, ACCENT_INK, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
 const { job, turns, ruleRoot } = await import('../server/agent.ts');
 const { makeVideo, cardFile, videoAt, videoReady } = await import('../server/video.ts');
@@ -170,14 +170,63 @@ describe('the agent in Learn', () => {
     expect(flag(calls()[0].args, '--tools')).toEqual(['Read,Glob,Grep,WebSearch,WebFetch']);
     expect(titles((await track(t.id))!)[1]).toBe('Platform: Durable Objects, Workflows');
   });
+  test('the cover of a card is one plain SVG file, drawn by the anatomy skill and shown in the accent of the look', async () => {
+    const t = await made(), card = t.sections[0].cards[0];
+    expect(await failure(() => coverPrompt(t, card))).toBe('error.cover_skill');
+    put('anatomy/SKILL.md', '---\nname: anatomy\n---\n\nThe object is the explanation.', SKILLS);
+    put('anatomy/references/craft.md', 'Solids, not wireframes.', SKILLS);
+    expect((await skillState()).cover).toBe(true);
+    const prompt = await coverPrompt(t, card);
+    expect(prompt).toContain('"Prompt injection"');
+    expect(prompt).toContain(`"Learn/${t.id}/lessons/${card.id}/cover.svg"`);
+    expect(prompt).toContain('The object is the explanation.');
+    expect(prompt).toContain('Solids, not wireframes.');
+    expect(prompt).not.toContain('name: anatomy');
+    expect(prompt).toContain('no terminal');
+    // the job writes only in the folder of the Card, with no terminal
+    await events(job(() => coverPrompt(t, card), never, { only: lessonScope(t.id, card.id), kind: 'cover', about: card.title }));
+    const [c] = calls(), scope = `/${ruleRoot(VAULT)}/Learn/${t.id}/lessons/${card.id}/**`;
+    expect(flag(c.args, '--allowedTools')).toEqual([`Edit(${scope})`, `Write(${scope})`, 'Glob', 'Grep', 'WebSearch', 'WebFetch']);
+    expect(flag(c.args, '--tools')[0]).not.toContain('Bash');
+    // nothing was written: the Card has no cover
+    expect(cardOf((await track(t.id))!, card.id)!.cover).toBe(null);
+    expect(await coverFile(t.id, card.id)).toBe(null);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 440"><path d="M0 0L9 9" stroke="#e9dfcc"/><circle r="3" fill="${ACCENT_INK}"/></svg>`;
+    put(`Learn/${t.id}/lessons/${card.id}/cover.svg`, svg);
+    expect(cardOf((await track(t.id))!, card.id)!.cover).toBeTruthy();
+    expect(await coverFile(t.id, card.id)).toBe(svg);
+    expect(await coverFile(t.id, card.id, '4fd0e6')).toContain('fill="#4fd0e6"');
+    expect(await coverFile(t.id, card.id, 'red"><script>')).toBe(svg);                           // not a colour: served as written
+    expect(await coverFile(t.id, '../x')).toBe(null);
+  });
+  test('a drawing that could do more than be looked at is not a cover', () => {
+    const wrap = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">${inner}</svg>`;
+    expect(plainSvg(wrap('<g><rect width="4" height="4" fill="url(#g)"/></g>'))).toBe(true);
+    for (const bad of ['<script>alert(1)</script>', '<rect onload="x()"/>', '<image href="https://site.example/a.png"/>', '<a href="https://site.example"><rect/></a>', '<foreignObject><p>x</p></foreignObject>',
+      '<rect style="fill:url(https://site.example/a.svg#p)"/>', '<style>@import "https://site.example/a.css";</style>', '<use href="https://site.example/a.svg#x"/>', '<animate attributeName="x"/>'])
+      expect(plainSvg(wrap(bad))).toBe(false);
+    expect(plainSvg('<html><svg></svg></html>')).toBe(false);
+    expect(plainSvg('not a drawing')).toBe(false);
+  });
+  test('the diagrams of a lesson follow the diagram-design skill when it is installed', async () => {
+    const t = await made(), card = t.sections[0].cards[0];
+    put('lesson/SKILL.md', 'A lesson.', SKILLS);
+    expect(await lessonPrompt(t, card, 'en')).not.toContain('diagram-design');
+    put('diagram-design/SKILL.md', '---\nname: diagram-design\n---\n\nThe highest-quality move is usually deletion.', SKILLS);
+    expect((await skillState()).diagrams).toBe(true);
+    const prompt = await lessonPrompt(t, card, 'en');
+    expect(prompt).toContain('The highest-quality move is usually deletion.');
+    expect(prompt).toContain('inline SVG inside the lesson file');
+    expect(prompt).not.toContain('name: diagram-design');
+  });
   test('a lesson follows the installed skill and may write only in the folder of its card', async () => {
     const t = await made(), card = t.sections[0].cards[0];
-    expect(await skillState()).toEqual({ lesson: false, video: false, videoSetup: false });
+    expect(await skillState()).toEqual({ lesson: false, video: false, videoSetup: false, cover: false, diagrams: false });
     expect(await failure(() => lessonPrompt(t, card, 'en'))).toBe('error.lesson_skill');
     put('lesson/SKILL.md', '---\nname: lesson\n---\n\nA **lesson** is one self-contained HTML file.', SKILLS);
     put('lesson/STYLE.md', 'White page, navy ink.', SKILLS);
     put('video-lesson/SKILL.md', 'A video.', SKILLS);
-    expect(await skillState()).toEqual({ lesson: true, video: true, videoSetup: false });
+    expect(await skillState()).toEqual({ lesson: true, video: true, videoSetup: false, cover: false, diagrams: false });
     const prompt = await lessonPrompt(t, card, 'pt');
     expect(prompt).toContain('"Prompt injection"');
     expect(prompt).toContain(`"Learn/${t.id}/lessons/${card.id}/lesson.html"`);

@@ -110,6 +110,8 @@ const TEXT: Record<string, [string, string]> = {
   'error.learn_nothing': ['The agent found nothing new to study in that material.', 'O agente não achou nada novo para estudar nesse material.'],
   'error.lesson_skill': ['The "lesson" skill is not installed at {path}.', 'A skill "lesson" não está instalada em {path}.'],
   'error.lesson_missing': ['This card has no lesson yet.', 'Este card ainda não tem aula.'],
+  'error.cover_skill': ['The "anatomy" skill is not installed at {path}.', 'A skill "anatomy" não está instalada em {path}.'],
+  'error.cover_missing': ['This card has no cover yet.', 'Este card ainda não tem capa.'],
   'error.empty_brief': ['The agent returned an empty brief.', 'O agente devolveu um resumo vazio.'],
   'error.task_moved': ['That task is no longer where it was. The list was refreshed; try again.', 'Essa tarefa não está mais onde estava. A lista foi atualizada; tente de novo.'],
   'error.note_changed': ['That note changed while Aether was writing to it, so nothing was written. Try again.', 'Essa nota mudou enquanto o Aether escrevia nela, então nada foi gravado. Tente de novo.'],

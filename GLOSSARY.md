@@ -157,6 +157,9 @@ _Avoid_: link, reference, source (the source of a Track is what it was made from
 **Lesson**:
 The page the Agent writes for a Card by following the `lesson` skill of Claude Code. One HTML file, shown sandboxed.
 
+**Cover**:
+The drawing of a Card: a physical object that stands for its concept, written by the Agent as one SVG file by following the `anatomy` skill. Drawn when the user asks for it.
+
 ### Recall
 
 **Recall**:
