@@ -397,7 +397,7 @@ three custom properties per screen say where its columns are.
 
 ## 9. Tests
 
-`bun test` runs 250 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 251 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
