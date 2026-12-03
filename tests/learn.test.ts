@@ -1,15 +1,16 @@
 // Learn: a Track is a note of Sections and Cards the server owns, the breakdown is data the agent returns and the server
 // checks, and a Lesson is the one job that writes a file that is not a note, only inside the folder of its Card.
 import { test, expect, describe, beforeEach } from 'bun:test';
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync, chmodSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { vault, put, read, exists, agent, calls, flag, events, failure, VAULT } from './helpers.ts';
 
-// the skills folder of Claude Code, replaced by a throwaway one before the module reads where it is
-const SKILLS = process.env.AETHER_SKILLS_DIR!;          // a throwaway folder, made by tests/setup.ts
-// the Python environment the video skill's setup makes, replaced the same way
-const VENV = process.env.VIDEO_LESSON_VENV!;            // a throwaway folder, made by tests/setup.ts
+// the skills folder of Claude Code and the Python environment the video skill's setup makes: throwaway ones, made by
+// tests/setup.ts before any server module reads where they are. Other test files write there too, so each test here
+// starts with both empty.
+const SKILLS = process.env.AETHER_SKILLS_DIR!;
+const VENV = process.env.VIDEO_LESSON_VENV!;
+const empty = (dir: string) => { for (const n of readdirSync(dir)) rmSync(join(dir, n), { recursive: true, force: true }); };
 const { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } = await import('../server/learn.ts');
 const { createProcess, changeProcess, deleteProcess } = await import('../server/career.ts');
 const { job, turns, ruleRoot } = await import('../server/agent.ts');
@@ -28,7 +29,7 @@ async function made() {
   await receiveBreakdown(t.id, DATA);
   return (await track(t.id))!;
 }
-beforeEach(() => { vault({}); agent(); });
+beforeEach(() => { vault({}); agent(); empty(SKILLS); empty(VENV); });
 
 describe('a track is a note', () => {
   test('a link, a topic and a pasted posting each start a track; nothing starts one from nothing', async () => {
