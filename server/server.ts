@@ -85,7 +85,14 @@ async function api(req: Request, url: URL): Promise<Response> {
   }
 
   // chat
-  if (path === '/api/conversation' && method === 'GET') return json(await conversation());
+  // voice: whether a spoken message can be turned into text here, so the chat shows its microphone
+  if (path === '/api/conversation' && method === 'GET') return json({ ...(await conversation()), voice: await voiceReady() });
+  // A spoken message for the chat: turned into text on this machine and handed back to the box, where the user reads
+  // it before sending. The recording is not kept (docs/adr/0027).
+  if (path === '/api/voice/transcribe' && method === 'POST') {
+    if (Number(req.headers.get('content-length') || 0) > MAX_BYTES) throw new Fail('error.voice_big');
+    return json(await transcribe(await req.arrayBuffer(), req.headers.get('content-type') || '', 'Aether, Obsidian, vault, notes, interviews, planner.'));
+  }
   if (path === '/api/conversation/new' && method === 'POST') { await newConversation(); return json(await conversation()); }
   if (path === '/api/chat' && method === 'POST') {
     const d = await body();

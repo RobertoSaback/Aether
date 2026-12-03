@@ -15,7 +15,15 @@
 /* inside the panel everything hangs from its edges, so it follows any size */
 .stage .chat .msgs { width: calc(100% - 12px); height: calc(100% - var(--cx-foot)); box-sizing: border-box; }
 .stage .chat .entry { top: auto; bottom: 12px; width: calc(100% - 30px); box-sizing: border-box; }
-.stage .chat .entry input { width: calc(100% - 64px); }
+.stage .chat .entry input { width: calc(100% - 92px); }
+/* the microphone, beside the send button: bars that move while it listens */
+.chat .entry .mic { right: 42px; }
+.chat .entry .mic[hidden] { display: none; }
+.chat .entry .mic:hover { transform: none; }
+.chat .entry .mic.rec { color: var(--red); filter: drop-shadow(0 0 4px rgb(var(--red-c) / .8)); }
+.chat .entry .mic.rec path { animation: micbars .7s ease-in-out infinite alternate; transform-origin: 50% 50%; transform-box: fill-box; }
+.chat .entry .mic.wait { color: var(--red); animation: blink 1s infinite; }
+@keyframes micbars { from { transform: scaleY(.45); } to { transform: scaleY(1.1); } }
 
 .z-left, .z-mid, .z-side, .stage .chat { transition: transform .42s cubic-bezier(.2, .7, .2, 1), opacity .3s, left .42s cubic-bezier(.2, .7, .2, 1), top .42s cubic-bezier(.2, .7, .2, 1), width .42s cubic-bezier(.2, .7, .2, 1), height .42s cubic-bezier(.2, .7, .2, 1); }
 .cx-still .z-left, .cx-still .z-mid, .cx-still .z-side, .cx-still .chat { transition: none; }

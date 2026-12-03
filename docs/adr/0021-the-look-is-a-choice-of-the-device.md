@@ -17,6 +17,11 @@ black screen is hard to read, and the small labels were small for the person who
 - **It is kept in the browser** (`localStorage`, key `aether-look`), not in the vault, and set from a small `Aa`
   control in the header, next to the language.
 
+- **The accent is a third choice of the device** (added later). The colour of what is active, the variable `--red`
+  named after its first value, is amber, red, cyan, green or violet, set from five swatches in the header and in the
+  `Aa` box. Each has a darker value for the light theme. The canvases (the prism, the weather, the columns of the
+  Planner) ask `look.js` for the accent and are told when it changes; amber is the default.
+
 ## Considered options
 
 - **Zooming the whole stage.** It keeps every proportion and cannot make anything larger than the window allows: the

@@ -1,6 +1,11 @@
 // The weather strip of the Planner: a ribbon of wireframe mesh whose height follows the chosen measure of the day
 // (temperature, chance of rain or wind) and whose motion follows the sky.
-const CREAM = [250, 236, 212], TAN = [214, 170, 124], RED = [232, 40, 28];
+import { onLook, accentHex } from './look.js';
+const CREAM = [250, 236, 212];
+// the cold end of the mesh is the accent of the look, and the middle a paler step of it
+const rgbOf = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+let RED = rgbOf(accentHex()), TAN = RED.map((v, i) => Math.round(v * .55 + CREAM[i] * .45));
+onLook(() => { RED = rgbOf(accentHex()); TAN = RED.map((v, i) => Math.round(v * .55 + CREAM[i] * .45)); });
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const XS = [208, 291, 377, 468, 557, 644, 732], W = 780, H = 110, COLS = 96, ROWS = 7, BASE = 107, LOW = 95, HIGH = 46;
 // how the mesh moves under each sky: flow speed, ripple, brightness, the light that runs along the ridge

@@ -48,23 +48,24 @@ const VERT = /* glsl */`
 const DOT_VERT = /* glsl */`
   ${WAVE}
   attribute float aSize;
-  uniform float uDpr;
-  varying float vTw;
+  uniform float uDpr, uEnd;
+  varying float vTw, vEnd;
   void main() {
     vec3 p = position;
     p.y += wave(p) * uAmp;
     vTw = 0.72 + 0.28 * sin(uTime * 1.7 + p.x * 0.37 + p.z * 0.23 + uPhase);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    vEnd = step(uEnd, aSize);                       // a dot at the end of a link: a piece of data tied to another
     gl_PointSize = aSize * uDpr;
   }`;
 const DOT_FRAG = /* glsl */`
   uniform vec3 uDot, uBright;
   uniform float uGlow, uAppear;
-  varying float vTw;
+  varying float vTw, vEnd;
   void main() {
     float d = length(gl_PointCoord - 0.5) * 2.0;
     float a = smoothstep(1.0, 0.25, d);
-    gl_FragColor = vec4(mix(uDot, uBright, max(uGlow, 0.5 * (1.0 - d))), a * uAppear * mix(0.8 * vTw, 1.0, uGlow));
+    gl_FragColor = vec4(mix(uDot, uBright, max(max(uGlow, 0.6 * vEnd), 0.5 * (1.0 - d))), a * uAppear * mix(mix(0.62, 1.0, vEnd) * vTw, 1.0, uGlow));
   }`;
 const LINK_VERT = /* glsl */`
   attribute float aLit;
@@ -176,7 +177,7 @@ export function createPrism(opts) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setAttribute('aSize', new THREE.Float32BufferAttribute(L.spots.map((_, k) => dotSize * (0.7 + 0.6 * ((k * 5) % 7) / 6)), 1));
-      const du = { ...u, uDpr: dpr, uDot: { value: dot }, uAppear: { value: 1 } };
+      const du = { ...u, uDpr: dpr, uDot: { value: dot }, uAppear: { value: 1 }, uEnd: { value: dotSize * 1.6 } };
       L.points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: du, vertexShader: DOT_VERT, fragmentShader: DOT_FRAG, transparent: true, depthTest: false, blending: THREE.AdditiveBlending }));
       L.points.frustumCulled = false; L.du = du;
       L.points.renderOrder = 9997;                  // over every layer: the dots show through the prism, like lights inside it
