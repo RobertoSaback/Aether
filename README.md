@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 4,500 lines of server code and 4,400 lines of page code; 3,100 lines of tests (243 tests, about five seconds); 27 decision records |
+| **Size** | About 4,500 lines of server code and 4,400 lines of page code; 3,100 lines of tests (249 tests, about five seconds); 27 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -244,7 +244,9 @@ the model answer without spending plan usage, a score can be contested once, and
 the question out of the queue until you fix it. After a miss, **Write the full correction** has the agent write a
 lesson about your mistake (following the `lesson` skill, from your own answer to examples and the answers that fit an
 interview, a code review and a colleague); it is written in the background, one at a time, and the Learn item of the
-menu lights when it is ready. The questions are notes in `Learn/<track>/recall/`
+menu lights when it is ready. Getting right a question you had missed has the agent write one more from another angle,
+for three days later; three misses make a weak point, which leaves the queue next to the card's lesson and video and
+goes back when you choose. The questions are notes in `Learn/<track>/recall/`
 ([ADR 0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md)). Run with the stand-in agent only.
 
 ### History of the vault
@@ -452,6 +454,7 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/history.ts`, `server/usage.ts` | The commits that record each job in a vault under Git; the line each run leaves in the month's usage note |
 | `server/search.ts` | The keyword index, the search and the hint a chat message carries |
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
+| `server/variant.ts` | The queue of Recall Variants: a miss recovered asks for one, written and checked by two read-only runs when the agent is free |
 | `server/correction.ts` | The queue of Recall Corrections: the prompt from the last answers, one scoped job at a time when the agent is free |
 | `server/voice.ts`, `scripts/transcribe.py` | A spoken Recall answer turned into text with faster-whisper on this machine, offline; the recording deleted |
 | `server/career.ts`, `learn.ts`, `recall.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
@@ -474,7 +477,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-243 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
+249 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -500,6 +503,7 @@ in the same stream format. That makes the important claims of this README checka
 | The documentation's links lead to files that exist; the installer can be run twice | `tests/repo.test.ts` |
 | Only coordinates rounded to two decimals are sent to the weather service | `tests/weather.test.ts` |
 | English and Portuguese have the same keys; agent text cannot inject markup into the page | `tests/pages.test.ts` |
+| A Variant is asked for only when a miss is recovered, once, and is written and checked read-only | `tests/variant.test.ts` |
 | A Correction writes only its own file, waits while the agent is busy, and survives a restart | `tests/correction.test.ts` |
 | A spoken answer is transcribed offline, outside the vault, and its recording deleted | `tests/voice.test.ts` |
 | A Recall score is added up by the server from the rubric; a judge has no tool and leaves no commit; the same answers give the same schedule | `tests/recall.test.ts` |

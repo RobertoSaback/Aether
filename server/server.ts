@@ -5,7 +5,7 @@ import { join, normalize, sep } from 'node:path';
 import { VAULT, state, createNote, split, titleOf } from './vault.ts';
 import { conversation, newConversation, ask, job, turns, series, judge, jsonFromReply, MODELS } from './agent.ts';
 import { recall, nextBatch, buildPrompt, checkPrompt, readDrafts, applyChecks, keepDrafts, question, judgePrompt, keepAttempt, contestable, keepContest, keepBlank, changeQuestion, forPage, WHO } from './recall.ts';
-import { makeVideo, cardFile } from './video.ts';
+import { makeVideo, cardFile, videoReady } from './video.ts';
 import { preferences, savePreferences, FIELDS } from './preferences.ts';
 import { skills, createSkill, changeSkill, uses, forRoutine } from './skills.ts';
 import { panel as openingsPanel, saveResume, release, readBoards, changeTag, wishes, researchPrompt, saveResearch, addWatch, changeWatch, removeWatch, changeOpening, apply, markViewed, postingAt } from './openings.ts';
@@ -18,6 +18,7 @@ import { language, setLanguage, say, Fail } from './i18n.ts';
 import { one } from './cards.ts';
 import { voiceReady, transcribe, MAX_BYTES } from './voice.ts';
 import { requestCorrection, correctionFile, typicalCost, lessonSkill, resumeCorrections } from './correction.ts';
+import { kickVariants } from './variant.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
 import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
@@ -191,7 +192,7 @@ async function api(req: Request, url: URL): Promise<Response> {
 
   // Recall (docs/adr/0026): the Questions are written in batches by two read-only runs, one writing and one checking;
   // each Attempt is judged by a run with no tool, in a lane of its own, and the server computes the Score and the schedule.
-  if (path === '/api/learn/recall' && method === 'GET') return json({ ...(await recall(url.searchParams.get('track') || '')), voice: await voiceReady(), correcting: { skill: await lessonSkill(), typical: await typicalCost() } });
+  if (path === '/api/learn/recall' && method === 'GET') return json({ ...(await recall(url.searchParams.get('track') || '')), voice: await voiceReady(), video: await videoReady(), correcting: { skill: await lessonSkill(), typical: await typicalCost() } });
   // The Correction of a Question: asked for here, written by the queue when the agent is free, shown sandboxed like a Lesson.
   if ((m = path.match(/^\/api\/learn\/recall\/([^/]+)\/(q-[a-z0-9]+)\/correction$/))) {
     const tid = id(m[1]), qid = m[2];
@@ -234,13 +235,13 @@ async function api(req: Request, url: URL): Promise<Response> {
       const q = await question(tid, qid);
       if (!q) return missing('error.question_missing');
       if (q.state === 'reported') throw new Fail('error.question_reported');
-      return ndjson(judge(judgePrompt(q, answer), req.signal, { kind: 'grade', model: WHO.judge, after: async r => keepAttempt(tid, qid, answer, jsonFromReply(r)) }));
+      return ndjson(judge(judgePrompt(q, answer), req.signal, { kind: 'grade', model: WHO.judge, after: async r => recovered(await keepAttempt(tid, qid, answer, jsonFromReply(r))) }));
     }
     if (m[3] === 'contest' && method === 'POST') {
       const reason = one((await body()).reason).slice(0, 600);
       if (!reason) throw new Fail('error.contest_reason');
       const { q, answer, previous } = await contestable(tid, qid);
-      return ndjson(judge(judgePrompt(q, answer, { previous, reason }), req.signal, { kind: 'grade', model: WHO.judge, after: async r => keepContest(tid, qid, jsonFromReply(r)) }));
+      return ndjson(judge(judgePrompt(q, answer, { previous, reason }), req.signal, { kind: 'grade', model: WHO.judge, after: async r => recovered(await keepContest(tid, qid, jsonFromReply(r))) }));
     }
   }
 
@@ -287,6 +288,8 @@ async function api(req: Request, url: URL): Promise<Response> {
   return missing('error.not_found');
 }
 
+// A miss recovered asks for a Variant: the queue writes it when the agent is free (docs/adr/0026).
+const recovered = <T extends { variant?: string }>(out: T): T => { if (out.variant === 'wanted') kickVariants().catch(e => console.error('variants:', e)); return out; };
 const SCREENS = new Set(['/', '/interviews', '/planner', '/skills', '/learn']);
 Bun.serve({
   hostname: '127.0.0.1',
@@ -320,4 +323,5 @@ refreshConnections();                                  // ask the CLI which conn
 schedule();
 // a Correction asked for before a restart is written now
 resumeCorrections().catch(e => console.error('corrections:', e));
+kickVariants().catch(e => console.error('variants:', e));
 console.log(`Aether at http://localhost:${PORT}  ·  vault: ${VAULT}`);

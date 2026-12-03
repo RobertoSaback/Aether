@@ -6,6 +6,9 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Variants and weak points in Recall.** Getting right a question you had missed has the agent write one more about the
+  same idea from another angle, checked like the others, for three days later. Three misses make a weak point: it
+  leaves the queue, next to the card's lesson, its video when the skill is set up, and BACK TO THE QUEUE.
 - **A Correction after a Recall miss.** WRITE THE FULL CORRECTION has the agent write a lesson about your own mistake,
   from your last answer to examples and the answers that fit an interview, a code review and a colleague, ending with
   the model answer; it builds on the card's lesson when there is one. It is written in the background, one at a time,

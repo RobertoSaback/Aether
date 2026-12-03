@@ -538,7 +538,7 @@ async function refresh(id) {
   } catch { conn(false); }
 }
 // Recall takes the place of the board; it hands back the Card of a Weak point, to open its Lesson
-initRecall(stage, { onClose: () => refresh(), onChange: () => refresh(), openCard: (track, card) => { open(track); if (byId(track)) openWin(track, card); } });
+initRecall(stage, { onClose: () => refresh(), onChange: () => refresh(), openCard: (track, card, tab) => { open(track); if (byId(track)) openWin(track, card, tab === 'video' ? 'video' : 'lesson'); } });
 await refresh();
 onVaultChange(() => { if (!editing() && !recalling()) refresh(); }, 600, stage);
 // called by the router each time this screen is put on the stage; "learn#id" opens that Track

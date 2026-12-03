@@ -119,7 +119,7 @@ Claude Code itself. There is no shell tool in any mode
 | --- | --- | --- | --- |
 | **Chat** | Chat, on-demand dossier | Read, Glob, Grep, Edit, Write, WebSearch, WebFetch | The whole vault |
 | **Unattended** | The dossier routine | Same as chat | `Aether/**` and `Interviews/**/Dossier.md` only |
-| **Read-only** | Morning brief, the Plan of the day, reading a posting link, the Fit of new Openings, the Research on a company, the breakdown of a Track, writing and checking Recall Questions | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
+| **Read-only** | Morning brief, the Plan of the day, reading a posting link, the Fit of new Openings, the Research on a company, the breakdown of a Track, writing and checking Recall Questions and Variants | Read, Glob, Grep, WebSearch, WebFetch | Nothing |
 | **Scoped** | The Lesson of a Card; a Recall Correction (its one file) | Same as chat | `Learn/<track>/lessons/<card>/**` only ([ADR 0020](adr/0020-a-lesson-is-a-file-the-agent-writes-by-a-skill-of-claude-code.md)) |
 | **Judge** | The Score of a Recall Attempt | None (`--tools ""`), no MCP server, rules of its own | Nothing; it runs in a lane of its own, one at a time, beside the other jobs, and leaves no commit ([ADR 0026](adr/0026-recall-agents-build-and-judge-the-server-schedules.md)) |
 
@@ -270,6 +270,7 @@ erDiagram
 | `server/career.ts` | Processes, Steps, Responses, the dossier prompt |
 | `server/openings.ts` | Watches, the three job-board services and the reading of a board, Openings, the Fit prompt and the check of what the agent returns |
 | `server/learn.ts` | Tracks, Sections and Cards, the breakdown prompt and the check of what the agent returns, the Lesson prompt built from the installed skill |
+| `server/variant.ts` | Recall Variants: the queue that writes, one at a time when the agent is free, a Question from another angle for each miss recovered, with a write run and a check run, both read-only |
 | `server/correction.ts` | Recall Corrections: the request kept in the Question's note, the queue that writes one at a time when the agent is free (a scoped job with only its file), the prompt built on the `lesson` skill and the user's answers, the typical cost from the Usage notes |
 | `server/voice.ts`, `scripts/transcribe.py` | A spoken Recall answer: the recording written outside the Vault, faster-whisper run offline with the video-lesson skill's Python, the folder deleted ([ADR 0027](adr/0027-a-spoken-answer-is-transcribed-on-this-machine.md)) |
 | `server/recall.ts` | Recall: the Question notes, the prompts that write, check and judge them, the Score added up from the rubric, the schedule (SM-2 on four bands of the Score), the queue of a session and the scoreboard |
@@ -396,7 +397,7 @@ three custom properties per screen say where its columns are.
 
 ## 9. Tests
 
-`bun test` runs 243 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
+`bun test` runs 249 tests in about five seconds, with no network and no plan usage; `bun run check` runs the type check
 first, and both run on every push and pull request. Two things make that possible:
 
 - **A throwaway vault.** A preload points the server modules at an empty temporary folder; each test writes the notes it
@@ -419,6 +420,7 @@ first, and both run on every push and pull request. Two things make that possibl
 | `files.test.ts` | One-step writes that leave nothing behind, and every way a write is refused because the note changed |
 | `history.test.ts` | On real throwaway repositories: one commit per job apart from the user's changes, only Notes committed, off when the vault is not a repository |
 | `usage.test.ts` | The line each kind of run leaves, the table it makes, the summary |
+| `variant.test.ts` | When a Variant is asked for (a miss recovered, also by a contest), the two read-only runs, the days it waits, a Variant the checker drops, waiting while the agent is busy, a Weak point put back |
 | `correction.test.ts` | Asking for a Correction, its prompt, the pen on its one file, a run that writes nothing, waiting while the agent is busy, resuming after a restart, the folder following its Card |
 | `voice.test.ts` | A spoken answer with a stand-in transcriber: offline, outside the Vault, the recording deleted on success and failure, one at a time, the microphone offered only when a transcriber is there |
 | `recall.test.ts` | The schedule on each band of the Score, the Score added up from the rubric, weights that add up to 100, what is kept of the written and checked Questions, an Attempt and a contest, the queue and the scoreboard, the judge's lane with no tool and no commit |

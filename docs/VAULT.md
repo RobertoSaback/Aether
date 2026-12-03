@@ -38,7 +38,8 @@ A video leaves its own files in the same folder: `video.mp4`, `poster.jpg`, `vid
 from (`script.json`, `scenes.tsx`, `page.json`, `audio.mp3`, `words.json`, `anchors.json`).
 
 `Learn/<track>/recall/<id>.md` is one Recall Question ([ADR 0026](adr/0026-recall-agents-build-and-judge-the-server-schedules.md)).
-The header holds `type: question`, `card` (the id of its Card), `kind` (`explain`, `apply` or `variant`), where it
+The header holds `type: question`, `card` (the id of its Card), `kind` (`explain`, `apply` or `variant`), `from`
+(on a Variant: the Question it was made from), `variant` (`wanted` once a miss was recovered, then `made` or `error`), where it
 stands in the schedule (`state`: `new`, `learning`, `review`, `weak` or `reported`; `due`, `interval` in days, `ease`,
 `reps`, `lapses`), `last` (the last Score) and `created`. The heading is the Question. Then `## Model answer` (free
 text, which the user may edit), `## Key points` (lines `- 40 · the point`, weights adding up to 100), `## Common
@@ -132,7 +133,7 @@ Structured data lives in readable notes as **cards**: a `### Title` followed by 
 | 2026-11-25 09:14 | chat | chat | opus | 18.7 | 0.0630 | ok |
 ```
 
-`kind` is `chat`, `dossier`, `plan`, `brief`, `calendar`, `openings`, `research`, `posting`, `breakdown`, `lesson`, `video`, `questions`, `grade` or `correction` (`travel` and `cost` in older notes). `mode` is the permission mode (`judge` for a Recall score). `result` is
+`kind` is `chat`, `dossier`, `plan`, `brief`, `calendar`, `openings`, `research`, `posting`, `breakdown`, `lesson`, `video`, `questions`, `grade`, `correction` or `variant` (`travel` and `cost` in older notes). `mode` is the permission mode (`judge` for a Recall score). `result` is
 `ok`, `error` or `stopped`. The cost is what the CLI reports: the USD-equivalent of subscription usage, not a charge.
 `bun scripts/usage.ts` sums the table up.
 
