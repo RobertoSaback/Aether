@@ -47,3 +47,7 @@ the web only when the Card has no Lesson.
   runs as any Question, and first comes back three days later. A Question gets one Variant; a Variant gets none.
 - Three misses make a Weak point: out of the queue, next to its Lesson, its video when the skill is set up, and a way
   back into the queue, starting over.
+- Before an interview (the dated current Step of an open Process, within seven days, whose Track is in Recall) the
+  Questions of that Track go first, the nearest interview first; a Question that would come back by the day of the
+  interview is asked now, one that would come back after it is left alone, and its new Questions are not held to the
+  daily five. Its Cards also get their Questions written first.

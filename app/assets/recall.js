@@ -298,9 +298,9 @@ function drawQueue() {
   if (!d) { box.innerHTML = ''; return; }
   const items = R.order.map((id, i) => {
     const q = lineOf(id), s = R.results.find(r => r.at === i)?.score;
-    return `<li class="${i === R.at && R.phase !== 'done' ? 'on' : ''}${s != null ? ' ' + band(s) : ''}"><i></i><span>${esc(q?.question || '')}</span>${s != null ? `<b>${s}</b>` : ''}</li>`;
+    return `<li class="${i === R.at && R.phase !== 'done' ? 'on' : ''}${s != null ? ' ' + band(s) : ''}${q?.interview ? ' iv' : ''}"><i></i><span>${esc(q?.question || '')}</span>${s != null ? `<b>${s}</b>` : ''}</li>`;
   }).join('');
-  box.innerHTML = `<div class="lab">${t('rc.q.today')}<span>${R.order.length ? `${Math.min(R.at + (R.phase === 'flipped' ? 1 : 0), R.order.length)} / ${R.order.length}` : '0'}</span></div>
+  box.innerHTML = `${d.interviews?.length ? `<div class="rinterview"><div class="lab">${t('rc.iv.title')}</div>${d.interviews.map(v => `<p><b>${esc(v.company)}</b> · ${esc(v.step)} · <em>${daysTo(v.when)}</em></p>`).join('')}<p class="small">${t('rc.iv.text')}</p></div>` : ''}<div class="lab">${t('rc.q.today')}<span>${R.order.length ? `${Math.min(R.at + (R.phase === 'flipped' ? 1 : 0), R.order.length)} / ${R.order.length}` : '0'}</span></div>
     <ol class="rlist">${items || `<li class="none">${t('rc.q.none')}</li>`}</ol>
     <div class="lab">${t('rc.q.pending')}<span>${d.pending.length}</span></div>
     ${d.pending.length ? `<p class="small">${tn('rc.q.pending.text', d.pending.length)}</p><button type="button" class="ghost" id="r-build"${R.phase === 'building' ? ' disabled' : ''}>${t(R.phase === 'building' ? 'rc.building' : 'rc.build')}</button>` : `<p class="small">${t('rc.q.pending.none')}</p>`}
@@ -316,8 +316,14 @@ function drawQueue() {
     ${d.reported.length ? `<div class="lab">${t('rc.q.reported')}<span>${d.reported.length}</span></div><ul class="rlist rep">${d.reported.map(q => `<li data-fix="${esc(q.track)}\n${esc(q.id)}" title="${esc(t('rc.q.reported.tip'))}"><i></i><span>${esc(q.question)}</span><b>✎</b></li>`).join('')}</ul>` : ''}`;
 }
 
+// "today", "tomorrow" or "in 3 days", to the day of an interview
+function daysTo(when) {
+  const n = Math.round((new Date(`${String(when).slice(0, 10)}T12:00:00`) - new Date(`${R.data.today}T12:00:00`)) / 864e5);
+  return n <= 0 ? t('rc.iv.today') : tn('rc.iv.in', n);
+}
 function head(line) {
-  return `<div class="rhead"><span class="kind">${t(KINDS[line.kind] || 'rc.kind.explain')}</span><span class="where">${esc(line.trackTitle)} · ${esc(line.cardTitle)}</span><span class="count">${Math.min(R.at + 1, R.order.length)} / ${R.order.length}</span></div>`;
+  const iv = line.interview && R.data.interviews?.find(v => v.track === line.track);
+  return `<div class="rhead"><span class="kind">${t(KINDS[line.kind] || 'rc.kind.explain')}</span>${iv ? `<span class="iv">${t('rc.iv.badge', { company: esc(iv.company) })} · ${daysTo(iv.when)}</span>` : ''}<span class="where">${esc(line.trackTitle)} · ${esc(line.cardTitle)}</span><span class="count">${Math.min(R.at + 1, R.order.length)} / ${R.order.length}</span></div>`;
 }
 
 function drawCard() {

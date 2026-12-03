@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 4,500 lines of server code and 4,400 lines of page code; 3,100 lines of tests (249 tests, about five seconds); 27 decision records |
+| **Size** | About 4,500 lines of server code and 4,400 lines of page code; 3,100 lines of tests (251 tests, about five seconds); 27 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -246,7 +246,8 @@ lesson about your mistake (following the `lesson` skill, from your own answer to
 interview, a code review and a colleague); it is written in the background, one at a time, and the Learn item of the
 menu lights when it is ready. Getting right a question you had missed has the agent write one more from another angle,
 for three days later; three misses make a weak point, which leaves the queue next to the card's lesson and video and
-goes back when you choose. The questions are notes in `Learn/<track>/recall/`
+goes back when you choose. When a track prepares for a process with an interview in the next seven days, its questions
+come first until that day, and what would come back by then is asked now. The questions are notes in `Learn/<track>/recall/`
 ([ADR 0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md)). Run with the stand-in agent only.
 
 ### History of the vault
@@ -477,7 +478,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-249 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
+251 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:

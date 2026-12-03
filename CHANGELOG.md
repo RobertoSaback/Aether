@@ -6,6 +6,9 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Recall before an interview.** When a track prepares for a process whose next step is dated in the next seven days,
+  its questions come first until that day, what would come back by then is asked now, and its new questions are not
+  held to five a day; the queue shows the interview and how many days are left.
 - **Variants and weak points in Recall.** Getting right a question you had missed has the agent write one more about the
   same idea from another angle, checked like the others, for three days later. Three misses make a weak point: it
   leaves the queue, next to the card's lesson, its video when the skill is set up, and BACK TO THE QUEUE.
