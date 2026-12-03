@@ -1,7 +1,7 @@
 ---
 type: process
 company: Linear
-role: Product Engineer
+role: Solutions Engineer
 country: United States
 currency: USD
 mode: remote
@@ -11,16 +11,16 @@ created: 2026-11-24T15:48:09.626Z
 tags: [career]
 ---
 
-# Linear — Product Engineer
+# Linear — Solutions Engineer
 
-Hiring process for Product Engineer at Linear. The preparation is in [[Interviews/Linear - Product Engineer/Dossier|Dossier]].
+Hiring process for Solutions Engineer at Linear. The preparation is in [[Interviews/Linear - Solutions Engineer/Dossier|Dossier]].
 
 ## Steps
 
 - [ ] Applied · 2026-11-24
 - [ ] Screening
 - [ ] Technical
-- [ ] Code review
+- [ ] Architecture review
 - [ ] Final
 - [ ] Offer
 

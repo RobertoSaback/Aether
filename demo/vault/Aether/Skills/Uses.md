@@ -12,10 +12,10 @@ Every time the agent used a skill, and the notes it read or changed in that job.
 
 - when: 2026-11-24T15:51:43.606Z
 - skill: Planning
-- notes: Interviews/Wise - Senior Frontend Engineer/Process.md; Interviews/Linear - Product Engineer/Process.md; Projects/Aether.md; Projects/Portfolio.md
+- notes: Interviews/Wise - Solutions Architect/Process.md; Interviews/Linear - Solutions Engineer/Process.md; Projects/Aether.md; Projects/Portfolio.md
 
 ### 2026-11-24 15:48 · Career
 
 - when: 2026-11-24T15:48:53.399Z
 - skill: Career
-- notes: Interviews/Wise - Senior Frontend Engineer/Process.md; Interview questions.md; Projects/Portfolio.md; What I learned this week.md; Design system notes.md; Interviews/Wise - Senior Frontend Engineer/Dossier.md
+- notes: Interviews/Wise - Solutions Architect/Process.md; Interview questions.md; Projects/Portfolio.md; What I learned this week.md; Cloud architecture notes.md; Interviews/Wise - Solutions Architect/Dossier.md

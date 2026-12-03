@@ -19,8 +19,8 @@ What this company's public job board listed when Aether last read it. The Fit is
 - link: https://jobs.ashbyhq.com/linear/d3bc1ced-3ce4-4086-a050-555055dbb1ff
 - posted: 2021-04-27
 - seen: 2026-11-21T10:30:05.000Z
-- fit: medium
-- why: Frontend depth matches; the backend half of the role is thinner in the résumé.
+- fit: low
+- why: 
 - state: new
 - process: 
 
@@ -47,8 +47,8 @@ What this company's public job board listed when Aether last read it. The Fit is
 - link: https://jobs.ashbyhq.com/linear/069c4628-88d7-4e4d-b393-c996fc7f3076
 - posted: 2022-01-22
 - seen: 2026-11-24T10:30:05.000Z
-- fit: high
-- why: Senior React and TypeScript product work, the core of the résumé; remote in Europe, so the time zone needs checking.
+- fit: low
+- why: 
 - state: new
 - process: 
 
@@ -75,8 +75,8 @@ What this company's public job board listed when Aether last read it. The Fit is
 - link: https://jobs.ashbyhq.com/linear/0c7c2e26-0a98-42cf-a47c-9a3999fb513b
 - posted: 2026-06-09
 - seen: 2026-11-24T10:30:05.000Z
-- fit: medium
-- why: Matches the stack; remote in North America, which may not include Brazil.
+- fit: low
+- why: 
 - state: new
 - process: 
 
@@ -130,9 +130,9 @@ What this company's public job board listed when Aether last read it. The Fit is
 - remote: yes
 - link: https://jobs.ashbyhq.com/linear/b4a7764e-c680-4bdf-9956-dc78f2ca94d5
 - posted: 2025-07-10
-- seen: 2026-11-21T10:30:05.000Z
+- seen: 2026-11-24T10:30:05.000Z
 - fit: medium
-- why: Product engineering fits; the applied AI part rests on the agent research notes, not on shipped work.
+- why: The agent work fits; the role is product engineering, with less of the customer-facing design in the résumé.
 - state: new
 - process: 
 
@@ -312,9 +312,9 @@ What this company's public job board listed when Aether last read it. The Fit is
 - remote: yes
 - link: https://jobs.ashbyhq.com/linear/d8890a6d-ce76-4c3d-aacc-34c1ed150d91
 - posted: 2026-10-21
-- seen: 2026-11-21T10:30:05.000Z
-- fit: low
-- why: 
+- seen: 2026-11-24T10:30:05.000Z
+- fit: high
+- why: Customer-facing solution design, the core of the résumé; based in Singapore, so the time zone needs checking.
 - state: new
 - process: 
 

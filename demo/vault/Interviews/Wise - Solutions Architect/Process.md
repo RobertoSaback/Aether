@@ -1,7 +1,7 @@
 ---
 type: process
 company: Wise
-role: Senior Frontend Engineer
+role: Solutions Architect
 country: United Kingdom
 currency: GBP
 mode: hybrid
@@ -11,16 +11,16 @@ created: 2026-11-24T15:48:09.597Z
 tags: [career]
 ---
 
-# Wise — Senior Frontend Engineer
+# Wise — Solutions Architect
 
-Hiring process for Senior Frontend Engineer at Wise. The preparation is in [[Interviews/Wise - Senior Frontend Engineer/Dossier|Dossier]].
+Hiring process for Solutions Architect at Wise. The preparation is in [[Interviews/Wise - Solutions Architect/Dossier|Dossier]].
 
 ## Steps
 
 - [x] Applied · 2026-11-13
 - [x] Screening · 2026-11-18
 - [ ] Technical · 2026-11-26 14:00
-- [ ] Code review
+- [ ] Architecture review
 - [ ] Final
 - [ ] Offer
 
@@ -31,4 +31,4 @@ Hiring process for Senior Frontend Engineer at Wise. The preparation is in [[Int
 
 ## Notes
 
-Recruiter: Hannah. The team works with React and TypeScript on the web app; the technical round is a pairing session on a real component.
+Recruiter: Hannah. The team designs integrations of Wise Platform with banks; the technical round is an architecture session on a real integration.
