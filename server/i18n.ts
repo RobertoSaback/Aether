@@ -105,6 +105,8 @@ const TEXT: Record<string, [string, string]> = {
   'error.sections_many': ['A track holds up to {n} sections.', 'Uma trilha comporta até {n} seções.'],
   'error.cards_many': ['A track holds up to {n} cards.', 'Uma trilha comporta até {n} cards.'],
   'error.learn_unreadable': ['The agent could not read the material: {why} Paste the text of the posting instead of the link.', 'O agente não conseguiu ler o material: {why} Cole o texto da vaga no lugar do link.'],
+  'error.learn_empty': ['This track has no cards yet: break something down first.', 'Esta trilha ainda não tem cards: faça um breakdown primeiro.'],
+  'error.path_loop': ['That would make a loop: a card cannot come before a card that has to be learned before it.', 'Isso faria um ciclo: um card não pode vir antes de outro que precisa ser aprendido antes dele.'],
   'error.learn_nothing': ['The agent found nothing new to study in that material.', 'O agente não achou nada novo para estudar nesse material.'],
   'error.lesson_skill': ['The "lesson" skill is not installed at {path}.', 'A skill "lesson" não está instalada em {path}.'],
   'error.lesson_missing': ['This card has no lesson yet.', 'Este card ainda não tem aula.'],

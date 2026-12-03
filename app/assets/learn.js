@@ -1,9 +1,11 @@
-// Aether — the Learn screen: Tracks of Cards made from a job posting or a topic, and the Lesson the agent writes for a Card.
+// Aether — the Learn screen: Tracks of Cards made from a job posting, a Course or a topic, their Path and Resources, and the
+// Lesson the agent writes for a Card.
 import { el, esc, pad2, stamp, fitStage, api, md, readStream, onVaultChange } from './common.js';
 import { t, tn, label, cost } from './i18n.js';
 import { mount } from './router.js';
 import { conn } from './menu.js';
 import { initRecall, openRecall, recalling } from './recall.js';
+import { onLook } from './look.js';
 
 const stage = mount('learn');
 const $ = (s, root = stage) => root.querySelector(s);          // this screen's own elements, also while another screen is shown
@@ -15,6 +17,7 @@ let q = '';          // what the Cards on the board are filtered by
 const shelf = new Set();   // the Tracks whose stored Cards are shown
 let work = null;      // the job the agent is doing for this screen: { kind: 'breakdown' | 'lesson', track, card, step, said }
 let win = null;       // the Card whose window is open: { track, card, tab }
+let shows = 'cards';  // what the board of one Track shows: its Cards, or its Path and Resources
 let told = null;      // how the last breakdown ended, until the next thing the user does: { track, ok, text }
 const ended = {};     // card id → how its last Lesson job ended: { error, said, cost }
 const filmed = {};    // card id → how its last video job ended: { error, said, cost }
@@ -26,12 +29,13 @@ const PLAY = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5" fill="no
 const enc = encodeURIComponent;
 const all = tr => tr.sections.flatMap(s => s.cards);
 const host = link => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch { return link; } };
-const sourceText = tr => (tr.kind === 'link' ? host(tr.source) : tr.kind === 'text' ? t('ln.src.text') : tr.source || t('ln.src.hand'));
+const sourceText = tr => (tr.kind === 'link' ? host(tr.source) : tr.kind === 'text' ? t('ln.src.text') : tr.source || t('ln.src.hand')) + (tr.course ? ` · ${t('ln.src.course')}` : '');
 const lessonUrl = (tr, c) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}/lesson`;
 const plain = v => String(v).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const byId = id => data.tracks.find(x => x.id === id) || null;
 const visible = () => (cur ? [cur] : data.tracks.filter(x => x.shown));       // the Tracks whose Cards are on the board
 const busyWith = (kind, id) => !!work && work.kind === kind && (kind === 'lesson' || kind === 'video' ? work.card === id : work.track === id);
+const TRACK_JOBS = { breakdown: 'ln.breaking', posting: 'ln.toint.busy', path: 'ln.path.busy', resources: 'ln.res.busy' };   // jobs about a whole Track, said under the board's title
 const cardFileUrl = (tr, c, name) => `/api/learn/tracks/${enc(tr.id)}/cards/${enc(c.id)}/${name}`;
 
 /* ---------------- left: the Tracks ---------------- */
@@ -106,13 +110,14 @@ seek.addEventListener('submit', async e => {
   if (!source || work) return;
   try {
     const target = into === 'cur' && cur ? cur : null;
-    // a posting that starts a Track may also go onto the Interviews board: asked every time, never assumed
-    const also = !target && /^https?:\/\/\S+$/.test(source) && confirm(t('ln.toint.ask'));
     const tr = target || await api('learn/tracks', 'POST', { source });
     if (!target) { put(tr); open(tr.id); }
     input.value = '';
-    await breakdown(tr.id, target ? source : '');
-    if (also) await toInterviews(tr.id, source);
+    const ok = await breakdown(tr.id, target ? source : '');
+    // a posting that starts a Track may also go onto the Interviews board: asked every time, never assumed.
+    // The agent has read the page by then: a Course is never asked about.
+    const made = byId(tr.id);
+    if (ok && !target && /^https?:\/\/\S+$/.test(source) && made && !made.course && !made.process && confirm(t('ln.toint.ask'))) await toInterviews(tr.id, source);
   } catch (err) { alert(err.message); }
 });
 
@@ -130,7 +135,7 @@ async function follow(job, url, body) {
       else if (ev.type === 'step') { const a = label('step', ev.action); mine.step = ev.target ? `${a}: ${ev.target}` : a; }
       else if (ev.type === 'phase') { mine.phase = ev; mine.said = ''; mine.step = ''; }      // a video is made in steps; each starts a clean page
       else if (ev.type === 'error') mine.error = ev.text;
-      else if (ev.type === 'done') { mine.cost = ev.cost; mine.added = ev.added || 0; mine.process = ev.process || ''; }
+      else if (ev.type === 'done') { mine.cost = ev.cost; mine.added = ev.added || 0; mine.process = ev.process || ''; mine.done = ev; }
       paintWork();
     });
   } catch (e) { mine.error = e.message || t('err.server'); }
@@ -141,9 +146,21 @@ async function breakdown(id, source = '') {
   if (work) return;
   told = null;
   const r = await follow({ kind: 'breakdown', track: id }, `learn/tracks/${enc(id)}/breakdown`, { source });
-  const mine = told = { track: id, ok: !r.error, text: r.error || `${tn('ln.added', r.added)} · ${t('cost.equiv.caps', { cost: cost(r.cost) })}` };
+  const found = r.done?.resources ? ` · ${tn('ln.added.res', r.done.resources)}` : '';
+  const mine = told = { track: id, ok: !r.error, text: r.error || `${tn('ln.added', r.added)}${found} · ${t('cost.equiv.caps', { cost: cost(r.cost) })}` };
   await refresh();
   if (mine.ok) setTimeout(() => { if (told === mine) { told = null; paintWork(); } }, 9000);     // good news steps aside; an error stays until clicked
+  return mine.ok;
+}
+// The Path, or the Resources, of a Track made before them: a job of the agent that only reads, the server writes
+async function trackJob(kind, id = cur?.id) {
+  if (work || !id) return;
+  told = null;
+  const r = await follow({ kind, track: id }, `learn/tracks/${enc(id)}/${kind}`, {});
+  const said = kind === 'path' ? tn('ln.path.done', r.done?.arrows || 0) : `${tn('ln.added.res', r.done?.resources || 0)} · ${tn('ln.res.links', r.done?.links || 0)}`;
+  const mine = told = { track: id, ok: !r.error, text: r.error || `${said} · ${t('cost.equiv.caps', { cost: cost(r.cost) })}` };
+  await refresh();
+  if (mine.ok) setTimeout(() => { if (told === mine) { told = null; paintWork(); } }, 9000);
 }
 // The posting a Track was made from goes onto the Interviews board as a Process, and the Track becomes that Process's.
 async function toInterviews(id, link) {
@@ -174,10 +191,10 @@ async function makeVideo(track, id, fresh) {
 // what changes while the agent works: the line under the board's title, and the box in the Card's window
 function paintWork() {
   const status = $('#b-status'), how = $('#how');
-  const breaking = (work?.kind === 'breakdown' || work?.kind === 'posting') && (!cur || cur.id === work.track), mine = told && (!cur || told.track === cur.id) ? told : null;
+  const breaking = !!TRACK_JOBS[work?.kind] && (!cur || cur.id === work.track), mine = told && (!cur || told.track === cur.id) ? told : null;
   status.hidden = !(breaking || mine); how.hidden = !status.hidden;
   status.className = `status${breaking ? '' : mine?.ok ? ' ok' : ' err'}`;
-  if (breaking) status.textContent = `${t(work.kind === 'posting' ? 'ln.toint.busy' : 'ln.breaking')}${cur ? '' : ' · ' + (byId(work.track)?.title || '')} · ${work.step || t('step.thinking')}…`;
+  if (breaking) status.textContent = `${t(TRACK_JOBS[work.kind])}${cur ? '' : ' · ' + (byId(work.track)?.title || '')} · ${work.step || t('step.thinking')}…`;
   else if (mine) status.textContent = mine.text;
   const box = $('#w-work'), id = win?.card;
   if (!id) return;
@@ -236,7 +253,13 @@ function drawBoard() {
   $('#b-count').textContent = t('ln.count', { done, total });
   $('#b-meter').style.width = pct + '%';
   $('#b-again').hidden = $('#b-section').hidden = $('#b-del').hidden = !one;
-  $('#b-toint').hidden = !(one && cur.kind === 'link' && !cur.process);
+  $('#b-toint').hidden = !(one && cur.kind === 'link' && !cur.process && !cur.course);
+  const pathOn = one && shows === 'path';
+  $('#b-view').hidden = !one;
+  $('#b-view').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === (pathOn ? 'path' : 'cards')));
+  $('#b-filter').hidden = pathOn;
+  lanes.hidden = pathOn; $('#pathview').hidden = !pathOn;
+  if (pathOn) { drawPath(); paintWork(); return; }
   lanes.innerHTML = '';
   let hits = 0;
   list.forEach(tr => {
@@ -246,7 +269,7 @@ function drawBoard() {
       const live = s.cards.filter(c => !c.stored);
       const cards = f ? live.filter(c => plain(`${c.title} ${c.about} ${c.practice} ${s.name} ${tr.title}`).includes(f)) : live;
       if (f && !cards.length) return;
-      const lane = el('div', 'lane', `<div class="lhead">${HEX}<span class="n">${pad2(i + 1)}</span><span class="name" title="${esc(t('ln.rename.tip'))}">${esc(s.name)}</span>
+      const lane = el('div', 'lane', `<div class="lhead">${HEX}<span class="n">${pad2(i + 1)}</span><span class="name" title="${esc(t('ln.rename.tip'))}">${esc(s.name)}</span>${s.weight ? `<span class="w" title="${esc(t('ln.weight.tip'))}">${s.weight}%</span>` : ''}
         <span class="c">${live.filter(c => c.done).length} / ${live.length}</span><i></i>
         <span class="tools"><button data-a="up" title="${esc(t('ln.section.up'))}">↑</button><button data-a="down" title="${esc(t('ln.section.down'))}">↓</button><button data-a="del" title="${esc(t('ln.section.del'))}">×</button></span></div><div class="grid"></div>`);
       lane.dataset.section = s.name; lane.dataset.track = tr.id;
@@ -418,6 +441,7 @@ function openSheet(track, id) {
   if (!c) return;
   sheetCard = { track, id };
   F.title.value = c.title; F.about.value = c.about; F.practice.value = c.practice; F.link.value = c.link;
+  F.after.innerHTML = all(tr).filter(x => x.id !== id).map(x => `<option value="${esc(x.id)}"${c.after?.includes(x.id) ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
   F.section.innerHTML = tr.sections.map(s => `<option${s === sectionOf(tr, id) ? ' selected' : ''}>${esc(s.name)}</option>`).join('');
   F.track.innerHTML = data.tracks.map(x => `<option value="${esc(x.id)}"${x.id === track ? ' selected' : ''}>${esc(x.title)}</option>`).join('');
   $('#c-store').textContent = t(c.stored ? 'ln.card.restore.btn' : 'ln.card.store.btn');
@@ -431,7 +455,7 @@ $('#c-store').addEventListener('click', () => { const at = sheetCard, c = cardOf
 cform.addEventListener('submit', async e => {
   e.preventDefault();
   const { track, id } = sheetCard, from = sectionOf(byId(track), id)?.name, to = F.section.value, other = F.track.value;
-  const d = { op: 'card.change', card: id, title: F.title.value, about: F.about.value, practice: F.practice.value, link: F.link.value.trim() };
+  const d = { op: 'card.change', card: id, title: F.title.value, about: F.about.value, practice: F.practice.value, link: F.link.value.trim(), after: [...F.after.selectedOptions].map(o => o.value) };
   closeSheet();
   if (!(await change(d, track))) return;
   // another Track was chosen: the Card goes there, into the section of the same name
@@ -511,6 +535,72 @@ addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !stage.isConnected || $('[contenteditable="plaintext-only"]')) return;
   if (!sheet.hidden) closeSheet(); else if (win) closeWin();
 });
+
+/* ---------------- the Path of the open Track, and what is worth reading for it (docs/adr/0028) ---------------- */
+const pdiag = $('#p-diagram'), pres = $('#p-res');
+const KIND_ORDER = ['guide', 'book', 'course', 'practice', 'article', 'docs', 'video'];
+let mermaidReady = null, drawn = '';     // the Path on screen, with the look it was drawn in: the same one is not drawn twice
+// Mermaid is a copy kept in the repository (assets/vendor), loaded the first time a Path is shown
+function loadMermaid() {
+  return mermaidReady ||= new Promise((ok, fail) => {
+    if (window.mermaid) { ok(window.mermaid); return; }
+    const sc = document.createElement('script');
+    sc.src = '/assets/vendor/mermaid.min.js';
+    sc.onload = () => ok(window.mermaid);
+    sc.onerror = () => { mermaidReady = null; fail(new Error('mermaid')); };
+    document.head.append(sc);
+  });
+}
+// "r g b" of the theme and an opacity as #rrggbbaa: Mermaid takes no rgb() with commas in a classDef
+const hexa = (c, a = 1) => '#' + [...c.split(/\s+/).map(Number), Math.round(a * 255)].map(n => n.toString(16).padStart(2, '0')).join('');
+// the colours of the theme in use (dark or light), read when the Path is drawn
+function look() {
+  const css = getComputedStyle(document.documentElement), v = n => css.getPropertyValue(n).trim();
+  return { bg: v('--bg-2'), cream: v('--cream'), text: v('--text'), dim: v('--dim'), red: v('--red'), redc: v('--red-c'), linec: v('--line-c'), body: v('--body') };
+}
+function drawPath() {
+  const tr = cur, has = tr.total > 0, arrows = all(tr).some(c => c.after?.length);
+  $('#p-hint').textContent = has ? t(arrows ? 'ln.path.hint' : 'ln.path.none') : '';
+  $('#p-draw').textContent = t(arrows ? 'ln.path.redraw' : 'ln.path.draw');
+  for (const b of ['#p-draw', '#p-find']) $(b).classList.toggle('off', !has || !!work);
+  drawResources(tr);
+  if (!tr.path) { drawn = ''; pdiag.innerHTML = `<div class="pnone">${t('ln.path.empty')}</div>`; return; }
+  const k = look(), key = `${tr.id}\n${tr.path}\n${k.cream}`;
+  if (key === drawn && $('svg', pdiag)) return;
+  const mine = drawn = key;
+  if (!$('svg', pdiag)) pdiag.innerHTML = `<div class="pnone">${t('ln.path.loading')}</div>`;
+  const code = tr.path.replace(/^\s*classDef learned .*$/m, `  classDef learned fill:${hexa(k.redc, .16)},stroke:${k.red},color:${k.cream}`);
+  loadMermaid().then(m => {
+    m.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', fontFamily: k.body, flowchart: { curve: 'basis', padding: 12, nodeSpacing: 28, rankSpacing: 38 },
+      themeVariables: { background: k.bg, primaryColor: k.bg, primaryTextColor: k.text, primaryBorderColor: hexa(k.linec, .6), lineColor: k.dim,
+        clusterBkg: k.bg, clusterBorder: hexa(k.linec, .3), titleColor: k.cream, edgeLabelBackground: k.bg, fontSize: '13px' } });
+    return m.render('path-' + Math.random().toString(36).slice(2, 8), code);
+  }).then(({ svg }) => {
+    if (drawn !== mine) return;
+    pdiag.innerHTML = svg;
+    // its own size, not shrunk to the width of the panel: a long Path scrolls and stays readable
+    const el2 = $('svg', pdiag), w = parseFloat(el2.style.maxWidth);
+    if (w) { el2.removeAttribute('width'); el2.style.width = w + 'px'; el2.style.maxWidth = 'none'; }
+    // a click on a node opens the window of its Card
+    const byNode = new Map(all(tr).map(c => ['n_' + c.id.replace(/-/g, '_'), c.id]));
+    pdiag.querySelectorAll('g.node').forEach(g => {
+      const m = g.id.match(/(n_[a-z0-9_]+?)-\d+$/), id = m && byNode.get(m[1]);
+      if (!id) return;
+      g.classList.add('go'); g.addEventListener('click', () => openWin(tr.id, id));
+    });
+  }).catch(() => { if (drawn === mine) { drawn = ''; pdiag.innerHTML = `<div class="pnone">${t('ln.path.failed')}</div>`; } });
+}
+function drawResources(tr) {
+  const list = (tr.resources || []).map((r, at) => ({ ...r, at })).sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.at - b.at);
+  pres.innerHTML = `<h3>${t('ln.res.title')}<span>${list.length}</span></h3>` + (list.length ? list.map(r => `<div class="res">
+      <span class="k">${t('ln.res.k.' + r.kind)}</span>${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.title)} ↗</a>` : `<b>${esc(r.title)}</b>`}
+      ${r.why ? `<p>${esc(r.why)}</p>` : ''}<button data-at="${r.at}" title="${esc(t('ln.res.del'))}">×</button></div>`).join('') : `<p class="empty">${t('ln.res.none')}</p>`);
+}
+pres.addEventListener('click', e => { const b = e.target.closest('button[data-at]'); if (b) change({ op: 'resource.remove', at: Number(b.dataset.at) }); });
+$('#b-view').addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b && cur) { shows = b.dataset.view; drawBoard(); } });
+onLook(() => { if (cur && shows === 'path' && !$('#pathview').hidden) { drawn = ''; drawPath(); } });     // the colours of the other theme
+$('#p-draw').addEventListener('click', () => { if (cur?.total) trackJob('path'); });
+$('#p-find').addEventListener('click', () => { if (cur?.total) trackJob('resources'); });
 
 /* ---------------- loading ---------------- */
 function draw() {

@@ -124,15 +124,35 @@ _Avoid_: final status, result
 ### Learning
 
 **Track**:
-A set of things to study, made from a job posting, a topic or a Process of the Interviews board: `Learn/<track>/Track.md`. Its switch says whether its Cards are on the board.
-_Avoid_: course, roadmap.
+A set of things to study, made from a job posting, a Course, a topic or a Process of the Interviews board: `Learn/<track>/Track.md`. Its switch says whether its Cards are on the board.
+_Avoid_: course (that is one thing a Track can be made from), roadmap.
+
+**Course**:
+A course or certification the user wants to complete, given by the link to its page. A Track made from it follows what its official guide covers.
+_Avoid_: certification (a Course may be one), program, exam.
 
 **Section**:
-A named group of Cards inside a Track, in the order to study them.
+A named group of Cards inside a Track, in the order to study them. In a Track made from a Course it may carry its Weight.
+
+**Weight**:
+The share of a Course's exam that a Section covers, as its official guide states it. Never estimated.
+_Avoid_: importance, priority.
 
 **Card**:
 One concept to learn: its name, the problem it solves, something to practise (build or try), and whether it is learned.
 _Avoid_: topic, requirement (a requirement of a posting may become several Cards).
+
+**Prerequisite**:
+A Card that should be learned before another one.
+_Avoid_: dependency, requirement.
+
+**Path**:
+The diagram of a Track's Cards and their Prerequisites, grouped by Section, showing where to start and what comes next.
+_Avoid_: roadmap, graph, study map.
+
+**Resource**:
+Material worth studying for a Track or a Card, found by the Agent with its source and the reason it is worth it: an official guide, a book, an article, a course, a practice exam.
+_Avoid_: link, reference, source (the source of a Track is what it was made from).
 
 **Lesson**:
 The page the Agent writes for a Card by following the `lesson` skill of Claude Code. One HTML file, shown sandboxed.

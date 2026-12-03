@@ -27,9 +27,15 @@ user and the agent write.
 ## Learn
 
 `Learn/<track>/Track.md` is one study Track. The header holds `type: track`, `source` (the link or the topic),
-`created`, `process` (the folder of the Process it was started from, when there is one), `shown: no` while its switch is off and `recall: all` when every Card of it is in Recall. The first heading is its title and the line under it its summary. Each `## Section` holds Cards:
-`### Concept` followed by `- id`, `- about`, `- practice`, `- link` (optional), `- done: yes | no` and `- stored: yes` while the Card is put away. A Card written
+`created`, `process` (the folder of the Process it was started from, when there is one), `material: course` when it was made from a Course, `shown: no` while its switch is off and `recall: all` when every Card of it is in Recall. The first heading is its title and the line under it its summary. Each `## Section` holds Cards, after an optional `Weight: 30%` line (its share of a Course's exam):
+`### Concept` followed by `- id`, `- about`, `- practice`, `- link` (optional), `- after` (the ids of its Prerequisites, separated by commas: Cards of the same Track; one that would close a loop or names a Card that is gone is dropped when the note is read), `- done: yes | no` and `- stored: yes` while the Card is put away. A Card written
 by hand needs only its heading: the id comes from the title until the server next writes the note.
+
+Two headings belong to the server and are never Sections. `## Resources` lists what is worth reading, one line each:
+`- [Title](https://…) · kind · why` (or `- Title · kind · why` for a book with no page), where the kind is `guide`,
+`book`, `article`, `course`, `practice`, `video` or `docs`. `## Path` is a `mermaid` block written from the
+Prerequisites each time the note is written, so Obsidian draws the same Path; an edit made to it is lost
+([ADR 0028](adr/0028-the-path-is-drawn-by-a-vendored-copy-of-mermaid.md)).
 
 `Learn/<track>/Posting.md` keeps a posting that was pasted as text. `Learn/<track>/lessons/<card id>/lesson.html` is
 the Lesson of a Card, written by the agent; it is not a Note and is not committed. `Learn/.trash/` receives what the

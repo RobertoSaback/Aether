@@ -21,7 +21,7 @@ import { requestCorrection, correctionFile, typicalCost, lessonSkill, resumeCorr
 import { kickVariants } from './variant.ts';
 import { watching, Changed, load } from './files.ts';
 import { search } from './search.ts';
-import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
+import { tracks, track, createTrack, changeTrack, removeTrack, breakdownPrompt, receiveBreakdown, pathPrompt, receivePath, resourcesPrompt, receiveResources, cardOf, lessonPrompt, lessonFile, lessonScope, skillState, jobs, linkTrack } from './learn.ts';
 
 const PORT = Number(process.env.AETHER_PORT || 8731);
 const APP = join(import.meta.dir, '..', 'app');
@@ -151,6 +151,15 @@ async function api(req: Request, url: URL): Promise<Response> {
   if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/breakdown$/)) && method === 'POST') {
     const tid = id(m[1]), tr = await track(tid), d = await body();
     return tr ? ndjson(job(l => breakdownPrompt(tr, l, String(d.source ?? '')), req.signal, { readOnly: true, kind: 'breakdown', about: tr.title, after: async r => receiveBreakdown(tid, jsonFromReply(r)) })) : missing('error.track_missing');
+  }
+  // the Path and the Resources of a Track made before them: read-only jobs, the server writes (docs/adr/0028)
+  if ((m = path.match(/^\/api\/learn\/tracks\/([^/]+)\/(path|resources)$/)) && method === 'POST') {
+    const tid = id(m[1]), tr = await track(tid);
+    if (!tr) return missing('error.track_missing');
+    if (!tr.total) return json({ error: say(lang, new Fail('error.learn_empty')) }, 400);
+    return m[2] === 'path'
+      ? ndjson(job(pathPrompt(tr), req.signal, { readOnly: true, kind: 'path', about: tr.title, after: async r => receivePath(tid, jsonFromReply(r)) }))
+      : ndjson(job(resourcesPrompt(tr), req.signal, { readOnly: true, kind: 'resources', about: tr.title, after: async r => receiveResources(tid, jsonFromReply(r)) }));
   }
   // A file of a Card's folder, by one of four names: the Lesson and the video page link to each other and to the film
   // with plain relative addresses. The two pages are documents the agent wrote: sandboxed, as below (docs/adr/0020).

@@ -183,3 +183,36 @@
 .lcard.kept { border-style: dashed; opacity: .72; }
 .lcard.kept:hover { opacity: 1; }
 .lcard .tools { opacity: .45; }
+
+/* ---- the Path of one Track and its Resources (docs/adr/0028) ---- */
+.btools .picks.view { height: 22px; gap: 0; }
+.btools .picks.view button { border-radius: 0; }
+.btools .picks.view button:first-child { border-radius: 3px 0 0 3px; }
+.btools .picks.view button:last-child { border-radius: 0 3px 3px 0; margin-left: -1px; }
+.lhead .w { font-family: var(--label); font-size: calc(8px + var(--ts)); letter-spacing: .12em; color: var(--red); border: 1px solid rgb(var(--red-c) / .5); border-radius: 3px; padding: 1px 5px; white-space: nowrap; }
+.pathview { left: 18px; top: 128px; width: 1123px; height: 580px; }
+.pathview > * { position: absolute; }
+.ptools { left: 0; top: 0; width: 770px; height: 22px; display: flex; align-items: center; gap: 16px; }
+.ptools .phint { flex: 1; font-family: var(--label); font-size: calc(8px + var(--ts)); letter-spacing: .14em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ptools .more.off { opacity: .35; pointer-events: none; }
+.pdiagram { left: 0; top: 32px; width: 770px; height: 548px; overflow: auto; border: 1px solid var(--line-soft); border-radius: 5px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.pdiagram svg { display: block; margin: 0 auto; max-width: none; height: auto; }
+.pdiagram g.node.go { cursor: pointer; }
+.pdiagram g.node.go:hover rect { stroke: var(--cream) !important; }
+.pdiagram .node rect, .pdiagram .node polygon, .pdiagram .cluster rect { filter: none !important; }
+.pnone { margin: 210px auto 0; max-width: 420px; text-align: center; font-size: calc(11.5px + var(--ts)); line-height: calc(17px + var(--ts)); color: var(--dim); }
+.pres { left: 790px; top: 0; width: 333px; height: 580px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.pres h3 { display: flex; justify-content: space-between; margin: 3px 0 10px; font-family: var(--label); font-weight: 400; font-size: calc(10px + var(--ts)); letter-spacing: .2em; color: var(--cream); }
+.pres h3 span { color: var(--dim); }
+.pres .res { position: relative; padding: 9px 26px 10px 0; border-top: 1px solid var(--line-soft); }
+.pres .res .k { display: block; font-family: var(--label); font-size: calc(7.5px + var(--ts)); letter-spacing: .16em; color: var(--red); margin-bottom: 3px; }
+.pres .res a, .pres .res b { font-weight: 400; font-size: calc(12px + var(--ts)); line-height: calc(16px + var(--ts)); color: var(--cream); }
+.pres .res a { text-decoration: underline; text-decoration-color: rgb(var(--red-c) / .6); text-underline-offset: 2px; }
+.pres .res p { margin: 4px 0 0; font-size: calc(10.5px + var(--ts)); line-height: calc(14px + var(--ts)); color: var(--text); }
+.pres .res button { position: absolute; right: 0; top: 8px; width: 19px; height: 19px; font-size: calc(12px + var(--ts)); color: var(--dim); border-radius: 3px; opacity: 0; transition: opacity .2s; }
+.pres .res:hover button { opacity: 1; }
+.pres .res button:hover { color: var(--red); background: rgb(var(--cream-c) / .08); }
+.pres .empty { font-size: calc(11px + var(--ts)); line-height: calc(16px + var(--ts)); color: var(--dim); }
+.csheet select[multiple] { height: auto; min-height: 76px; padding: 4px; }
+.csheet select[multiple] option { padding: 1px 4px; border-radius: 2px; }
+.csheet select[multiple] option:checked { background: var(--cream) linear-gradient(var(--cream), var(--cream)); color: var(--on-cream); }

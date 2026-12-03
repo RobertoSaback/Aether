@@ -1,10 +1,10 @@
 <!-- The Learn screen: the panels the router puts on the stage (see assets/router.js). -->
-  <!-- top: what to learn. A job posting (link or pasted text) or a topic becomes a Track of Cards -->
+  <!-- top: what to learn. A job posting (link or pasted text), a Course (link or name) or a topic becomes a Track of Cards -->
   <section class="panel ask">
     <h2 data-i18n="ln.title">LEARN</h2>
     <form class="seek" id="seek" autocomplete="off">
       <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.1"/><path d="M10.5 10.5 14.5 14.5" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>
-      <input id="seek-input" name="source" maxlength="12000" data-i18n-placeholder="ln.seek.ph" data-i18n-aria="ln.seek.aria" placeholder="Paste the link of a job posting, or type a topic…" aria-label="What to learn">
+      <input id="seek-input" name="source" maxlength="12000" data-i18n-placeholder="ln.seek.ph" data-i18n-aria="ln.seek.aria" placeholder="Paste the link of a job posting or a course, or type a topic…" aria-label="What to learn">
       <button id="seek-go" data-i18n="ln.seek.go">BREAK DOWN</button>
     </form>
     <div class="picks dest" id="dest">
@@ -27,6 +27,7 @@
     <div class="btools">
       <input id="b-filter" maxlength="60" data-i18n-placeholder="ln.filter.ph" data-i18n-aria="ln.filter.ph" placeholder="FILTER CARDS" aria-label="Filter cards">
       <span class="seal" id="b-count"></span>
+      <div class="picks view" id="b-view" hidden><button type="button" data-view="cards" class="on" data-i18n="ln.view.cards">CARDS</button><button type="button" data-view="path" data-i18n="ln.view.path" data-i18n-title="ln.view.path.tip">PATH</button></div>
       <a class="more rgo" id="b-recall" data-i18n="ln.recall" data-i18n-title="ln.recall.tip">RECALL</a>
       <a class="more" id="b-toint" data-i18n="ln.toint" data-i18n-title="ln.toint.tip" hidden>ADD TO INTERVIEWS</a>
       <a class="more" id="b-again" data-i18n="ln.again" data-i18n-title="ln.again.tip">BREAK DOWN AGAIN</a>
@@ -42,8 +43,14 @@
     </div>
     <div class="status" id="b-status" hidden></div>
     <div class="lanes" id="lanes"></div>
+    <!-- the Path of the open Track and what is worth reading for it (docs/adr/0028) -->
+    <div class="pathview" id="pathview" hidden>
+      <div class="ptools"><span class="phint" id="p-hint"></span><a class="more" id="p-draw" data-i18n="ln.path.draw" data-i18n-title="ln.path.draw.tip">DRAW THE PATH</a><a class="more" id="p-find" data-i18n="ln.res.find" data-i18n-title="ln.res.find.tip">FIND RESOURCES</a></div>
+      <div class="pdiagram" id="p-diagram"></div>
+      <aside class="pres" id="p-res"></aside>
+    </div>
   </section>
-  <div class="blank" id="blank"><b data-i18n="ln.blank.title">NOTHING TO LEARN YET</b><span data-i18n="ln.blank.text">Paste the link of a job posting, or type a topic, in the bar above.<br>The agent breaks it down into cards, one concept each, and writes a lesson for the card you open.</span></div>
+  <div class="blank" id="blank"><b data-i18n="ln.blank.title">NOTHING TO LEARN YET</b><span data-i18n="ln.blank.text">Paste the link of a job posting or a course, or type a topic, in the bar above.<br>The agent breaks it down into cards, one concept each, and writes a lesson for the card you open.</span></div>
 
   <!-- Recall: Questions about the Cards, answered in one's own words (docs/adr/0026); it takes the place of the panels above -->
   <section class="panel recall" id="recall" hidden>
@@ -67,6 +74,7 @@
       <label class="f tall"><span data-i18n="ln.f.about">THE PROBLEM IT SOLVES</span><textarea name="about" maxlength="400" rows="4"></textarea></label>
       <label class="f tall"><span data-i18n="ln.f.practice">WHAT TO PRACTISE</span><textarea name="practice" maxlength="300" rows="3"></textarea></label>
       <label class="f"><span data-i18n="ln.f.link">LINK (A VIDEO, AN ARTICLE)</span><input name="link" type="url" maxlength="300" placeholder="https://"></label>
+      <label class="f tall"><span data-i18n="ln.f.after" data-i18n-title="ln.f.after.tip">LEARN AFTER</span><select name="after" multiple size="4"></select></label>
       <label class="f"><span data-i18n="ln.f.section">SECTION</span><select name="section"></select></label>
       <label class="f"><span data-i18n="ln.f.track">TRACK</span><select name="track"></select></label>
       <div class="duo"><button type="button" class="ghost warn" id="c-del" data-i18n="ln.card.del">DELETE CARD</button><button type="button" class="ghost" id="c-store">STORE</button><button type="button" class="ghost" id="c-cancel" data-i18n="common.cancel">CANCEL</button><button class="solid" data-i18n="common.save">SAVE</button></div>

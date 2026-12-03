@@ -6,6 +6,16 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Courses in Learn.** The bar takes the link of a course or certification, or its name. The agent follows its
+  official guide: one section per domain, with the share of the exam the guide gives it, and 20 to 50 cards. A course
+  is never offered to the Interviews board; a posting still is, now after the breakdown.
+- **The Path of a track.** Every card names the cards to learn before it; PATH shows the track as a diagram, section by
+  section, with the learned cards marked, and a click opens the card. LEARN AFTER in a card changes the order, and a
+  loop is refused. DRAW THE PATH asks the agent for a track made before. The same diagram is written into the note for
+  Obsidian ([ADR 0028](docs/adr/0028-the-path-is-drawn-by-a-vendored-copy-of-mermaid.md)).
+- **Resources.** A new track gets what is worth reading, each with why: at least one book, articles and, for a course,
+  the official guide, a practice exam and a prep course; each card gets an article about its concept. FIND RESOURCES
+  does it for a track made before, and × removes one.
 - **Recall before an interview.** When a track prepares for a process whose next step is dated in the next seven days,
   its questions come first until that day, what would come back by then is asked now, and its new questions are not
   held to five a day; the queue shows the interview and how many days are left.
