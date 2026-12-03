@@ -96,3 +96,6 @@
 .ravg li b { text-align: right; font-family: var(--label); font-weight: 500; color: var(--cream); }
 .ravg li i { grid-column: 1 / -1; height: 3px; background: var(--line-soft); border-radius: 2px; overflow: hidden; }
 .ravg li i em { display: block; height: 100%; background: var(--cream); }
+
+/* ---- the microphone ---- */
+.recall .ghost.mic.rec { border-color: var(--red); color: var(--red); animation: blink 1.4s infinite; }

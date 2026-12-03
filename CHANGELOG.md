@@ -6,6 +6,10 @@ What changed for someone who uses Aether or works on it. The reasons are in the 
 
 ### Added
 
+- **Speak a Recall answer.** SPEAK records the answer; it is turned into text on this machine by the speech model the
+  video-lesson skill installed, and lands in the box for you to read and fix before it is judged. The recording is not
+  kept and does not leave the machine
+  ([ADR 0027](docs/adr/0027-a-spoken-answer-is-transcribed-on-this-machine.md)).
 - **Recall, in Learn.** RECALL on the board turns the screen into questions about the cards you learned: two per card
   (explain, apply), written by the agent and checked by a second model, each with a model answer and weighted key
   points. You answer in your own words and get a score from 0 to 100, what was good, missing and wrong, what to

@@ -11,13 +11,14 @@ const enc = encodeURIComponent;
 const AGAIN = 50, PASS = 70;
 
 // the session: the Questions of today in order, where it is, and how each went
-let R = null;     // { track, data, order, at, results, phase, line, out, err, build, contesting, fixing }
+let R = null;     // { track, data, order, at, results, phase, line, out, err, build, contesting, fixing, rec, transcribing }
 
 export function initRecall(root, o) {
   stage = root; hooks = o;
   $('#r-back').addEventListener('click', close);
   $('#r-all').addEventListener('click', toggleAll);
   $('#recall').addEventListener('click', onClick);
+  $('#recall').addEventListener('input', e => { if (R && e.target.id === 'r-answer') R.answer = e.target.value; });
   $('#recall').addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'r-answer') { e.preventDefault(); send(); }
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target.id === 'r-reason') { e.preventDefault(); contest(); }
@@ -34,6 +35,7 @@ export async function openRecall(track) {
 }
 function close() {
   if (R && (R.phase === 'judging' || R.phase === 'building') && !confirm(t('rc.leave.busy'))) return;
+  dropMic();
   R = null; stage.classList.remove('recalling');
   draw();
   hooks.onClose?.();
@@ -76,7 +78,7 @@ async function build() {
 /* ---------------- one Attempt ---------------- */
 async function send() {
   const box = $('#r-answer'), answer = box?.value.trim();
-  if (!R || R.phase !== 'ask' || !answer) { box?.focus(); return; }
+  if (!R || R.phase !== 'ask' || R.rec || R.transcribing || !answer) { box?.focus(); return; }
   R.answer = answer; R.phase = 'judging'; R.err = ''; draw();
   const out = await judged(`learn/recall/${enc(R.line.track)}/${enc(R.line.id)}/attempt`, { answer });
   if (!R) return;
@@ -84,7 +86,7 @@ async function send() {
   flip(out);
 }
 async function blank() {
-  if (!R || R.phase !== 'ask') return;
+  if (!R || R.phase !== 'ask' || R.rec || R.transcribing) return;
   R.answer = ''; R.phase = 'judging'; draw();
   try { flip(await api(`learn/recall/${enc(R.line.track)}/${enc(R.line.id)}/attempt`, 'POST', { blank: true })); }
   catch (e) { R.phase = 'ask'; R.err = e.message; draw(); }
@@ -131,6 +133,53 @@ async function report() {
   catch (e) { R.err = e.message; draw(); }
 }
 
+/* ---------------- a spoken answer: recorded here, turned into text on this machine (docs/adr/0027) ---------------- */
+// The text lands in the box, after what was typed, for the user to read and change before it is judged.
+const MAX_SECONDS = 180;
+async function mic() {
+  if (!R || R.phase !== 'ask' || R.rec || R.transcribing) return;
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { R.err = t(e?.name === 'NotFoundError' ? 'rc.mic.none' : 'rc.mic.denied'); draw(); return; }
+  if (!R || R.phase !== 'ask') { stream.getTracks().forEach(x => x.stop()); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find(x => window.MediaRecorder?.isTypeSupported?.(x)) || '';
+  const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [], line = R.line;
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => { const blob = new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' }); dropMic(); heard(blob, line); };
+  R.rec = { rec, stream, start: Date.now(), tick: setInterval(paintMic, 500), cut: setTimeout(stopMic, MAX_SECONDS * 1000) };
+  rec.start();
+  R.err = ''; draw();
+}
+function stopMic() { if (R?.rec && R.rec.rec.state !== 'inactive') R.rec.rec.stop(); }
+// lets go of the microphone; a recording stopped this way is thrown away unless its onstop already took it
+function dropMic() {
+  const r = R?.rec;
+  if (!r) return;
+  clearInterval(r.tick); clearTimeout(r.cut);
+  r.stream.getTracks().forEach(x => x.stop());
+  if (r.rec.state !== 'inactive') { r.rec.onstop = null; r.rec.stop(); }
+  R.rec = null;
+}
+function paintMic() {
+  const b = $('#r-mic');
+  if (!b || !R?.rec) return;
+  const s = Math.floor((Date.now() - R.rec.start) / 1000);
+  b.textContent = `${t('rc.mic.stop')} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+async function heard(blob, line) {
+  if (!R || R.line?.id !== line.id || R.phase !== 'ask') return;
+  R.transcribing = true; draw();
+  try {
+    const r = await fetch(`/api/learn/recall/${enc(line.track)}/${enc(line.id)}/transcribe`, { method: 'POST', headers: { 'content-type': blob.type || 'audio/webm' }, body: blob });
+    const out = await r.json();
+    if (!r.ok) throw new Error(out.error);
+    if (R && R.line?.id === line.id && R.phase === 'ask') R.answer = [(R.answer || '').trim(), out.text].filter(Boolean).join(' ');
+  } catch (e) { if (R) R.err = e.message || t('err.server'); }
+  if (!R) return;
+  R.transcribing = false; draw();
+  const box = $('#r-answer'); if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+}
+
 /* ---------------- a Model answer, fixed by hand ---------------- */
 async function openFix(track, id) {
   try { R.fixing = await api(`learn/recall/${enc(track)}/${enc(id)}`); R.back = R.phase; R.phase = 'fix'; draw(); $('#r-model')?.focus(); }
@@ -158,6 +207,7 @@ function onClick(e) {
   const at = s => e.target.closest(s);
   if (at('#r-send')) send();
   else if (at('#r-blank')) blank();
+  else if (at('#r-mic')) (R.rec ? stopMic() : mic());
   else if (at('#r-next')) nextQuestion();
   else if (at('#r-build')) build();
   else if (at('#r-contest')) { R.contesting = true; draw(); $('#r-reason')?.focus(); }
@@ -243,11 +293,14 @@ function drawCard() {
   const line = R.line = lineOf(R.order[R.at]);
   if (!line) { R.phase = 'done'; drawCard(); return; }
   if (R.phase === 'ask' || R.phase === 'judging') {
-    const judging = R.phase === 'judging';
+    const judging = R.phase === 'judging', still = judging || !!R.rec || !!R.transcribing, voice = !!R.data.voice;
+    const hint = judging ? 'rc.judging.text' : R.rec ? 'rc.mic.hint' : R.transcribing ? 'rc.mic.wait.text' : voice ? 'rc.answer.hint.voice' : 'rc.answer.hint';
+    const micBtn = voice ? `<button type="button" class="ghost mic${R.rec ? ' rec' : ''}" id="r-mic" title="${esc(t('rc.mic.tip'))}"${judging || R.transcribing ? ' disabled' : ''}>${t(R.rec ? 'rc.mic.stop' : R.transcribing ? 'rc.mic.wait' : 'rc.mic')}</button>` : '';
     box.innerHTML = `${head(line)}<p class="rq big">${esc(line.question)}</p>
-      <textarea id="r-answer" maxlength="4000" placeholder="${esc(t('rc.answer.ph'))}"${judging ? ' disabled' : ''}>${esc(R.answer || '')}</textarea>${err}
-      <div class="ract"><span class="small">${t(judging ? 'rc.judging.text' : 'rc.answer.hint')}</span><button type="button" class="ghost" id="r-blank"${judging ? ' disabled' : ''}>${t('rc.blank')}</button><button type="button" class="solid${judging ? ' busy' : ''}" id="r-send"${judging ? ' disabled' : ''}>${t(judging ? 'rc.judging' : 'rc.send')}</button></div>`;
-    if (!judging) setTimeout(() => $('#r-answer')?.focus(), 0);
+      <textarea id="r-answer" maxlength="4000" placeholder="${esc(t('rc.answer.ph'))}"${still ? ' disabled' : ''}>${esc(R.answer || '')}</textarea>${err}
+      <div class="ract"><span class="small">${t(hint)}</span><button type="button" class="ghost" id="r-blank"${still ? ' disabled' : ''}>${t('rc.blank')}</button>${micBtn}<button type="button" class="solid${judging ? ' busy' : ''}" id="r-send"${still ? ' disabled' : ''}>${t(judging ? 'rc.judging' : 'rc.send')}</button></div>`;
+    if (R.rec) paintMic();
+    else if (!still) setTimeout(() => $('#r-answer')?.focus(), 0);
     return;
   }
   // flipped: the Score with the rubric on top; the Feedback and the Model answer side by side below

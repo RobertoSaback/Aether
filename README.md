@@ -14,7 +14,7 @@ The same 19 seconds as [video](docs/img/demo.mp4). The agent's reply in it is ca
 | **Stack** | Bun + TypeScript server with no dependencies; static HTML, CSS and ES modules; Three.js and Canvas 2D; Claude Code CLI as the agent |
 | **Search** | A keyword index in memory (SQLite FTS5, built into Bun), rebuilt from the files; accents and capitals do not matter |
 | **Storage** | Markdown files only. No database, no build step, no framework, no cloud component. Optionally, Git keeps the history of the notes |
-| **Size** | About 4,200 lines of server code and 4,200 lines of page code; 2,900 lines of tests (230 tests, about five seconds); 26 decision records |
+| **Size** | About 4,200 lines of server code and 4,200 lines of page code; 2,900 lines of tests (236 tests, about five seconds); 27 decision records |
 
 Contents: [Why it is interesting](#why-it-is-interesting) · [Quick start](#quick-start) · [How to use it](#how-to-use-it) ·
 [Connections and MCP servers](#connections-and-mcp-servers) · [Architecture](#architecture) · [Tests](#tests) · [Decisions](#decisions) ·
@@ -236,7 +236,8 @@ more and needs the skill's one-time setup. This screen was run with the stand-in
 **Recall** (on the board) keeps what you learned in memory. Each card ticked as learned gets two questions, one to
 explain the concept and one to apply it, written by Opus and checked by Sonnet with a web search, each with a model
 answer and the key points a good answer must hold, weighted to 100. You answer in your own words, in English or
-Portuguese; a judge with no tools scores the answer from 0 to 100 against those points, and you see what was good,
+Portuguese, typed or spoken (**Speak** records it and turns it into text on this machine, for you to read before it
+is judged; the recording is not kept, [ADR 0027](docs/adr/0027-a-spoken-answer-is-transcribed-on-this-machine.md)); a judge with no tools scores the answer from 0 to 100 against those points, and you see what was good,
 what was missing or wrong, what to change, your answer improved and the model answer. Below 50 the question comes back
 in the same session; above, it comes back after an interval that grows with each right answer. **I do not know** shows
 the model answer without spending plan usage, a score can be contested once, and a model answer you find wrong takes
@@ -448,6 +449,7 @@ task's text and still works as a link inside Obsidian. The timer runs in the bro
 | `server/history.ts`, `server/usage.ts` | The commits that record each job in a vault under Git; the line each run leaves in the month's usage note |
 | `server/search.ts` | The keyword index, the search and the hint a chat message carries |
 | `server/planner.ts`, `server/weather.ts` | Tasks, one-line rewrites, blocks, goals, the plan prompt and its check; the forecast |
+| `server/voice.ts`, `scripts/transcribe.py` | A spoken Recall answer turned into text with faster-whisper on this machine, offline; the recording deleted |
 | `server/career.ts`, `learn.ts`, `recall.ts` | One module per feature: its notes, its prompts, the validation of what the agent returns |
 | `server/openings.ts` | The watched companies, the reading of their job boards, the openings and the check of the fit the agent returns |
 | `server/routines.ts` | The scheduler, the five routines, the log, proposals, menu notices |
@@ -468,7 +470,7 @@ chat panel's sizes and the tests. The routes are in [docs/API.md](docs/API.md), 
 bun test              # or: bun run check, which runs the type check first
 ```
 
-230 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
+236 tests in about five seconds, with no network and no plan usage. The type check and the tests also run on every push
 and pull request ([.github/workflows/ci.yml](.github/workflows/ci.yml)). The server modules run against a throwaway vault, and a
 stand-in for the Claude Code CLI ([tests/fake-claude.ts](tests/fake-claude.ts)) records how it was started and answers
 in the same stream format. That makes the important claims of this README checkable:
@@ -494,6 +496,7 @@ in the same stream format. That makes the important claims of this README checka
 | The documentation's links lead to files that exist; the installer can be run twice | `tests/repo.test.ts` |
 | Only coordinates rounded to two decimals are sent to the weather service | `tests/weather.test.ts` |
 | English and Portuguese have the same keys; agent text cannot inject markup into the page | `tests/pages.test.ts` |
+| A spoken answer is transcribed offline, outside the vault, and its recording deleted | `tests/voice.test.ts` |
 | A Recall score is added up by the server from the rubric; a judge has no tool and leaves no commit; the same answers give the same schedule | `tests/recall.test.ts` |
 
 Writing them found five bugs, each fixed and kept as a test marked `Regression`. The worst: with the vault given as a
@@ -532,6 +535,7 @@ Each one records the alternatives that were turned down and why.
 | [0024](docs/adr/0024-a-video-is-made-in-turns-with-the-server-running-the-programs.md) | A video is made in turns of the Agent, which writes only in the Card's folder, with the server running the skill's programs between them; the Agent gets no terminal |
 | [0025](docs/adr/0025-travel-screen-removed.md) | The Travel screen is removed: it shared nothing with the rest of Aether, which is about work |
 | [0026](docs/adr/0026-recall-agents-build-and-judge-the-server-schedules.md) | In Recall the agent writes the questions (one model writes, another checks) and judges each answer with no tool, in a lane of its own; the server adds up the score and decides when a question comes back |
+| [0027](docs/adr/0027-a-spoken-answer-is-transcribed-on-this-machine.md) | A spoken answer is turned into text on this machine, with the speech model the video-lesson skill installed, and the recording is not kept |
 
 ## What was measured
 
